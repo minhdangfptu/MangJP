@@ -1,0 +1,513 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Markup;
+using System.Windows.Media;
+using MangJP.Core.Models;
+using MangJP.Core.Services;
+using Brush = System.Windows.Media.Brush;
+using Button = System.Windows.Controls.Button;
+using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using UserControl = System.Windows.Controls.UserControl;
+
+namespace MangJP.App.Views;
+
+public partial class LessonNotesView : UserControl
+{
+    private List<LessonNote> _notes = [];
+    private LessonNote? _current;
+
+    public Action<LessonNote>? OnSaveNoteRequested { get; set; }
+    public Action<LessonNote>? OnDeleteNoteRequested { get; set; }
+    public Action<string>? OnSendTextToAiRequested { get; set; }
+    public Action<string, bool>? ShowToast { get; set; }
+
+    public LessonNotesView()
+    {
+        InitializeComponent();
+    }
+
+    public void LoadNotes(List<LessonNote> notes)
+    {
+        _notes = notes;
+        if (_current == null || _notes.All(n => n.Id != _current.Id))
+        {
+            _current = _notes.OrderByDescending(n => n.StudyDate).FirstOrDefault();
+        }
+        RenderList();
+        BindCurrentToEditor();
+    }
+
+    public void SelectNote(LessonNote note)
+    {
+        _current = note;
+        RenderList();
+        BindCurrentToEditor();
+    }
+
+    private void RenderList()
+    {
+        NotesListPanel.Children.Clear();
+        string query = NoteSearchBox.Text;
+
+        var filtered = _notes
+            .Where(n => VietnameseSearchHelper.MatchesQuery(query, n.Title, n.ContentPlainText, n.Homework, n.NextSessionPlan))
+            .OrderByDescending(n => n.StudyDate)
+            .ThenByDescending(n => n.UpdatedAt)
+            .ToList();
+
+        if (filtered.Count == 0)
+        {
+            NotesListPanel.Children.Add(new TextBlock
+            {
+                Text = "Chưa có bài ghi chép nào.\nBấm '+ Bài mới' để bắt đầu!",
+                Foreground = (Brush)FindResource("TextMuted"),
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(4, 14, 4, 0)
+            });
+            return;
+        }
+
+        foreach (var note in filtered)
+        {
+            bool selected = _current?.Id == note.Id;
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(11),
+                Padding = new Thickness(11, 9, 11, 9),
+                Margin = new Thickness(0, 0, 0, 8),
+                BorderThickness = new Thickness(0.75),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            card.SetResourceReference(BackgroundProperty, selected ? "AccentSoftBg" : "BgSubCard");
+            card.SetResourceReference(BorderBrushProperty, selected ? "AccentPrimary" : "BorderDivider");
+
+            card.MouseLeftButtonUp += (_, _) =>
+            {
+                _current = note;
+                RenderList();
+                BindCurrentToEditor();
+            };
+
+            var stack = new StackPanel();
+            var top = new Grid();
+            var dateText = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(note.StudyTime)
+                    ? $"📅 {note.StudyDate:dd/MM/yyyy}"
+                    : $"📅 {note.StudyDate:dd/MM/yyyy} · {note.StudyTime}",
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold
+            };
+            dateText.SetResourceReference(ForegroundProperty, selected ? "AccentSoftFg" : "TextMuted");
+            top.Children.Add(dateText);
+
+            int ytCount = new[] { note.YoutubeLink1, note.YoutubeLink2, note.YoutubeLink3 }.Count(s => !string.IsNullOrWhiteSpace(s));
+            if (ytCount > 0)
+            {
+                var ytBadge = new TextBlock
+                {
+                    Text = $"▶ {ytCount}",
+                    FontSize = 10.5,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right
+                };
+                ytBadge.SetResourceReference(ForegroundProperty, "DangerFg");
+                top.Children.Add(ytBadge);
+            }
+            stack.Children.Add(top);
+
+            var title = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(note.Title) ? "(Chưa đặt tên bài)" : note.Title,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 3, 0, 0)
+            };
+            title.SetResourceReference(ForegroundProperty, "TextPrimary");
+            stack.Children.Add(title);
+
+            if (!string.IsNullOrWhiteSpace(note.Homework))
+            {
+                var hw = new TextBlock
+                {
+                    Text = $"📝 BTVN: {note.Homework}",
+                    FontSize = 11,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(0, 3, 0, 0)
+                };
+                hw.SetResourceReference(ForegroundProperty, "TextSecondary");
+                stack.Children.Add(hw);
+            }
+
+            card.Child = stack;
+            NotesListPanel.Children.Add(card);
+        }
+    }
+
+    private void BindCurrentToEditor()
+    {
+        if (_current == null)
+        {
+            TitleBox.Text = string.Empty;
+            StudyDatePicker.SelectedDate = DateTime.Today;
+            StudyTimeBox.Text = string.Empty;
+            Yt1Box.Text = string.Empty;
+            Yt2Box.Text = string.Empty;
+            Yt3Box.Text = string.Empty;
+            PrepBox.Text = string.Empty;
+            HomeworkBox.Text = string.Empty;
+            NextPlanBox.Text = string.Empty;
+            NoteRichBox.Document = new FlowDocument();
+            UpdateRichHintVisibility();
+            return;
+        }
+
+        TitleBox.Text = _current.Title;
+        StudyDatePicker.SelectedDate = _current.StudyDate;
+        StudyTimeBox.Text = _current.StudyTime;
+        Yt1Box.Text = _current.YoutubeLink1;
+        Yt2Box.Text = _current.YoutubeLink2;
+        Yt3Box.Text = _current.YoutubeLink3;
+        PrepBox.Text = _current.PreparationMaterials;
+        HomeworkBox.Text = _current.Homework;
+        NextPlanBox.Text = _current.NextSessionPlan;
+
+        LoadDocumentFromNote(_current);
+        UpdateRichHintVisibility();
+    }
+
+    private void LoadDocumentFromNote(LessonNote note)
+    {
+        if (!string.IsNullOrWhiteSpace(note.ContentXaml))
+        {
+            try
+            {
+                using var ms = new MemoryStream(Encoding.UTF8.GetBytes(note.ContentXaml));
+                if (XamlReader.Load(ms) is FlowDocument doc)
+                {
+                    NoteRichBox.Document = doc;
+                    return;
+                }
+            }
+            catch
+            {
+                // Fallback to plain text
+            }
+        }
+
+        var fallback = new FlowDocument();
+        if (!string.IsNullOrWhiteSpace(note.ContentPlainText))
+            fallback.Blocks.Add(new Paragraph(new Run(note.ContentPlainText)));
+        NoteRichBox.Document = fallback;
+    }
+
+    private void OnNewNoteClick(object sender, RoutedEventArgs e)
+    {
+        var fresh = new LessonNote
+        {
+            StudyDate = DateTime.Today,
+            StudyTime = $"{DateTime.Now:HH:mm}",
+            Title = $"Bài học {DateTime.Now:dd/MM/yyyy}"
+        };
+        _current = fresh;
+        OnSaveNoteRequested?.Invoke(fresh);
+        RenderList();
+        BindCurrentToEditor();
+        TitleBox.Focus();
+        TitleBox.SelectAll();
+    }
+
+    private void OnSaveNoteClick(object sender, RoutedEventArgs e)
+    {
+        string previewTitle = string.IsNullOrWhiteSpace(TitleBox.Text) ? $"Bài học {DateTime.Now:dd/MM}" : TitleBox.Text.Trim();
+        bool confirmed = ConfirmDialog.Show(
+            Window.GetWindow(this),
+            "💾 Xác nhận lưu bài học",
+            $"Bạn có chắc muốn lưu ghi chép \"{previewTitle}\"?",
+            "Lưu bài");
+        if (!confirmed) return;
+
+        _current ??= new LessonNote();
+        _current.Title = previewTitle;
+        _current.StudyDate = StudyDatePicker.SelectedDate ?? DateTime.Today;
+        _current.StudyTime = StudyTimeBox.Text.Trim();
+        _current.YoutubeLink1 = Yt1Box.Text.Trim();
+        _current.YoutubeLink2 = Yt2Box.Text.Trim();
+        _current.YoutubeLink3 = Yt3Box.Text.Trim();
+        _current.PreparationMaterials = PrepBox.Text.Trim();
+        _current.Homework = HomeworkBox.Text.Trim();
+        _current.NextSessionPlan = NextPlanBox.Text.Trim();
+        _current.ContentXaml = XamlWriter.Save(NoteRichBox.Document);
+        _current.ContentPlainText = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd).Text.Trim();
+        _current.UpdatedAt = DateTime.Now;
+
+        OnSaveNoteRequested?.Invoke(_current);
+        RenderList();
+        ShowToast?.Invoke("✅ Đã lưu ghi chép bài học!", true);
+    }
+
+    private void OnDeleteNoteClick(object sender, RoutedEventArgs e)
+    {
+        if (_current == null) return;
+        string noteName = string.IsNullOrWhiteSpace(_current.Title) ? "(Chưa đặt tên)" : _current.Title;
+        bool confirmed = ConfirmDialog.Show(
+            Window.GetWindow(this),
+            "🗑 Xác nhận xóa bài học",
+            $"Bạn có chắc muốn xóa bài học \"{noteName}\"? Hành động này không thể hoàn tác.",
+            "Xóa bài");
+        if (!confirmed) return;
+
+        var toDelete = _current;
+        _current = null;
+        OnDeleteNoteRequested?.Invoke(toDelete);
+        ShowToast?.Invoke("Đã xóa ghi chép bài học.", true);
+    }
+
+    private void OnOpenYtClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        string url = btn.Tag?.ToString() switch
+        {
+            "1" => Yt1Box.Text.Trim(),
+            "2" => Yt2Box.Text.Trim(),
+            "3" => Yt3Box.Text.Trim(),
+            _ => string.Empty
+        };
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            ShowToast?.Invoke("Chưa nhập link YouTube ở ô này.", false);
+            return;
+        }
+
+        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            url = "https://" + url;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowToast?.Invoke($"Không mở được link: {ex.Message}", false);
+        }
+    }
+
+    private void OnUndoClick(object sender, RoutedEventArgs e)
+    {
+        if (NoteRichBox.CanUndo) NoteRichBox.Undo();
+        NoteRichBox.Focus();
+    }
+
+    private void OnRedoClick(object sender, RoutedEventArgs e)
+    {
+        if (NoteRichBox.CanRedo) NoteRichBox.Redo();
+        NoteRichBox.Focus();
+    }
+
+    private void OnFontFamilyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (NoteRichBox == null || FontFamilyCombo.SelectedItem is not ComboBoxItem item) return;
+        string? family = item.Content?.ToString();
+        if (!string.IsNullOrWhiteSpace(family))
+        {
+            using (NoteRichBox.DeclareChangeBlock())
+            {
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.FontFamilyProperty, new System.Windows.Media.FontFamily($"{family}, Yu Gothic UI, Meiryo"));
+            }
+            NoteRichBox.Focus();
+        }
+    }
+
+    private void OnFontSizeComboChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (NoteRichBox == null || FontSizeCombo.SelectedItem is not ComboBoxItem item) return;
+        if (double.TryParse(item.Content?.ToString(), out double size))
+        {
+            using (NoteRichBox.DeclareChangeBlock())
+            {
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size);
+            }
+            NoteRichBox.Focus();
+        }
+    }
+
+    private void OnToggleStrikethroughClick(object sender, RoutedEventArgs e)
+    {
+        using (NoteRichBox.DeclareChangeBlock())
+        {
+            var current = NoteRichBox.Selection.GetPropertyValue(Inline.TextDecorationsProperty);
+            bool hasStrike = current is TextDecorationCollection col && col.Contains(TextDecorations.Strikethrough[0]);
+            NoteRichBox.Selection.ApplyPropertyValue(
+                Inline.TextDecorationsProperty,
+                hasStrike ? new TextDecorationCollection() : TextDecorations.Strikethrough);
+        }
+        NoteRichBox.Focus();
+    }
+
+    private void OnTextColorClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        string? tag = btn.Tag?.ToString();
+        using (NoteRichBox.DeclareChangeBlock())
+        {
+            if (tag == "Default")
+            {
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, (Brush)FindResource("TextPrimary"));
+            }
+            else if (!string.IsNullOrWhiteSpace(tag))
+            {
+                var color = (Color)ColorConverter.ConvertFromString(tag);
+                var brush = new SolidColorBrush(color);
+                brush.Freeze();
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, brush);
+            }
+        }
+        NoteRichBox.Focus();
+    }
+
+    private void OnHighlightColorClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        string? tag = btn.Tag?.ToString();
+        using (NoteRichBox.DeclareChangeBlock())
+        {
+            if (tag == "None")
+            {
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.BackgroundProperty, System.Windows.Media.Brushes.Transparent);
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, (Brush)FindResource("TextPrimary"));
+            }
+            else if (!string.IsNullOrWhiteSpace(tag))
+            {
+                var bg = new SolidColorBrush((Color)ColorConverter.ConvertFromString(tag));
+                bg.Freeze();
+                var darkText = new SolidColorBrush(Color.FromRgb(15, 23, 42));
+                darkText.Freeze();
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.BackgroundProperty, bg);
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, darkText);
+            }
+        }
+        NoteRichBox.Focus();
+    }
+
+    private void OnInsertTableClick(object sender, RoutedEventArgs e)
+    {
+        int rows = 3, cols = 3;
+        if (sender is Button btn && btn.Tag?.ToString() == "4x4")
+        {
+            rows = 4;
+            cols = 4;
+        }
+
+        using (NoteRichBox.DeclareChangeBlock())
+        {
+            var table = new Table
+            {
+                CellSpacing = 0,
+                BorderBrush = (Brush)FindResource("BorderSubtle"),
+                BorderThickness = new Thickness(0.75),
+                Margin = new Thickness(0, 6, 0, 6)
+            };
+
+            for (int c = 0; c < cols; c++)
+                table.Columns.Add(new TableColumn());
+
+            var rowGroup = new TableRowGroup();
+            for (int r = 0; r < rows; r++)
+            {
+                var row = new TableRow();
+                for (int c = 0; c < cols; c++)
+                {
+                    var cell = new TableCell(new Paragraph(new Run(r == 0 ? $"Cột {c + 1}" : "")))
+                    {
+                        BorderBrush = (Brush)FindResource("BorderSubtle"),
+                        BorderThickness = new Thickness(0.5),
+                        Padding = new Thickness(8, 5, 8, 5)
+                    };
+                    if (r == 0)
+                    {
+                        cell.Background = (Brush)FindResource("AccentSoftBg");
+                        cell.FontWeight = FontWeights.SemiBold;
+                    }
+                    row.Cells.Add(cell);
+                }
+                rowGroup.Rows.Add(row);
+            }
+            table.RowGroups.Add(rowGroup);
+
+            var caretBlock = NoteRichBox.CaretPosition.Paragraph;
+            if (caretBlock != null)
+            {
+                NoteRichBox.Document.Blocks.InsertAfter(caretBlock, table);
+                NoteRichBox.Document.Blocks.InsertAfter(table, new Paragraph());
+            }
+            else
+            {
+                NoteRichBox.Document.Blocks.Add(table);
+                NoteRichBox.Document.Blocks.Add(new Paragraph());
+            }
+        }
+        NoteRichBox.Focus();
+    }
+
+    private void OnRichBoxTextChanged(object sender, TextChangedEventArgs e) => UpdateRichHintVisibility();
+
+    private void UpdateRichHintVisibility()
+    {
+        if (RichHintText == null || NoteRichBox?.Document == null) return;
+        string text = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd).Text.Trim();
+        bool hasTable = NoteRichBox.Document.Blocks.OfType<Table>().Any();
+        RichHintText.Visibility = string.IsNullOrEmpty(text) && !hasTable ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnRichBoxPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Tab)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+                EditingCommands.DecreaseIndentation.Execute(null, NoteRichBox);
+            else
+                EditingCommands.IncreaseIndentation.Execute(null, NoteRichBox);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Z && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            if (NoteRichBox.CanUndo) NoteRichBox.Undo();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            if (NoteRichBox.CanRedo) NoteRichBox.Redo();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            OnSaveNoteClick(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
+    private void OnSendToAiClick(object sender, RoutedEventArgs e)
+    {
+        string plain = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd).Text.Trim();
+        if (string.IsNullOrWhiteSpace(plain))
+        {
+            ShowToast?.Invoke("Ghi chép đang trống, chưa có nội dung để tách từ.", false);
+            return;
+        }
+        OnSendTextToAiRequested?.Invoke(plain);
+    }
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e) => RenderList();
+}

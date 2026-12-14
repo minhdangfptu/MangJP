@@ -1,0 +1,5 @@
+D:\Projects\MăngJP\MangJP.Installer\out\setup\MangJP-Setup.exe
+D:\Projects\MăngJP\MangJP.Installer\out\setup\MangJP-Setup.dll
+D:\Projects\MăngJP\MangJP.Installer\out\setup\MangJP-Setup.deps.json
+D:\Projects\MăngJP\MangJP.Installer\out\setup\MangJP-Setup.runtimeconfig.json
+D:\Projects\MăngJP\MangJP.Installer\out\setup\MangJP-Setup.pdb

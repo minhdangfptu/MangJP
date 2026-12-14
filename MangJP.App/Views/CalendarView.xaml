@@ -1,0 +1,162 @@
+<UserControl x:Class="MangJP.App.Views.CalendarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- TOP BAR -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="14"
+                Padding="16,12"
+                Margin="0,0,0,14"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="◀" Style="{StaticResource MiniActionButtonStyle}" Click="OnPrevMonthClick" Margin="0,0,6,0" />
+                    <TextBlock x:Name="MonthTitleText"
+                               Text="Tháng 12 / 2026"
+                               FontSize="16" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,6,0" />
+                    <Button Content="▶" Style="{StaticResource MiniActionButtonStyle}" Click="OnNextMonthClick" Margin="0,0,10,0" />
+                    <Button Content="Hôm nay" Style="{StaticResource GhostButtonStyle}" Padding="11,5" Click="OnTodayClick" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="8"
+                            Padding="10,5"
+                            Margin="0,0,8,0">
+                        <TextBlock x:Name="GoogleStatusText"
+                                   Text="⚪ Chưa kết nối Google Calendar"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </Border>
+                    <Button x:Name="SyncAllBtn"
+                            Content="🔄 Đồng bộ lên Google"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="14,7"
+                            FontSize="12.5"
+                            Click="OnSyncAllClick"
+                            Margin="0,0,6,0" />
+                    <Button Content="⚙ Cấu hình"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="12,7"
+                            Click="OnOpenSettingsClick" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- MAIN BODY: CALENDAR GRID (LEFT) + DAY AGENDA (RIGHT) -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.45*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Monthly Grid -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="14"
+                    Effect="{StaticResource CardShadow}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Weekday Headers -->
+                    <UniformGrid Grid.Row="0" Columns="7" Margin="0,0,0,8">
+                        <TextBlock Text="T2" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="T3" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="T4" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="T5" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="T6" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="T7" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource InfoFg}" />
+                        <TextBlock Text="CN" HorizontalAlignment="Center" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource DangerFg}" />
+                    </UniformGrid>
+
+                    <UniformGrid x:Name="DaysGrid" Grid.Row="1" Columns="7" Rows="6" />
+                </Grid>
+            </Border>
+
+            <!-- Right: Selected Day Sessions + Quick Add -->
+            <Border Grid.Column="2"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="16"
+                    Effect="{StaticResource CardShadow}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <TextBlock x:Name="SelectedDayTitle"
+                                   Text="📅 Ngày 13/12/2026"
+                                   FontSize="15.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock x:Name="SelectedDaySub"
+                                   Text="0 buổi học trong ngày"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="DayEventsPanel" />
+                    </ScrollViewer>
+
+                    <!-- Quick Add Session Card -->
+                    <Border Grid.Row="2"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="12"
+                            Padding="12"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock x:Name="QuickFormTitle" Text="+ THÊM BUỔI HỌC MỚI VÀO LỊCH" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" VerticalAlignment="Center" />
+                                <Button x:Name="CancelEditBtn" Content="Hủy sửa" Style="{StaticResource MiniActionButtonStyle}" HorizontalAlignment="Right" Visibility="Collapsed" Click="OnCancelEditClick" />
+                            </Grid>
+                            <TextBox x:Name="QuickTitleBox" Style="{StaticResource ModernTextBoxStyle}" Tag="Tên buổi học mới..." FontSize="12.5" Margin="0,0,0,8" />
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="125" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="QuickTimeBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Tag="19:30 - 21:00" FontSize="12" />
+                                <TextBox x:Name="QuickPrepBox" Grid.Column="2" Style="{StaticResource ModernTextBoxStyle}" Tag="Tài liệu chuẩn bị..." FontSize="12" />
+                            </Grid>
+                            <Button x:Name="QuickSaveBtn"
+                                    Content="📅 Lưu buổi học &amp; Đồng bộ Google"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="14,8"
+                                    FontSize="12.5"
+                                    Click="OnQuickAddSessionClick" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

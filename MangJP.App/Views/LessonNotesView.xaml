@@ -1,0 +1,320 @@
+<UserControl x:Class="MangJP.App.Views.LessonNotesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="22,18,22,18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT: LESSON LIST -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Padding="14"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <TextBlock Text="📓 Nhật ký bài học"
+                               FontSize="15" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               VerticalAlignment="Center" />
+                    <Button Content="+ Bài mới"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="11,5"
+                            FontSize="12"
+                            HorizontalAlignment="Right"
+                            Click="OnNewNoteClick" />
+                </Grid>
+
+                <TextBox x:Name="NoteSearchBox"
+                         Grid.Row="1"
+                         Style="{StaticResource ModernTextBoxStyle}"
+                         Tag="🔍 Tìm bài học, BTVN..."
+                         Padding="9,6"
+                         FontSize="12.5"
+                         Margin="0,0,0,10"
+                         TextChanged="OnSearchChanged" />
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="NotesListPanel" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- RIGHT: LESSON EDITOR -->
+        <Border Grid.Column="2"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Padding="20"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Title, Date, Time, Actions (Aligned cleanly on Row 1) -->
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="34" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="138" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="118" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="TÊN BÀI HỌC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4" />
+                    <TextBox x:Name="TitleBox" Grid.Row="1" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Tag="Nhập tên bài học..." FontSize="13.5" FontWeight="SemiBold" Height="34" VerticalContentAlignment="Center" />
+
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="NGÀY HỌC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4" />
+                    <DatePicker x:Name="StudyDatePicker" Grid.Row="1" Grid.Column="2" Style="{StaticResource ModernDatePickerStyle}" Height="34" />
+
+                    <TextBlock Grid.Row="0" Grid.Column="4" Text="KHUNG GIỜ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4" />
+                    <TextBox x:Name="StudyTimeBox" Grid.Row="1" Grid.Column="4" Style="{StaticResource ModernTextBoxStyle}" Tag="19:30 - 21:00" FontSize="12.5" Height="34" VerticalContentAlignment="Center" />
+
+                    <StackPanel Grid.Row="1" Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="✨ Tách từ (AI)" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="12,0" Click="OnSendToAiClick" Margin="0,0,6,0" ToolTip="Gửi nội dung ghi chép sang Nhập AI để tách từ vựng" />
+                        <Button Content="💾 Lưu bài" Style="{StaticResource PrimaryButtonStyle}" Height="34" Padding="14,0" Click="OnSaveNoteClick" Margin="0,0,6,0" />
+                        <Button Content="🗑" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="11,0" Click="OnDeleteNoteClick" ToolTip="Xóa bài học này" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Row 1: 3 YouTube Links -->
+                <Border Grid.Row="1"
+                        Background="{DynamicResource BgSubCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="12"
+                        Padding="12"
+                        Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="Yt1Box" Style="{StaticResource ModernTextBoxStyle}" Tag="Link hỗ trợ 1 (YouTube, Docs, Slide...)" Padding="9,6" FontSize="12" VerticalContentAlignment="Center" />
+                            <Button Grid.Column="1" Content="↗" Style="{StaticResource MiniActionButtonStyle}" Tag="1" Click="OnOpenYtClick" Margin="5,0,0,0" ToolTip="Mở link 1 trên trình duyệt" />
+                        </Grid>
+
+                        <Grid Grid.Column="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="Yt2Box" Style="{StaticResource ModernTextBoxStyle}" Tag="Link hỗ trợ 2 (YouTube, Docs, Slide...)" Padding="9,6" FontSize="12" VerticalContentAlignment="Center" />
+                            <Button Grid.Column="1" Content="↗" Style="{StaticResource MiniActionButtonStyle}" Tag="2" Click="OnOpenYtClick" Margin="5,0,0,0" ToolTip="Mở link 2 trên trình duyệt" />
+                        </Grid>
+
+                        <Grid Grid.Column="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="Yt3Box" Style="{StaticResource ModernTextBoxStyle}" Tag="Link hỗ trợ 3 (YouTube, Docs, Slide...)" Padding="9,6" FontSize="12" VerticalContentAlignment="Center" />
+                            <Button Grid.Column="1" Content="↗" Style="{StaticResource MiniActionButtonStyle}" Tag="3" Click="OnOpenYtClick" Margin="5,0,0,0" ToolTip="Mở link 3 trên trình duyệt" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Row 2: Full Word-like Formatting Toolbar -->
+                <Border Grid.Row="2"
+                        Background="{DynamicResource BgSubCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="10,10,0,0"
+                        Padding="8,6">
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="↩ Undo" Style="{StaticResource MiniActionButtonStyle}" Click="OnUndoClick" Margin="0,2,3,2" ToolTip="Hoàn tác (Ctrl+Z)" />
+                        <Button Content="↪ Redo" Style="{StaticResource MiniActionButtonStyle}" Click="OnRedoClick" Margin="0,2,8,2" ToolTip="Làm lại (Ctrl+Y)" />
+
+                        <ComboBox x:Name="FontFamilyCombo"
+                                  Style="{StaticResource ModernComboBoxStyle}"
+                                  Width="136"
+                                  Margin="0,2,4,2"
+                                  SelectionChanged="OnFontFamilyChanged"
+                                  ToolTip="Chọn font chữ (hỗ trợ tiếng Nhật)">
+                            <ComboBoxItem Content="Yu Gothic UI" IsSelected="True" />
+                            <ComboBoxItem Content="Meiryo" />
+                            <ComboBoxItem Content="Yu Mincho" />
+                            <ComboBoxItem Content="MS Gothic" />
+                            <ComboBoxItem Content="MS Mincho" />
+                            <ComboBoxItem Content="Segoe UI" />
+                            <ComboBoxItem Content="Times New Roman" />
+                            <ComboBoxItem Content="Roboto" />
+                            <ComboBoxItem Content="Be Vietnam Pro" />
+                            <ComboBoxItem Content="Consolas" />
+                        </ComboBox>
+
+                        <ComboBox x:Name="FontSizeCombo"
+                                  Style="{StaticResource ModernComboBoxStyle}"
+                                  Width="64"
+                                  Margin="0,2,8,2"
+                                  SelectionChanged="OnFontSizeComboChanged"
+                                  ToolTip="Cỡ chữ">
+                            <ComboBoxItem Content="11" />
+                            <ComboBoxItem Content="12" />
+                            <ComboBoxItem Content="13.5" IsSelected="True" />
+                            <ComboBoxItem Content="15" />
+                            <ComboBoxItem Content="18" />
+                            <ComboBoxItem Content="22" />
+                            <ComboBoxItem Content="28" />
+                        </ComboBox>
+
+                        <Button Content="B" FontWeight="Bold" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.ToggleBold" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="In đậm (Ctrl+B)" />
+                        <Button Content="I" FontStyle="Italic" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.ToggleItalic" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="In nghiêng (Ctrl+I)" />
+                        <Button Content="U" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.ToggleUnderline" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="Gạch chân (Ctrl+U)" />
+                        <Button Content="S" Style="{StaticResource MiniActionButtonStyle}" Click="OnToggleStrikethroughClick" Margin="0,2,8,2" ToolTip="Gạch ngang chữ" />
+
+                        <Button Content="Trái" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.AlignLeft" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="Căn trái" />
+                        <Button Content="Giữa" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.AlignCenter" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="Căn giữa" />
+                        <Button Content="Phải" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.AlignRight" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,8,2" ToolTip="Căn phải" />
+
+                        <Button Content="• Danh sách" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.ToggleBullets" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="Gạch đầu dòng" />
+                        <Button Content="1. Đánh số" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.ToggleNumbering" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="Danh sách đánh số" />
+                        <Button Content="⇥ Thụt" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.IncreaseIndentation" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,3,2" ToolTip="Tăng cấp thụt lề (Tab)" />
+                        <Button Content="⇤ Ra" Style="{StaticResource MiniActionButtonStyle}" Command="EditingCommands.DecreaseIndentation" CommandTarget="{Binding ElementName=NoteRichBox}" Margin="0,2,8,2" ToolTip="Giảm cấp thụt lề (Shift+Tab)" />
+
+                        <Button Content="A" FontWeight="Bold" Style="{StaticResource MiniActionButtonStyle}" Tag="Default" Click="OnTextColorClick" Margin="0,2,3,2" ToolTip="Màu chữ mặc định" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#F43F5E" Click="OnTextColorClick" Margin="0,2,3,2" ToolTip="Chữ đỏ" Padding="7,4">
+                            <Border Width="12" Height="12" CornerRadius="6" Background="#F43F5E" />
+                        </Button>
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#F59E0B" Click="OnTextColorClick" Margin="0,2,3,2" ToolTip="Chữ vàng cam" Padding="7,4">
+                            <Border Width="12" Height="12" CornerRadius="6" Background="#F59E0B" />
+                        </Button>
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#3B82F6" Click="OnTextColorClick" Margin="0,2,3,2" ToolTip="Chữ xanh dương" Padding="7,4">
+                            <Border Width="12" Height="12" CornerRadius="6" Background="#3B82F6" />
+                        </Button>
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#10B981" Click="OnTextColorClick" Margin="0,2,8,2" ToolTip="Chữ xanh lá" Padding="7,4">
+                            <Border Width="12" Height="12" CornerRadius="6" Background="#10B981" />
+                        </Button>
+
+                        <Button Content="Bỏ nền" Style="{StaticResource MiniActionButtonStyle}" Tag="None" Click="OnHighlightColorClick" Margin="0,2,3,2" ToolTip="Xóa màu highlight" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#FEF08A" Click="OnHighlightColorClick" Margin="0,2,3,2" ToolTip="Highlight vàng" Padding="7,4">
+                            <Border Width="14" Height="14" CornerRadius="3" Background="#FEF08A" BorderBrush="#CBD5E1" BorderThickness="0.5" />
+                        </Button>
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#BBF7D0" Click="OnHighlightColorClick" Margin="0,2,3,2" ToolTip="Highlight xanh lá" Padding="7,4">
+                            <Border Width="14" Height="14" CornerRadius="3" Background="#BBF7D0" BorderBrush="#CBD5E1" BorderThickness="0.5" />
+                        </Button>
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Tag="#BAE6FD" Click="OnHighlightColorClick" Margin="0,2,8,2" ToolTip="Highlight xanh dương" Padding="7,4">
+                            <Border Width="14" Height="14" CornerRadius="3" Background="#BAE6FD" BorderBrush="#CBD5E1" BorderThickness="0.5" />
+                        </Button>
+
+                        <Button Content="⊞ Bảng 3×3" Style="{StaticResource MiniActionButtonStyle}" Tag="3x3" Click="OnInsertTableClick" Margin="0,2,3,2" ToolTip="Chèn bảng 3 dòng × 3 cột" />
+                        <Button Content="⊞ Bảng 4×4" Style="{StaticResource MiniActionButtonStyle}" Tag="4x4" Click="OnInsertTableClick" Margin="0,2,0,2" ToolTip="Chèn bảng 4 dòng × 4 cột" />
+                    </WrapPanel>
+                </Border>
+
+                <!-- Row 3: RichTextBox Editor with Watermark Hint -->
+                <Border Grid.Row="3"
+                        Background="{DynamicResource BgInput}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75,0,0.75,0.75"
+                        CornerRadius="0,0,10,10"
+                        Padding="10"
+                        Margin="0,0,0,12">
+                    <Grid>
+                        <RichTextBox x:Name="NoteRichBox"
+                                     Background="Transparent"
+                                     Foreground="{DynamicResource TextPrimary}"
+                                     CaretBrush="{DynamicResource AccentPrimary}"
+                                     BorderThickness="0"
+                                     FontFamily="Yu Gothic UI, Meiryo, Segoe UI"
+                                     FontSize="13.5"
+                                     AcceptsTab="True"
+                                     IsUndoEnabled="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     TextChanged="OnRichBoxTextChanged"
+                                     PreviewKeyDown="OnRichBoxPreviewKeyDown" />
+                        <TextBlock x:Name="RichHintText"
+                                   Text="Nhập nội dung ghi chép bài học tại đây...&#x0a;• Bôi đen chữ để đổi font, cỡ chữ, màu, highlight, căn lề&#x0a;• Bấm Tab / Shift+Tab để thụt đầu dòng đa cấp, Ctrl+Z hoàn tác, Ctrl+S lưu bài"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   FontSize="13"
+                                   Margin="6,2"
+                                   IsHitTestVisible="False"
+                                   TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 4: Preparation Materials, Homework & Next Session -->
+                <Grid Grid.Row="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="📚 TÀI LIỆU CHUẨN BỊ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource InfoFg}" Margin="0,0,0,4" />
+                        <TextBox x:Name="PrepBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Tag="Sách, giáo trình, link tài liệu chuẩn bị cho buổi học..."
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Height="72"
+                                 FontSize="12.5" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="📝 BÀI TẬP VỀ NHÀ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource DangerFg}" Margin="0,0,0,4" />
+                        <TextBox x:Name="HomeworkBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Tag="Ghi chú bài tập về nhà cần làm..."
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Height="72"
+                                 FontSize="12.5" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="📅 BUỔI SAU / CHUẨN BỊ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" Margin="0,0,0,4" />
+                        <TextBox x:Name="NextPlanBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Tag="Nội dung chuẩn bị cho buổi học tiếp theo..."
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Height="72"
+                                 FontSize="12.5" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

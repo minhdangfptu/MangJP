@@ -1,0 +1,151 @@
+namespace MangJP.Core.Models;
+
+public enum StudyItemType
+{
+    Vocabulary,
+    Grammar,
+    Note
+}
+
+public enum MasteryStatus
+{
+    New,
+    Forgotten,
+    Learning,
+    Mastered
+}
+
+public enum AppThemeMode
+{
+    System,
+    Light,
+    Dark
+}
+
+public enum ReviewRating
+{
+    Again = 0,
+    Hard = 1,
+    Good = 2,
+    Easy = 3
+}
+
+public sealed class StudyItem
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string UserId { get; set; } = string.Empty;
+    public string DeckId { get; set; } = string.Empty;
+    public StudyItemType Type { get; set; } = StudyItemType.Vocabulary;
+    public string Term { get; set; } = string.Empty;
+    public string Reading { get; set; } = string.Empty;
+    public string Meaning { get; set; } = string.Empty;
+    public string ExampleJp { get; set; } = string.Empty;
+    public string ExampleVi { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+    // Spaced Repetition (SRS) state
+    public MasteryStatus Status { get; set; } = MasteryStatus.New;
+    public int Repetitions { get; set; }
+    public double EaseFactor { get; set; } = 2.5;
+    public int IntervalDays { get; set; }
+    public DateTime? NextReviewAt { get; set; }
+    public DateTime? LastReviewedAt { get; set; }
+    public int CorrectCount { get; set; }
+    public int WrongCount { get; set; }
+
+    public bool IsForgotten => Status == MasteryStatus.Forgotten;
+
+    public bool IsMemorizedDue(DateTime now) =>
+        (Status == MasteryStatus.Learning || Status == MasteryStatus.Mastered)
+        && NextReviewAt.HasValue
+        && NextReviewAt.Value <= now;
+
+    public bool IsDueForReview(DateTime now) =>
+        IsForgotten || IsMemorizedDue(now);
+}
+
+public sealed class StudyDeck
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string UserId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public double? BestMatchSeconds { get; set; }
+}
+
+public sealed class AppSettings
+{
+    public string GeminiApiKey { get; set; } = "AQ.Ab8RN6J5hGNEoTI7JmB-4GB_rNoA8sk5QjGMTFsNnPH6YVK_yQ";
+    public string GeminiModel { get; set; } = "gemini-3.5-flash-lite";
+    public string MongoConnectionString { get; set; } = "mongodb+srv://<db_username>:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/";
+    public string MongoDatabaseName { get; set; } = "HocNhatCungMangJP";
+    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
+    public int ReminderIntervalMinutes { get; set; } = 30;
+    public bool NotificationsEnabled { get; set; } = true;
+    public bool StartWithWindows { get; set; } = false;
+    public bool HasCompletedOnboarding { get; set; } = false;
+
+    // Google Calendar integration
+    public string GoogleClientId { get; set; } = string.Empty;
+    public string GoogleClientSecret { get; set; } = string.Empty;
+    public string GoogleAccessToken { get; set; } = string.Empty;
+    public string GoogleRefreshToken { get; set; } = string.Empty;
+    public DateTime? GoogleTokenExpiry { get; set; }
+    public string GoogleCalendarId { get; set; } = "primary";
+    public bool GoogleCalendarAutoSync { get; set; } = true;
+    public int GoogleReminderMinutes { get; set; } = 120;
+
+    // Local Windows Study Time Reminder
+    public bool StudyTimeReminderEnabled { get; set; } = true;
+    public int StudyTimeReminderLeadMinutes { get; set; } = 30;
+    public string StudyTimeReminderTemplate { get; set; } = "Sắp đến giờ học \"{title}\" lúc {time} (còn {minutes} phút)! Chuẩn bị: {prep}";
+
+    // Auth Session
+    public string CurrentUserId { get; set; } = string.Empty;
+    public string CurrentUsername { get; set; } = string.Empty;
+    public string CurrentFullName { get; set; } = string.Empty;
+    public string CurrentEmail { get; set; } = string.Empty;
+    public bool AuthSkippedAsGuest { get; set; } = false;
+}
+
+public sealed class UserAccount
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Username { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class LessonNote
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string UserId { get; set; } = string.Empty;
+    public DateTime StudyDate { get; set; } = DateTime.Today;
+    public string StudyTime { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string YoutubeLink1 { get; set; } = string.Empty;
+    public string YoutubeLink2 { get; set; } = string.Empty;
+    public string YoutubeLink3 { get; set; } = string.Empty;
+    public string PreparationMaterials { get; set; } = string.Empty;
+    public string ContentXaml { get; set; } = string.Empty;
+    public string ContentPlainText { get; set; } = string.Empty;
+    public string Homework { get; set; } = string.Empty;
+    public string NextSessionPlan { get; set; } = string.Empty;
+    public string GoogleEventId { get; set; } = string.Empty;
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
+}
+
+public sealed class MangJpDatabase
+{
+    public List<StudyDeck> Decks { get; set; } = [];
+    public List<StudyItem> Items { get; set; } = [];
+    public List<LessonNote> LessonNotes { get; set; } = [];
+    public int DailyStreak { get; set; }
+    public DateTime? LastStudyDate { get; set; }
+    public int TotalReviewsToday { get; set; }
+    public DateTime? ReviewsTodayDate { get; set; }
+}

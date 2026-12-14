@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MangJP.App/MangJP.App.csproj" />
+  <Project Path="MangJP.Core/MangJP.Core.csproj" />
+  <Project Path="MangJP.Tests/MangJP.Tests.csproj" />
+</Solution>

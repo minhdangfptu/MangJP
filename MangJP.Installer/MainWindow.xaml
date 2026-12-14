@@ -1,0 +1,113 @@
+<Window x:Class="MangJP.Installer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cài đặt MăngJP"
+        Icon="pack://application:,,,/Assets/MangJP.ico"
+        Width="520"
+        Height="540"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="#F8FAFC"
+        Foreground="#0F172A">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,18">
+            <Image Source="pack://application:,,,/Assets/MangJP.png"
+                   Width="52" Height="52"
+                   Margin="0,0,14,0"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Cài đặt MăngJP" FontSize="19" FontWeight="Bold" Foreground="#0F172A" />
+                <TextBlock Text="Học tiếng Nhật thông minh · MDJP_Ver_1.4.1" FontSize="12.5" Foreground="#475569" Margin="0,2,0,0" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Options Card -->
+        <Border Grid.Row="1"
+                Background="#FFFFFF"
+                BorderBrush="#E2E8F0"
+                BorderThickness="0.75"
+                CornerRadius="12"
+                Padding="18">
+            <StackPanel>
+                <TextBlock Text="Thư mục cài đặt" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6" />
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="InstallDirBox"
+                             Grid.Column="0"
+                             Background="#FFFFFF"
+                             Foreground="#0F172A"
+                             BorderBrush="#CBD5E1"
+                             BorderThickness="0.75"
+                             Padding="10,7"
+                             FontSize="12.5"
+                             VerticalContentAlignment="Center"
+                             Margin="0,0,8,0" />
+                    <Button x:Name="BrowseBtn"
+                            Grid.Column="1"
+                            Content="Chọn..."
+                            Background="#F1F5F9"
+                            Foreground="#0F172A"
+                            BorderBrush="#CBD5E1"
+                            BorderThickness="0.75"
+                            Padding="14,7"
+                            Cursor="Hand"
+                            Click="OnBrowseClick" />
+                </Grid>
+
+                <TextBlock Text="Tùy chọn cài đặt" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,8" />
+                <CheckBox x:Name="DesktopCheck" IsChecked="True" Content="Tạo biểu tượng trên Desktop" Foreground="#0F172A" FontSize="13" Margin="0,0,0,8" />
+                <CheckBox x:Name="StartMenuCheck" IsChecked="True" Content="Tạo lối tắt trong Start Menu" Foreground="#0F172A" FontSize="13" Margin="0,0,0,8" />
+                <CheckBox x:Name="StartupCheck" IsChecked="False" Content="Khởi động cùng Windows (chạy ẩn ở khay hệ thống)" Foreground="#0F172A" FontSize="13" Margin="0,0,0,8" />
+                <CheckBox x:Name="LaunchCheck" IsChecked="True" Content="Mở MăngJP ngay sau khi cài đặt" Foreground="#0F172A" FontSize="13" Margin="0,0,0,14" />
+
+                <TextBlock x:Name="StatusText"
+                           Text="Sẵn sàng cài đặt (không yêu cầu quyền Administrator)."
+                           FontSize="12"
+                           Foreground="#64748B"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <!-- Footer Donate & Buttons -->
+        <StackPanel Grid.Row="2" Margin="0,14,0,0">
+            <Border Background="#FFF1F2" BorderBrush="#E11D48" BorderThickness="0.75" CornerRadius="10" Padding="12,9" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="☕ Mua cho Măng Định 1 cốc cà phê nhé :&gt; Khều donate hihi" FontSize="12" FontWeight="SemiBold" Foreground="#9F1239" />
+                    <TextBlock Text="Phát triển bởi Minh Đặng VNR - 0398826650" FontSize="11.5" Foreground="#BE123C" Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Grid>
+                <Button x:Name="CancelBtn"
+                        Content="Đóng"
+                        HorizontalAlignment="Left"
+                        Background="#E2E8F0"
+                        Foreground="#0F172A"
+                        BorderThickness="0"
+                        Padding="18,8"
+                        Cursor="Hand"
+                        Click="OnCancelClick" />
+                <Button x:Name="InstallBtn"
+                        Content="Cài đặt ngay"
+                        HorizontalAlignment="Right"
+                        Background="#E11D48"
+                        Foreground="#FFFFFF"
+                        FontWeight="SemiBold"
+                        BorderThickness="0"
+                        Padding="22,9"
+                        Cursor="Hand"
+                        Click="OnInstallClick" />
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,12 @@
+D:\Projects\MăngJP\MangJP.Core\bin\Release\net10.0\MangJP.Core.deps.json
+D:\Projects\MăngJP\MangJP.Core\bin\Release\net10.0\MangJP.Core.dll
+D:\Projects\MăngJP\MangJP.Core\bin\Release\net10.0\MangJP.Core.pdb
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.GeneratedMSBuildEditorConfig.editorconfig
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.AssemblyInfoInputs.cache
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.AssemblyInfo.cs
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.csproj.CoreCompileInputs.cache
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.dll
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\refint\MangJP.Core.dll
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.pdb
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\ref\MangJP.Core.dll
+D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.csproj.AssemblyReference.cache

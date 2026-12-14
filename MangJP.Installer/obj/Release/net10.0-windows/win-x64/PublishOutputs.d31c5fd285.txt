@@ -1,0 +1,2 @@
+D:\Projects\MăngJP\MangJP.Installer\out\installer\MangJP-Installer.pdb
+D:\Projects\MăngJP\MangJP.Installer\out\installer\MangJP-Installer.exe

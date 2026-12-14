@@ -1,0 +1,14 @@
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.exe
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.deps.json
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.runtimeconfig.json
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.pdb
+D:\Projects\MăngJP\MangJP.Installer\out\publish\DnsClient.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\Microsoft.Extensions.Logging.Abstractions.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MongoDB.Bson.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MongoDB.Driver.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\SharpCompress.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\Snappier.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\ZstdSharp.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.Core.dll
+D:\Projects\MăngJP\MangJP.Installer\out\publish\MangJP.Core.pdb

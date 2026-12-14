@@ -1,0 +1,432 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MangJP.Core.Models;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
+using MongoDB.Driver;
+
+namespace MangJP.Core.Services;
+
+public sealed class DatabaseStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private readonly string _baseDir;
+    private readonly string _dbPath;
+    private readonly string _settingsPath;
+
+    private static readonly object ClientLock = new();
+    private static MongoClient? _cachedClient;
+    private static string? _cachedConnectionString;
+
+    public bool IsCloudConnected { get; private set; }
+    public string LastSyncMessage { get; private set; } = "Chưa kết nối MongoDB";
+
+    public DatabaseStore(string? baseDirectory = null)
+    {
+        _baseDir = baseDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MangJP");
+        _dbPath = Path.Combine(_baseDir, "database.json");
+        _settingsPath = Path.Combine(_baseDir, "settings.json");
+    }
+
+    public static bool IsValidMongoUri(string? uri) =>
+        !string.IsNullOrWhiteSpace(uri)
+        && (uri.StartsWith("mongodb://", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("mongodb+srv://", StringComparison.OrdinalIgnoreCase))
+        && !uri.Contains("<db_username>", StringComparison.OrdinalIgnoreCase)
+        && !uri.Contains("<password>", StringComparison.OrdinalIgnoreCase);
+
+    private string GetDbPath(AppSettings settings) =>
+        string.IsNullOrWhiteSpace(settings.CurrentUserId)
+            ? _dbPath
+            : Path.Combine(_baseDir, $"database_{settings.CurrentUserId}.json");
+
+    private static string ResolveUserId(AppSettings settings) =>
+        !string.IsNullOrWhiteSpace(settings.CurrentUserId)
+            ? settings.CurrentUserId
+            : settings.CurrentUsername.Trim().ToLowerInvariant();
+
+    public MangJpDatabase LoadDatabase()
+    {
+        Directory.CreateDirectory(_baseDir);
+        var settings = LoadSettings();
+
+        if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
+        {
+            IsCloudConnected = false;
+            LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
+            return LoadLocalOrSeed(settings);
+        }
+
+        string userId = ResolveUserId(settings);
+        if (IsValidMongoUri(settings.MongoConnectionString))
+        {
+            try
+            {
+                var mongoDb = LoadFromMongo(settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+                if (mongoDb.Decks.Count == 0 && mongoDb.Items.Count == 0 && mongoDb.LessonNotes.Count == 0)
+                {
+                    var localOrSeeded = LoadLocalOrSeed(settings);
+                    SaveToMongo(localOrSeeded, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+                    SaveLocal(localOrSeeded, settings);
+                    IsCloudConnected = true;
+                    LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                    return localOrSeeded;
+                }
+
+                SaveLocal(mongoDb, settings);
+                IsCloudConnected = true;
+                LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                return mongoDb;
+            }
+            catch (Exception ex)
+            {
+                IsCloudConnected = false;
+                LastSyncMessage = $"💾 Offline (lỗi MongoDB: {ex.Message})";
+            }
+        }
+        else
+        {
+            IsCloudConnected = false;
+            LastSyncMessage = "💾 Cục bộ (chưa điền <db_username> MongoDB)";
+        }
+
+        return LoadLocalOrSeed(settings);
+    }
+
+    public void SaveDatabase(MangJpDatabase db)
+    {
+        var settings = LoadSettings();
+        SaveLocal(db, settings);
+
+        if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
+        {
+            IsCloudConnected = false;
+            LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
+            return;
+        }
+        if (!IsValidMongoUri(settings.MongoConnectionString))
+            return;
+
+        string userId = ResolveUserId(settings);
+        try
+        {
+            SaveToMongo(db, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+            IsCloudConnected = true;
+            LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+        }
+        catch (Exception ex)
+        {
+            IsCloudConnected = false;
+            LastSyncMessage = $"💾 Lỗi đồng bộ MongoDB: {ex.Message}";
+        }
+    }
+
+    public async Task<(bool Success, string Message)> TestMongoConnectionAsync(string connectionString, string databaseName)
+    {
+        if (!IsValidMongoUri(connectionString))
+            return (false, "Chuỗi kết nối chưa hợp lệ hoặc vẫn còn placeholder <db_username>.");
+
+        try
+        {
+            var client = CreateMongoClient(connectionString);
+            var db = client.GetDatabase(string.IsNullOrWhiteSpace(databaseName) ? "HocNhatCungMangJP" : databaseName.Trim());
+            await db.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
+            return (true, "Kết nối MongoDB Atlas thành công!");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Kết nối thất bại: {ex.Message}");
+        }
+    }
+
+    public AppSettings LoadSettings()
+    {
+        Directory.CreateDirectory(_baseDir);
+        if (!File.Exists(_settingsPath))
+        {
+            var defaults = new AppSettings();
+            SaveSettings(defaults);
+            return defaults;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(_settingsPath);
+            var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            if (string.IsNullOrWhiteSpace(loaded.GeminiApiKey))
+            {
+                loaded.GeminiApiKey = new AppSettings().GeminiApiKey;
+            }
+            if (string.IsNullOrWhiteSpace(loaded.GeminiModel) || loaded.GeminiModel == "gemini-2.5-flash")
+            {
+                loaded.GeminiModel = "gemini-3.5-flash-lite";
+            }
+            return loaded;
+        }
+        catch
+        {
+            return new AppSettings();
+        }
+    }
+
+    public void SaveSettings(AppSettings settings)
+    {
+        Directory.CreateDirectory(_baseDir);
+        string json = JsonSerializer.Serialize(settings, JsonOptions);
+        File.WriteAllText(_settingsPath, json);
+    }
+
+    private MangJpDatabase LoadLocalOrSeed(AppSettings? settings = null)
+    {
+        settings ??= LoadSettings();
+        string path = GetDbPath(settings);
+        if (!File.Exists(path))
+        {
+            var seeded = CreateStarterDatabase();
+            SaveLocal(seeded, settings);
+            return seeded;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(path);
+            return JsonSerializer.Deserialize<MangJpDatabase>(json, JsonOptions) ?? new MangJpDatabase();
+        }
+        catch
+        {
+            return new MangJpDatabase();
+        }
+    }
+
+    private void SaveLocal(MangJpDatabase db, AppSettings? settings = null)
+    {
+        Directory.CreateDirectory(_baseDir);
+        settings ??= LoadSettings();
+        string json = JsonSerializer.Serialize(db, JsonOptions);
+        File.WriteAllText(GetDbPath(settings), json);
+    }
+
+    public IMongoDatabase? TryGetMongoDatabase(AppSettings settings)
+    {
+        if (!IsValidMongoUri(settings.MongoConnectionString)) return null;
+        var client = CreateMongoClient(settings.MongoConnectionString);
+        return client.GetDatabase(string.IsNullOrWhiteSpace(settings.MongoDatabaseName)
+            ? "HocNhatCungMangJP"
+            : settings.MongoDatabaseName.Trim());
+    }
+
+    private static MongoClient CreateMongoClient(string connectionString)
+    {
+        string normalized = connectionString.Trim();
+        lock (ClientLock)
+        {
+            if (_cachedClient != null && string.Equals(_cachedConnectionString, normalized, StringComparison.Ordinal))
+                return _cachedClient;
+
+            var settings = MongoClientSettings.FromConnectionString(normalized);
+            settings.ServerSelectionTimeout = TimeSpan.FromSeconds(5);
+            settings.ConnectTimeout = TimeSpan.FromSeconds(5);
+            _cachedClient = new MongoClient(settings);
+            _cachedConnectionString = normalized;
+            return _cachedClient;
+        }
+    }
+
+    private static MangJpDatabase LoadFromMongo(string connectionString, string dbName, string userId)
+    {
+        var client = CreateMongoClient(connectionString);
+        var database = client.GetDatabase(string.IsNullOrWhiteSpace(dbName) ? "HocNhatCungMangJP" : dbName.Trim());
+
+        var decksCol = database.GetCollection<StudyDeck>("decks");
+        var itemsCol = database.GetCollection<StudyItem>("items");
+        var notesCol = database.GetCollection<LessonNote>("lesson_notes");
+        var statsCol = database.GetCollection<UserStatsDoc>("user_stats");
+
+        var decks = decksCol.Find(x => x.UserId == userId).ToList();
+        var items = itemsCol.Find(x => x.UserId == userId).ToList();
+        var lessonNotes = notesCol.Find(x => x.UserId == userId).ToList();
+        var stats = statsCol.Find(x => x.Id == userId).FirstOrDefault();
+
+        // One-time legacy migration: if this user has no data yet and no other user has claimed legacy docs, adopt them
+        if (decks.Count == 0 && items.Count == 0 && lessonNotes.Count == 0)
+        {
+            bool anyOwnedExists = decksCol.CountDocuments(x => x.UserId != null && x.UserId != string.Empty) > 0;
+            if (!anyOwnedExists)
+            {
+                decks = decksCol.Find(x => x.UserId == null || x.UserId == string.Empty).ToList();
+                items = itemsCol.Find(x => x.UserId == null || x.UserId == string.Empty).ToList();
+                lessonNotes = notesCol.Find(x => x.UserId == null || x.UserId == string.Empty).ToList();
+                stats ??= statsCol.Find(x => x.Id == "default").FirstOrDefault();
+
+                if (decks.Count > 0 || items.Count > 0 || lessonNotes.Count > 0)
+                {
+                    foreach (var d in decks) d.UserId = userId;
+                    foreach (var i in items) i.UserId = userId;
+                    foreach (var n in lessonNotes) n.UserId = userId;
+                    decksCol.DeleteMany(x => x.UserId == null || x.UserId == string.Empty);
+                    if (decks.Count > 0) decksCol.InsertMany(decks);
+                    itemsCol.DeleteMany(x => x.UserId == null || x.UserId == string.Empty);
+                    if (items.Count > 0) itemsCol.InsertMany(items);
+                    notesCol.DeleteMany(x => x.UserId == null || x.UserId == string.Empty);
+                    if (lessonNotes.Count > 0) notesCol.InsertMany(lessonNotes);
+                }
+            }
+        }
+
+        return new MangJpDatabase
+        {
+            Decks = decks,
+            Items = items,
+            LessonNotes = lessonNotes,
+            DailyStreak = stats?.DailyStreak ?? 0,
+            LastStudyDate = stats?.LastStudyDate,
+            TotalReviewsToday = stats?.TotalReviewsToday ?? 0,
+            ReviewsTodayDate = stats?.ReviewsTodayDate
+        };
+    }
+
+    private static void SaveToMongo(MangJpDatabase db, string connectionString, string dbName, string userId)
+    {
+        var client = CreateMongoClient(connectionString);
+        var database = client.GetDatabase(string.IsNullOrWhiteSpace(dbName) ? "HocNhatCungMangJP" : dbName.Trim());
+
+        var decksCol = database.GetCollection<StudyDeck>("decks");
+        var itemsCol = database.GetCollection<StudyItem>("items");
+        var notesCol = database.GetCollection<LessonNote>("lesson_notes");
+        var statsCol = database.GetCollection<UserStatsDoc>("user_stats");
+
+        foreach (var d in db.Decks) d.UserId = userId;
+        foreach (var i in db.Items) i.UserId = userId;
+        foreach (var n in db.LessonNotes) n.UserId = userId;
+
+        decksCol.DeleteMany(x => x.UserId == userId);
+        if (db.Decks.Count > 0)
+            decksCol.InsertMany(db.Decks);
+
+        itemsCol.DeleteMany(x => x.UserId == userId);
+        if (db.Items.Count > 0)
+            itemsCol.InsertMany(db.Items);
+
+        notesCol.DeleteMany(x => x.UserId == userId);
+        if (db.LessonNotes.Count > 0)
+            notesCol.InsertMany(db.LessonNotes);
+
+        var statsDoc = new UserStatsDoc
+        {
+            Id = userId,
+            DailyStreak = db.DailyStreak,
+            LastStudyDate = db.LastStudyDate,
+            TotalReviewsToday = db.TotalReviewsToday,
+            ReviewsTodayDate = db.ReviewsTodayDate
+        };
+        statsCol.ReplaceOne(x => x.Id == userId, statsDoc, new ReplaceOptions { IsUpsert = true });
+    }
+
+    private sealed class UserStatsDoc
+    {
+        [BsonId]
+        public string Id { get; set; } = "default";
+        public int DailyStreak { get; set; }
+        public DateTime? LastStudyDate { get; set; }
+        public int TotalReviewsToday { get; set; }
+        public DateTime? ReviewsTodayDate { get; set; }
+    }
+
+    private static MangJpDatabase CreateStarterDatabase()
+    {
+        var now = DateTime.Now;
+        var deck = new StudyDeck
+        {
+            Title = "Bộ mẫu — Giao tiếp & Ngữ pháp cơ bản",
+            Description = "Bộ từ vựng mẫu để bạn trải nghiệm ngay Flashcard, Quiz, Match & SRS.",
+            CreatedAt = now
+        };
+
+        var items = new List<StudyItem>
+        {
+            new()
+            {
+                DeckId = deck.Id, Type = StudyItemType.Vocabulary,
+                Term = "覚える", Reading = "おぼえる", Meaning = "ghi nhớ, nhớ",
+                ExampleJp = "毎日新しい単語を十個覚えます。",
+                ExampleVi = "Mỗi ngày tôi nhớ 10 từ vựng mới.",
+                Note = "Tha động từ nhóm 2",
+                Status = MasteryStatus.Forgotten, NextReviewAt = now.AddMinutes(-5)
+            },
+            new()
+            {
+                DeckId = deck.Id, Type = StudyItemType.Vocabulary,
+                Term = "復習する", Reading = "ふくしゅうする", Meaning = "ôn tập",
+                ExampleJp = "寝る前に今日の文法を復習します。",
+                ExampleVi = "Trước khi ngủ tôi ôn lại ngữ pháp hôm nay.",
+                Note = "Danh từ + する",
+                Status = MasteryStatus.Learning, Repetitions = 1, IntervalDays = 1,
+                NextReviewAt = now.AddHours(-1)
+            },
+            new()
+            {
+                DeckId = deck.Id, Type = StudyItemType.Vocabulary,
+                Term = "頑張る", Reading = "がんばる", Meaning = "cố gắng, nỗ lực",
+                ExampleJp = "日本語の試験に向けて頑張りましょう！",
+                ExampleVi = "Hãy cùng cố gắng cho kỳ thi tiếng Nhật nào!",
+                Note = "Động từ nhóm 1",
+                Status = MasteryStatus.New
+            },
+            new()
+            {
+                DeckId = deck.Id, Type = StudyItemType.Grammar,
+                Term = "〜てしまう", Reading = "〜てしまう", Meaning = "lỡ làm gì / hoàn thành xong",
+                ExampleJp = "大事な約束を忘れてしまった。",
+                ExampleVi = "Tôi lỡ quên mất cuộc hẹn quan trọng rồi.",
+                Note = "Thường mang sắc thái tiếc nuối hoặc hoàn tất",
+                Status = MasteryStatus.New
+            },
+            new()
+            {
+                DeckId = deck.Id, Type = StudyItemType.Vocabulary,
+                Term = "習慣", Reading = "しゅうかん", Meaning = "thói quen",
+                ExampleJp = "早起きの習慣をつけたいです。",
+                ExampleVi = "Tôi muốn tạo thói quen dậy sớm.",
+                Note = "Kanji: TẬP QUÁN",
+                Status = MasteryStatus.Mastered, Repetitions = 4, IntervalDays = 14,
+                NextReviewAt = now.AddDays(10)
+            },
+            new()
+            {
+                DeckId = deck.Id, Type = StudyItemType.Note,
+                Term = "は vs が", Reading = "わ vs が", Meaning = "chủ đề câu vs chủ ngữ mới",
+                ExampleJp = "私が田中です。(Tôi là Tanaka - nhấn mạnh ai)",
+                ExampleVi = "は giới thiệu chủ đề đã biết; が nhấn mạnh thông tin mới.",
+                Note = "Ghi chú ngữ pháp cốt lõi N5-N4",
+                Status = MasteryStatus.New
+            }
+        };
+
+        var sampleNote = new LessonNote
+        {
+            StudyDate = now.Date,
+            StudyTime = "20:00 - 21:30",
+            Title = "Buổi 1 — Ôn trợ từ は/が & Mẫu 〜てしまう",
+            YoutubeLink1 = "https://www.youtube.com/",
+            ContentPlainText = "Trọng tâm buổi học:\n• Phân biệt は (chủ đề) và が (chủ ngữ mới)\n• Mẫu 〜てしまう diễn tả lỡ làm gì hoặc hoàn thành trọn vẹn",
+            Homework = "Đặt 5 câu với 〜てしまう và ôn lại bộ từ mẫu.",
+            NextSessionPlan = "Học ngữ pháp 〜ておく và luyện nghe N4.",
+            UpdatedAt = now
+        };
+
+        return new MangJpDatabase
+        {
+            Decks = [deck],
+            Items = items,
+            LessonNotes = [sampleNote]
+        };
+    }
+}

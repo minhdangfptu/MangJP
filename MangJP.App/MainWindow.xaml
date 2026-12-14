@@ -1,0 +1,729 @@
+<Window x:Class="MangJP.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:MangJP.App.Views"
+        Title="MăngJP — Học tiếng Nhật thông minh"
+        Icon="pack://application:,,,/Assets/MangJP.ico"
+        Width="1240"
+        Height="780"
+        MinWidth="980"
+        MinHeight="640"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        Background="{DynamicResource BgPrimary}"
+        Foreground="{DynamicResource TextPrimary}"
+        Closing="OnWindowClosing">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="244" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT SIDEBAR RAIL -->
+        <Border x:Name="SidebarBorder"
+                Grid.Column="0"
+                Panel.ZIndex="2"
+                Background="{DynamicResource BgHeader}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0,0,0.75,0"
+                Padding="14,16"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Brand Lockup + Hamburger -->
+                <StackPanel Grid.Row="0" Margin="0,0,0,18">
+                    <Grid>
+                        <StackPanel x:Name="BrandTextPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Image Source="pack://application:,,,/Assets/MangJP.png"
+                                   Width="38" Height="38"
+                                   Margin="0,0,11,0"
+                                   VerticalAlignment="Center"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="MăngJP"
+                                           FontSize="17.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="Măng Ecosystem · JP"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock Text="MDJP_Ver_1.4.2"
+                                           FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentSoftFg}"
+                                           Margin="0,1,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Button x:Name="HamburgerBtn"
+                                Content="☰"
+                                Style="{StaticResource MiniActionButtonStyle}"
+                                FontSize="14"
+                                Padding="8,5"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                ToolTip="Thu gọn / Mở rộng thanh bên"
+                                Click="OnToggleSidebarClick" />
+                    </Grid>
+
+                    <Border x:Name="SyncBadgeBorder"
+                            Background="{DynamicResource BgGhost}"
+                            CornerRadius="8"
+                            Padding="10,6"
+                            Margin="0,12,0,0">
+                        <TextBlock x:Name="HeaderSyncText"
+                                   Text="💾 Cục bộ"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Vertical Navigation -->
+                <StackPanel Grid.Row="1">
+                    <TextBlock x:Name="NavGroupStudyLabel"
+                               Text="KHÔNG GIAN HỌC TẬP"
+                               FontSize="10.5" FontWeight="Bold"
+                               Foreground="{DynamicResource TextMuted}"
+                               Margin="10,0,0,8" />
+
+                    <Button x:Name="NavNotesBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Notes" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Ghi chép bài học">
+                        <Grid>
+                            <TextBlock x:Name="NavNotesLabel" Text="📓  Ghi chép bài học" VerticalAlignment="Center" />
+                            <Border x:Name="NavNotesBadge" Background="{DynamicResource BgGhost}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right">
+                                <TextBlock x:Name="NavNotesCountText" Text="0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="NavLibraryBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Library" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Thư viện &amp; Bộ từ">
+                        <Grid>
+                            <TextBlock x:Name="NavLibraryLabel" Text="📚  Thư viện &amp; Bộ từ" VerticalAlignment="Center" />
+                            <Border x:Name="NavLibraryBadge" Background="{DynamicResource BgGhost}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right">
+                                <TextBlock x:Name="NavDeckCountText" Text="0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="NavSmartReviewBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="SmartReview" Click="OnSmartReviewClick" Margin="0,0,0,4" ToolTip="Ôn tập thông minh">
+                        <Grid>
+                            <TextBlock x:Name="NavSmartLabel" Text="⚡  Ôn tập thông minh" VerticalAlignment="Center" />
+                            <Border x:Name="NavDueBadge" Background="{DynamicResource AccentSoftBg}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right">
+                                <TextBlock x:Name="HeaderDueText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="NavImportBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Import" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Nhập AI (Ảnh / Chữ)">
+                        <TextBlock x:Name="NavImportLabel" Text="✨  Nhập AI (Ảnh / Chữ)" />
+                    </Button>
+
+                    <Button x:Name="NavArenaBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Arena" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Đấu trường Học">
+                        <TextBlock x:Name="NavArenaLabel" Text="🎯  Đấu trường Học" />
+                    </Button>
+
+                    <Button x:Name="NavCalendarBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Calendar" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Lịch học &amp; Google Calendar">
+                        <TextBlock x:Name="NavCalendarLabel" Text="📅  Lịch học" />
+                    </Button>
+
+                    <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="8,12" />
+
+                    <TextBlock x:Name="NavGroupSysLabel"
+                               Text="HỆ THỐNG"
+                               FontSize="10.5" FontWeight="Bold"
+                               Foreground="{DynamicResource TextMuted}"
+                               Margin="10,0,0,8" />
+
+                    <Button x:Name="NavSettingsBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Settings" Click="OnNavClick" ToolTip="Cài đặt &amp; Cloud">
+                        <TextBlock x:Name="NavSettingsLabel" Text="⚙  Cài đặt &amp; Cloud" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Bottom Streak Card -->
+                <Border x:Name="StreakCardBorder"
+                        Grid.Row="2"
+                        Background="{DynamicResource BgSubCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="12"
+                        Padding="12"
+                        Effect="{StaticResource CardShadow}">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="🔥 Chuỗi học tập" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="HeaderStreakText" Text="0 ngày" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock x:Name="SidebarTodayText" Text="Hôm nay: 0 lượt ôn" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,5,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- MAIN WORKSPACE -->
+        <Grid Grid.Column="1">
+            <!-- 1. LIBRARY VIEW -->
+            <Grid x:Name="LibraryView" Margin="24,20,24,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Hero Banner (Solid flat, no gradient) -->
+                <Border x:Name="DueBanner"
+                        Grid.Row="0"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="20,16"
+                        Margin="0,0,0,16"
+                        Effect="{StaticResource CardShadow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource AccentPrimary}" CornerRadius="6" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,6">
+                                <TextBlock Text="SPACED REPETITION · HÔM NAY" FontSize="10" FontWeight="Bold" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="DueBannerTitle"
+                                       Text="🔔 Bạn có từ chưa nhớ &amp; đến hạn ôn tập!"
+                                       FontSize="16" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock x:Name="DueBannerSub"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="⚡ Bắt đầu ôn tập ngay"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                FontSize="13.5"
+                                Padding="18,10"
+                                VerticalAlignment="Center"
+                                Click="OnSmartReviewClick" />
+                    </Grid>
+                </Border>
+
+                <!-- 4 Sharp Metric Cards -->
+                <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="CHƯA NHỚ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock x:Name="StatForgottenText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource DangerFg}" Margin="0,2,0,0" />
+                                <TextBlock Text="Ưu tiên học lại sau 10p" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                            <Border Background="{DynamicResource DangerBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock Text="🔴" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="ĐẾN HẠN ÔN (SRS)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock x:Name="StatDueText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" Margin="0,2,0,0" />
+                                <TextBlock Text="Từ đã nhớ tới lịch ôn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                            <Border Background="{DynamicResource WarningBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock Text="⏰" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="ĐÃ THUỘC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock x:Name="StatMasteredText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" Margin="0,2,0,0" />
+                                <TextBlock Text="Chu kỳ nhớ ≥ 7 ngày" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                            <Border Background="{DynamicResource AccentSoftBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock Text="🏆" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="TỔNG THẺ / HÔM NAY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock x:Name="StatTotalText" Text="0 / 0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0" />
+                                <TextBlock Text="Tổng kho từ vựng &amp; lượt ôn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                            <Border Background="{DynamicResource BgGhost}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock Text="📚" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Search & Filter Bar -->
+                <Grid Grid.Row="2" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="SearchBox"
+                             Grid.Column="0"
+                             Style="{StaticResource ModernTextBoxStyle}"
+                             Tag="🔍 Tìm từ tiếng Nhật, cách đọc hoặc nghĩa tiếng Việt (hỗ trợ không dấu)..."
+                             Margin="0,0,14,0"
+                             TextChanged="OnSearchTextChanged" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="FilterAllBtn" Content="Tất cả" Style="{StaticResource MiniActionButtonStyle}" Tag="All" Click="OnFilterClick" Margin="0,0,6,0" Padding="11,6" />
+                        <Button x:Name="FilterForgottenBtn" Content="🔴 Chưa nhớ" Style="{StaticResource MiniActionButtonStyle}" Tag="Forgotten" Click="OnFilterClick" Margin="0,0,6,0" Padding="11,6" />
+                        <Button x:Name="FilterDueBtn" Content="⏰ Đến hạn" Style="{StaticResource MiniActionButtonStyle}" Tag="Due" Click="OnFilterClick" Margin="0,0,6,0" Padding="11,6" />
+                        <Button x:Name="FilterNewBtn" Content="🆕 Mới" Style="{StaticResource MiniActionButtonStyle}" Tag="New" Click="OnFilterClick" Margin="0,0,6,0" Padding="11,6" />
+                        <Button x:Name="FilterMasteredBtn" Content="🏆 Đã thuộc" Style="{StaticResource MiniActionButtonStyle}" Tag="Mastered" Click="OnFilterClick" Padding="11,6" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Decks (Left) + Selected Deck Items (Right) -->
+                <Grid Grid.Row="3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.12*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="DecksListPanel" />
+                    </ScrollViewer>
+
+                    <Border Grid.Column="2"
+                            Background="{DynamicResource BgCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="16"
+                            Padding="16"
+                            Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                <TextBlock x:Name="ItemsPanelTitle"
+                                           Text="Chi tiết bộ từ"
+                                           FontSize="15" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Button Content="✨ Nhập AI"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Padding="12,6"
+                                        FontSize="12"
+                                        HorizontalAlignment="Right"
+                                        Click="OnGoToImportClick" />
+                            </Grid>
+
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="ItemsListPanel" />
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 2. IMPORT AI VIEW -->
+            <views:ImportAiView x:Name="ImportView" Visibility="Collapsed" />
+
+            <!-- 3. STUDY ARENA VIEW -->
+            <views:StudyArenaView x:Name="ArenaView" Visibility="Collapsed" />
+
+            <!-- 3.5 LESSON NOTES VIEW -->
+            <views:LessonNotesView x:Name="NotesView" Visibility="Collapsed" />
+
+            <!-- 3.6 CALENDAR VIEW -->
+            <views:CalendarView x:Name="CalendarView" Visibility="Collapsed" />
+
+            <!-- 4. SETTINGS VIEW (Segmented Sub-Tabs) -->
+            <ScrollViewer x:Name="SettingsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="28,22">
+                    <Grid Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="⚙ Cài đặt &amp; Hệ thống" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="Cấu hình AI, Cloud, thông báo giờ học tiếng Nhật và giao diện." FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <Button Content="💾 Lưu toàn bộ cài đặt"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Padding="20,10"
+                                Click="OnSaveSettingsClick" />
+                    </Grid>
+
+                    <!-- Settings Sub-Tab Strip -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                        <Button x:Name="SetTabAiBtn" Content="✨ AI &amp; Nhập liệu" Style="{StaticResource GhostButtonStyle}" Tag="Ai" Click="OnSettingsTabClick" Margin="0,0,8,0" />
+                        <Button x:Name="SetTabCloudBtn" Content="☁ Cloud &amp; Google Calendar" Style="{StaticResource GhostButtonStyle}" Tag="Cloud" Click="OnSettingsTabClick" Margin="0,0,8,0" />
+                        <Button x:Name="SetTabNotifyBtn" Content="🔔 Thông báo &amp; Giờ học" Style="{StaticResource GhostButtonStyle}" Tag="Notify" Click="OnSettingsTabClick" Margin="0,0,8,0" />
+                        <Button x:Name="SetTabSystemBtn" Content="🎨 Giao diện &amp; Hệ thống" Style="{StaticResource GhostButtonStyle}" Tag="System" Click="OnSettingsTabClick" />
+                    </StackPanel>
+
+                    <!-- SUB-TAB 1: AI -->
+                    <StackPanel x:Name="SettingsPanelAi">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="✨ Gemini Free API" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Phân tích ảnh chụp và văn bản từ vựng/ngữ pháp mỗi ngày." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
+
+                                <UniformGrid Columns="2">
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="Gemini API Key (Google AI Studio)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="ApiKeyBox" Style="{StaticResource ModernTextBoxStyle}" Tag="Dán Gemini API Key (AIza...)..." Margin="0,6,0,0" />
+                                    </StackPanel>
+
+                                    <StackPanel>
+                                        <TextBlock Text="Model AI" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <ComboBox x:Name="ModelComboBox" Style="{StaticResource ModernComboBoxStyle}" SelectedIndex="0" Margin="0,6,0,0">
+                                            <ComboBoxItem Content="gemini-3.5-flash-lite" />
+                                            <ComboBoxItem Content="gemini-3.5-flash" />
+                                            <ComboBoxItem Content="gemini-2.5-pro" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- SUB-TAB 2: CLOUD & GOOGLE CALENDAR -->
+                    <StackPanel x:Name="SettingsPanelCloud" Visibility="Collapsed">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="☁ MongoDB Atlas Cloud" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Đồng bộ bộ từ, ghi chép bài học, tiến độ SRS và lịch học lên đám mây." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
+
+                                <TextBlock Text="Connection String (thay &lt;db_username&gt; bằng username)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBox x:Name="MongoUriBox" Style="{StaticResource ModernTextBoxStyle}" Margin="0,6,0,14" />
+
+                                <TextBlock Text="Tên Database" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="MongoDbNameBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Padding="10,7" />
+                                    <Button x:Name="TestMongoBtn" Grid.Column="2" Content="🔌 Kiểm tra kết nối" Style="{StaticResource GhostButtonStyle}" Click="OnTestMongoClick" />
+                                    <Button x:Name="ReloadMongoBtn" Grid.Column="4" Content="🔄 Tải lại từ MongoDB" Style="{StaticResource GhostButtonStyle}" Click="OnReloadMongoClick" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Text="📅 Kết nối Google Calendar" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock x:Name="SettingsGoogleStatusText" Text="⚪ Chưa kết nối" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                                <TextBlock Text="Tự động đẩy buổi học mới lên Google Calendar và nhắc trước 2 tiếng (120 phút)." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,14" />
+
+                                <UniformGrid Columns="2" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Google OAuth Client ID (Desktop App)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="GoogleClientIdBox" Style="{StaticResource ModernTextBoxStyle}" Tag="xxx.apps.googleusercontent.com" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="Google OAuth Client Secret (nếu có)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="GoogleClientSecretBox" Style="{StaticResource ModernTextBoxStyle}" Tag="GOCSPX-..." Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </UniformGrid>
+
+                                <UniformGrid Columns="2" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Calendar ID (mặc định: primary)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="GoogleCalendarIdBox" Style="{StaticResource ModernTextBoxStyle}" Tag="primary" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="Nhắc trên Google trước (phút · mặc định 120 = 2 tiếng)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="GoogleReminderBox" Style="{StaticResource ModernTextBoxStyle}" Tag="120" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </UniformGrid>
+
+                                <CheckBox x:Name="GoogleAutoSyncCheckBox" Content="Tự động thêm/cập nhật lên Google Calendar khi lưu buổi học mới" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14" />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="ConnectGoogleBtn" Content="🔗 Kết nối Google Calendar" Style="{StaticResource PrimaryButtonStyle}" Click="OnConnectGoogleClick" Margin="0,0,8,0" />
+                                    <Button Content="🔌 Ngắt kết nối" Style="{StaticResource GhostButtonStyle}" Click="OnDisconnectGoogleClick" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- SUB-TAB 3: NOTIFICATIONS & STUDY TIME REMINDER -->
+                    <StackPanel x:Name="SettingsPanelNotify" Visibility="Collapsed">
+                        <!-- Card A: Study Time Reminder -->
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="⏰ Thông báo đến giờ học tiếng Nhật" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Tự động gửi thông báo Windows khi sắp đến khung giờ học đã đặt trong Lịch / Ghi chép." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
+
+                                <CheckBox x:Name="StudyReminderEnabledCheckBox" Content="Bật thông báo nhắc trước khi đến giờ học tiếng Nhật" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14" />
+
+                                <TextBlock Text="Thông báo trước giờ học (phút)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,14">
+                                    <TextBox x:Name="StudyLeadMinutesBox" Style="{StaticResource ModernTextBoxStyle}" Width="110" Tag="30" Margin="0,0,10,0" />
+                                    <Button Content="15 phút" Style="{StaticResource MiniActionButtonStyle}" Tag="15" Click="OnLeadPresetClick" Margin="0,0,6,0" />
+                                    <Button Content="30 phút" Style="{StaticResource MiniActionButtonStyle}" Tag="30" Click="OnLeadPresetClick" Margin="0,0,6,0" />
+                                    <Button Content="1 tiếng (60p)" Style="{StaticResource MiniActionButtonStyle}" Tag="60" Click="OnLeadPresetClick" Margin="0,0,6,0" />
+                                    <Button Content="2 tiếng (120p)" Style="{StaticResource MiniActionButtonStyle}" Tag="120" Click="OnLeadPresetClick" />
+                                </StackPanel>
+
+                                <TextBlock Text="Nội dung thông báo (hỗ trợ: {title}, {time}, {minutes}, {prep})" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBox x:Name="StudyReminderTemplateBox"
+                                         Style="{StaticResource ModernTextBoxStyle}"
+                                         Tag="Sắp đến giờ học &quot;{title}&quot; lúc {time} (còn {minutes} phút)! Chuẩn bị: {prep}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         Height="66"
+                                         VerticalContentAlignment="Top"
+                                         Margin="0,6,0,14" />
+
+                                <Button Content="🔔 Test thông báo giờ học ngay" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Left" Click="OnTestStudyReminderClick" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card B: SRS Due Reminder -->
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="🔁 Nhắc ôn tập từ vựng (Spaced Repetition)" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Gửi thông báo Windows khi có từ chưa nhớ hoặc từ đã nhớ đến hạn ôn." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,14" />
+
+                                <CheckBox x:Name="NotificationsCheckBox" Content="Bật thông báo nhắc ôn từ vựng định kỳ qua System Tray" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14" />
+
+                                <TextBlock Text="Chu kỳ kiểm tra nhắc ôn (phút)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ReminderIntervalBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Padding="10,7" />
+                                    <Button Grid.Column="2" Content="🔔 Test thông báo ôn từ" Style="{StaticResource GhostButtonStyle}" Click="OnTestNotificationClick" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- SUB-TAB 4: APPEARANCE & SYSTEM -->
+                    <StackPanel x:Name="SettingsPanelSystem" Visibility="Collapsed">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock x:Name="AccountCardTitle" Text="👤 Chưa đăng nhập" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock x:Name="AccountCardSubtitle" Text="Đăng nhập hoặc đăng ký tài khoản MăngJP" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button x:Name="AccountActionBtn" Content="Đăng nhập / Đăng ký" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnAccountActionClick" />
+                            </Grid>
+                        </Border>
+
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="🎨 Giao diện &amp; Cửa sổ" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Tùy chỉnh chế độ Sáng/Tối và hành vi khay hệ thống." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
+
+                                <TextBlock Text="Chế độ hiển thị" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" />
+                                <UniformGrid Columns="3" Margin="0,0,0,16">
+                                    <Button x:Name="ThemeSystemBtn" Content="🌓 Hệ thống" Style="{StaticResource GhostButtonStyle}" Tag="System" Click="OnThemeSelectClick" Margin="0,0,6,0" />
+                                    <Button x:Name="ThemeLightBtn" Content="☀ Sáng" Style="{StaticResource GhostButtonStyle}" Tag="Light" Click="OnThemeSelectClick" Margin="0,0,6,0" />
+                                    <Button x:Name="ThemeDarkBtn" Content="🌙 Tối" Style="{StaticResource GhostButtonStyle}" Tag="Dark" Click="OnThemeSelectClick" />
+                                </UniformGrid>
+
+                                <CheckBox x:Name="StartupCheckBox" Content="Khởi động cùng Windows (chạy ẩn ở khay hệ thống)" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="📥 Thu gọn xuống khay" Style="{StaticResource GhostButtonStyle}" Click="OnHideToTrayClick" Margin="0,0,8,0" />
+                                    <Button Content="📖 Xem lại hướng dẫn" Style="{StaticResource GhostButtonStyle}" Click="OnReplayOnboardingClick" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Coffee Donate & Author Card -->
+                        <Border Background="{DynamicResource AccentSoftBg}" BorderBrush="{DynamicResource AccentPrimary}" BorderThickness="0.75" CornerRadius="14" Padding="18">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="☕ Mua cho Măng Định 1 cốc cà phê nhé :&gt; Khều donate hihi"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentSoftFg}"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="Phát triển bởi Minh Đặng VNR - 0398826650"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button Style="{StaticResource MiniActionButtonStyle}"
+                                        Content="Copy SĐT"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Click="OnCopyDonatePhoneClick" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- FLOATING TOAST -->
+            <Border x:Name="ToastBanner"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="24"
+                    CornerRadius="12"
+                    Padding="16,11"
+                    Background="{DynamicResource ToastSuccessBg}"
+                    Effect="{StaticResource CardShadow}">
+                <TextBlock x:Name="ToastText"
+                           FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource ToastSuccessFg}" />
+            </Border>
+        </Grid>
+
+        <!-- AUTH LOGIN / REGISTER OVERLAY -->
+        <Grid x:Name="AuthOverlay"
+              Grid.Column="0"
+              Grid.ColumnSpan="2"
+              Panel.ZIndex="50"
+              Visibility="Collapsed"
+              Background="{DynamicResource BgPrimary}">
+            <Border Width="420"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="18"
+                    Padding="28"
+                    Effect="{StaticResource CardShadow}">
+                <StackPanel>
+                    <Image Source="pack://application:,,,/Assets/MangJP.png"
+                           Width="52" Height="52"
+                           HorizontalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="MăngJP Account"
+                               FontSize="20" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               HorizontalAlignment="Center"
+                               Margin="0,10,0,2" />
+                    <TextBlock Text="Đăng nhập hoặc tạo tài khoản Măng Ecosystem"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextMuted}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,16" />
+
+                    <UniformGrid Columns="2" Margin="0,0,0,14">
+                        <Button x:Name="AuthTabLoginBtn" Content="Đăng nhập" Height="36" Style="{StaticResource PrimaryButtonStyle}" Click="OnAuthTabLoginClick" Margin="0,0,6,0" />
+                        <Button x:Name="AuthTabRegisterBtn" Content="Đăng ký" Height="36" Style="{StaticResource GhostButtonStyle}" Click="OnAuthTabRegisterClick" />
+                    </UniformGrid>
+
+                    <TextBlock x:Name="AuthUserLabel" Text="Tên đăng nhập hoặc Email" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBox x:Name="AuthUsernameBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="VD: minhdang" Margin="0,5,0,10" />
+
+                    <StackPanel x:Name="AuthRegisterFieldsPanel" Visibility="Collapsed">
+                        <TextBlock Text="Tên đầy đủ" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox x:Name="AuthFullNameBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="VD: Nguyễn Minh Đặng" Margin="0,5,0,10" />
+
+                        <TextBlock Text="Email" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox x:Name="AuthEmailBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="name@example.com" Margin="0,5,0,10" />
+                    </StackPanel>
+
+                    <TextBlock Text="Mật khẩu" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                    <Border CornerRadius="9"
+                            BorderBrush="{DynamicResource BorderSubtle}"
+                            BorderThickness="0.75"
+                            Background="{DynamicResource BgInput}"
+                            Height="36"
+                            Margin="0,5,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox x:Name="AuthPasswordBox" Grid.Column="0" FontSize="13" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" Padding="9,0" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBox x:Name="AuthPasswordPlainBox" Grid.Column="0" FontSize="13" Visibility="Collapsed" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" Padding="9,0" Foreground="{DynamicResource TextPrimary}" />
+                            <Button x:Name="AuthTogglePwdBtn" Grid.Column="1" Content="👁" Padding="10,0" Cursor="Hand" Foreground="{DynamicResource TextMuted}" Click="OnToggleAuthPasswordClick">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentPrimary}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel x:Name="AuthConfirmPanel" Visibility="Collapsed">
+                        <TextBlock Text="Nhập lại mật khẩu" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <Border CornerRadius="9"
+                                BorderBrush="{DynamicResource BorderSubtle}"
+                                BorderThickness="0.75"
+                                Background="{DynamicResource BgInput}"
+                                Height="36"
+                                Margin="0,5,0,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="AuthConfirmPasswordBox" Grid.Column="0" FontSize="13" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" Padding="9,0" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBox x:Name="AuthConfirmPasswordPlainBox" Grid.Column="0" FontSize="13" Visibility="Collapsed" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" Padding="9,0" Foreground="{DynamicResource TextPrimary}" />
+                                <Button x:Name="AuthToggleConfirmPwdBtn" Grid.Column="1" Content="👁" Padding="10,0" Cursor="Hand" Foreground="{DynamicResource TextMuted}" Click="OnToggleAuthConfirmPasswordClick">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentPrimary}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <TextBlock x:Name="AuthErrorText"
+                               Visibility="Collapsed"
+                               FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentPrimary}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,10" />
+
+                    <Button x:Name="AuthSubmitBtn" Content="Đăng nhập" Style="{StaticResource PrimaryButtonStyle}" Height="38" Margin="0,2,0,0" Click="OnAuthSubmitClick" />
+                    <Button Content="Tiếp tục với tư cách khách →" Style="{StaticResource GhostButtonStyle}" Height="38" BorderThickness="0" Margin="0,8,0,0" Click="OnAuthGuestClick" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- FIRST-TIME ONBOARDING OVERLAY -->
+        <views:OnboardingOverlay x:Name="OnboardingView"
+                                 Grid.Column="0"
+                                 Grid.ColumnSpan="2"
+                                 Visibility="Collapsed" />
+    </Grid>
+</Window>

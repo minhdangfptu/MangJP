@@ -1,0 +1,62 @@
+<Window x:Class="MangJP.App.Views.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        Topmost="True"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize">
+    <Grid Margin="18">
+        <!-- Shadow layer separated from text so text is never rasterized/blurry -->
+        <Border Width="380"
+                Background="{DynamicResource BgCard}"
+                CornerRadius="0"
+                Effect="{StaticResource CardShadow}" />
+
+        <Border Width="380"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0.75"
+                CornerRadius="0"
+                Padding="28,30">
+            <StackPanel HorizontalAlignment="Center">
+                <Image Source="pack://application:,,,/Assets/MangJP.png"
+                       Width="76" Height="76"
+                       HorizontalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+
+                <TextBlock Text="MăngJP"
+                           FontSize="24" FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           HorizontalAlignment="Center"
+                           Margin="0,14,0,0" />
+
+                <TextBlock Text="Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.4.2"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextSecondary}"
+                           HorizontalAlignment="Center"
+                           Margin="0,4,0,18" />
+
+                <ProgressBar IsIndeterminate="True"
+                             Width="220"
+                             Height="4"
+                             Foreground="{DynamicResource AccentPrimary}"
+                             Background="{DynamicResource BgGhost}"
+                             BorderThickness="0" />
+
+                <TextBlock x:Name="StatusText"
+                           Text="Đang tải..."
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentPrimary}"
+                           HorizontalAlignment="Center"
+                           Margin="0,10,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>MangJP-Setup</AssemblyName>
+    <RootNamespace>MangJP.Installer</RootNamespace>
+    <ApplicationIcon>..\MangJP.App\Assets\MangJP.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\MangJP.App\Assets\MangJP.png" Link="Assets\MangJP.png" />
+    <Resource Include="..\MangJP.App\Assets\MangJP.ico" Link="Assets\MangJP.ico" />
+    <EmbeddedResource Include="Payload\app.zip" />
+  </ItemGroup>
+
+</Project>
