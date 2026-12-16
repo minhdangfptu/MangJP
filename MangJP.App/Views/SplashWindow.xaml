@@ -36,7 +36,7 @@
                            HorizontalAlignment="Center"
                            Margin="0,14,0,0" />
 
-                <TextBlock Text="Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.4.2"
+                <TextBlock Text="Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.7.1"
                            FontSize="12.5"
                            Foreground="{DynamicResource TextSecondary}"
                            HorizontalAlignment="Center"
@@ -44,10 +44,7 @@
 
                 <ProgressBar IsIndeterminate="True"
                              Width="220"
-                             Height="4"
-                             Foreground="{DynamicResource AccentPrimary}"
-                             Background="{DynamicResource BgGhost}"
-                             BorderThickness="0" />
+                             Style="{StaticResource ModernProgressBarStyle}" />
 
                 <TextBlock x:Name="StatusText"
                            Text="Đang tải..."

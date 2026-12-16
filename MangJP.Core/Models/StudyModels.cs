@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using MongoDB.Bson.Serialization.Attributes;
+
 namespace MangJP.Core.Models;
 
 public enum StudyItemType
@@ -63,6 +66,14 @@ public sealed class StudyItem
 
     public bool IsDueForReview(DateTime now) =>
         IsForgotten || IsMemorizedDue(now);
+
+    [JsonIgnore]
+    [BsonIgnore]
+    public bool IsDuplicate { get; set; }
+
+    [JsonIgnore]
+    [BsonIgnore]
+    public string DuplicateSourceInfo { get; set; } = string.Empty;
 }
 
 public sealed class StudyDeck
@@ -108,6 +119,15 @@ public sealed class AppSettings
     public string CurrentFullName { get; set; } = string.Empty;
     public string CurrentEmail { get; set; } = string.Empty;
     public bool AuthSkippedAsGuest { get; set; } = false;
+
+    // Password Reset Email (Gmail SMTP or Resend)
+    public string SmtpEmail { get; set; } = string.Empty;
+    public string SmtpAppPassword { get; set; } = string.Empty;
+    public string ResendApiKey { get; set; } = string.Empty;
+
+    // Post-install MongoDB sync prompt tracking
+    public string LastPromptedMongoVersion { get; set; } = string.Empty;
+    public string ResendFromEmail { get; set; } = "MangJP <onboarding@resend.dev>";
 }
 
 public sealed class UserAccount
@@ -117,6 +137,8 @@ public sealed class UserAccount
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
+    public string ResetOtpHash { get; set; } = string.Empty;
+    public DateTime? ResetOtpExpiryUtc { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 

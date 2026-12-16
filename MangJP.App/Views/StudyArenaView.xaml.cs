@@ -32,6 +32,9 @@ public partial class StudyArenaView : UserControl
 
     private StudyDeck? _currentDeck;
     private StudyMode _mode = StudyMode.Flashcard;
+    private bool _isFromSmartReview;
+    private List<StudyDeck> _smartDecks = [];
+    private List<StudyItem> _smartAllItems = [];
     private int _currentIndex;
     private bool _isFlipped;
     private bool _questionAnswered;
@@ -60,15 +63,208 @@ public partial class StudyArenaView : UserControl
         };
     }
 
-    public void StartSession(string title, StudyDeck? deck, List<StudyItem> items, StudyMode mode)
+    private void OnShuffleClick(object sender, RoutedEventArgs e)
+    {
+        if (_allDeckItems.Count <= 1) return;
+        _allDeckItems = _allDeckItems.OrderBy(_ => Random.Shared.Next()).ToList();
+        RestartCurrentMode();
+    }
+
+    public void StartSession(string title, StudyDeck? deck, List<StudyItem> items, StudyMode mode, bool fromSmartReview = false)
     {
         _currentDeck = deck;
         _allDeckItems = items.ToList();
         _mode = mode;
+        _isFromSmartReview = fromSmartReview;
         ArenaDeckTitle.Text = title;
+
+        BackToDeckPickerBtn.Visibility = _isFromSmartReview ? Visibility.Visible : Visibility.Collapsed;
+        ModeButtonsPanel.Visibility = Visibility.Visible;
+        ProgressBarBorder.Visibility = Visibility.Visible;
+        ProgressBadgeBorder.Visibility = Visibility.Visible;
+        QuestionListContainer.Visibility = Visibility.Visible;
 
         RestartCurrentMode();
         Focus();
+    }
+
+    public void ShowSmartReviewDeckPicker(List<StudyDeck> decks, List<StudyItem> allItems)
+    {
+        _matchStopwatch.Stop();
+        _matchUiTimer.Stop();
+
+        _smartDecks = decks.ToList();
+        _smartAllItems = allItems.ToList();
+        _isFromSmartReview = true;
+
+        ArenaDeckTitle.Text = "⚡ Ôn tập thông minh (SRS)";
+        BackToDeckPickerBtn.Visibility = Visibility.Collapsed;
+        ModeButtonsPanel.Visibility = Visibility.Collapsed;
+        ProgressBarBorder.Visibility = Visibility.Collapsed;
+        ProgressBadgeBorder.Visibility = Visibility.Collapsed;
+        QuestionListContainer.Visibility = Visibility.Collapsed;
+
+        var now = DateTime.Now;
+        var totalDue = SpacedRepetitionEngine.BuildSmartReviewQueue(_smartAllItems, now);
+        ReviewAllDueBtn.Content = $"⚡ Ôn tất cả từ đến hạn ({totalDue.Count})";
+        ReviewAllDueBtn.Visibility = totalDue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DeckPickerSubtitleText.Text = totalDue.Count > 0
+            ? $"Hiện có {totalDue.Count} từ đến hạn / chưa nhớ trên {decks.Count} bộ thẻ. Chọn bộ muốn ôn bên dưới:"
+            : $"Tuyệt vời! Bạn đã ôn hết từ đến hạn. Bạn vẫn có thể chọn bộ thẻ để ôn lại toàn bộ:";
+
+        RenderSmartReviewDecks(now);
+        ShowOnlyPanel(DeckPickerPanel);
+    }
+
+    private void RenderSmartReviewDecks(DateTime now)
+    {
+        ReviewDecksPanel.Children.Clear();
+
+        if (_smartDecks.Count == 0)
+        {
+            var empty = new TextBlock
+            {
+                Text = "Chưa có bộ thẻ nào. Hãy vào mục Nhập AI để tạo bộ thẻ mới!",
+                FontSize = 13.5,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                Margin = new Thickness(0, 40, 0, 0)
+            };
+            empty.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            ReviewDecksPanel.Children.Add(empty);
+            return;
+        }
+
+        var itemsByDeck = _smartAllItems
+            .GroupBy(i => i.DeckId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var orderedDecks = _smartDecks
+            .Select(d =>
+            {
+                var deckItems = itemsByDeck.TryGetValue(d.Id, out var list) ? list : [];
+                var dueItems = SpacedRepetitionEngine.BuildSmartReviewQueue(deckItems, now);
+                int masteredCount = deckItems.Count(x => x.IntervalDays >= 7);
+                return (Deck: d, AllItems: deckItems, DueItems: dueItems, MasteredCount: masteredCount);
+            })
+            .OrderByDescending(x => x.DueItems.Count)
+            .ThenByDescending(x => x.Deck.CreatedAt)
+            .ToList();
+
+        foreach (var entry in orderedDecks)
+        {
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(18, 14, 18, 14),
+                Margin = new Thickness(0, 0, 0, 10),
+                Effect = (System.Windows.Media.Effects.Effect)FindResource("CardShadow")
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "BgCard");
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var infoStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+
+            var titleRow = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var titleBlock = new TextBlock
+            {
+                Text = entry.Deck.Title,
+                FontSize = 14.5,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
+            titleRow.Children.Add(titleBlock);
+
+            var badge = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            badge.SetResourceReference(Border.BackgroundProperty, entry.DueItems.Count > 0 ? "AccentSoftBg" : "SuccessBg");
+            var badgeText = new TextBlock
+            {
+                Text = entry.DueItems.Count > 0 ? $"{entry.DueItems.Count} cần ôn" : "✓ Đã xong",
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold
+            };
+            badgeText.SetResourceReference(TextBlock.ForegroundProperty, entry.DueItems.Count > 0 ? "AccentSoftFg" : "SuccessFg");
+            badge.Child = badgeText;
+            titleRow.Children.Add(badge);
+
+            infoStack.Children.Add(titleRow);
+
+            var metaBlock = new TextBlock
+            {
+                Text = $"{entry.AllItems.Count} thẻ · {entry.MasteredCount} đã thuộc · Ngày tạo {entry.Deck.CreatedAt:dd/MM/yyyy}",
+                FontSize = 12,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            metaBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            infoStack.Children.Add(metaBlock);
+
+            Grid.SetColumn(infoStack, 0);
+            grid.Children.Add(infoStack);
+
+            var actionStack = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+
+            if (entry.DueItems.Count > 0)
+            {
+                var dueBtn = new Button
+                {
+                    Content = $"⚡ Ôn đến hạn ({entry.DueItems.Count})",
+                    Style = (Style)FindResource("PrimaryButtonStyle"),
+                    Padding = new Thickness(14, 7, 14, 7),
+                    Margin = new Thickness(0, 0, 8, 0)
+                };
+                dueBtn.Click += (_, _) =>
+                    StartSession($"⚡ {entry.Deck.Title} (Đến hạn)", entry.Deck, entry.DueItems, StudyMode.Flashcard, fromSmartReview: true);
+                actionStack.Children.Add(dueBtn);
+            }
+
+            var allBtn = new Button
+            {
+                Content = $"📖 Ôn cả bộ ({entry.AllItems.Count})",
+                Style = (Style)FindResource("MiniActionButtonStyle"),
+                Padding = new Thickness(12, 7, 12, 7),
+                IsEnabled = entry.AllItems.Count > 0
+            };
+            allBtn.Click += (_, _) =>
+                StartSession($"📖 {entry.Deck.Title}", entry.Deck, entry.AllItems, StudyMode.Flashcard, fromSmartReview: true);
+            actionStack.Children.Add(allBtn);
+
+            Grid.SetColumn(actionStack, 1);
+            grid.Children.Add(actionStack);
+
+            card.Child = grid;
+            ReviewDecksPanel.Children.Add(card);
+        }
+    }
+
+    private void OnReviewAllDueClick(object sender, RoutedEventArgs e)
+    {
+        var dueQueue = SpacedRepetitionEngine.BuildSmartReviewQueue(_smartAllItems, DateTime.Now);
+        if (dueQueue.Count == 0)
+        {
+            ShowToast?.Invoke("Tuyệt vời! Bạn không có từ nào cần ôn lúc này.", true);
+            return;
+        }
+        StartSession("⚡ Ôn tất cả từ đến hạn (SRS)", null, dueQueue, StudyMode.Flashcard, fromSmartReview: true);
+    }
+
+    private void OnBackToDeckPickerClick(object sender, RoutedEventArgs e)
+    {
+        ShowSmartReviewDeckPicker(_smartDecks, _smartAllItems);
     }
 
     private void RestartCurrentMode()
@@ -93,9 +289,12 @@ public partial class StudyArenaView : UserControl
 
         if (_mode == StudyMode.Match)
         {
+            QuestionListContainer.Visibility = Visibility.Collapsed;
             StartMatchGame();
             return;
         }
+
+        QuestionListContainer.Visibility = Visibility.Visible;
 
         _sessionQueue = _allDeckItems.ToList();
         if (_mode == StudyMode.Combined)
@@ -122,6 +321,7 @@ public partial class StudyArenaView : UserControl
 
     private void ShowOnlyPanel(UIElement target)
     {
+        DeckPickerPanel.Visibility = Visibility.Collapsed;
         EmptyStatePanel.Visibility = Visibility.Collapsed;
         FlashcardPanel.Visibility = Visibility.Collapsed;
         McPanel.Visibility = Visibility.Collapsed;
@@ -136,7 +336,9 @@ public partial class StudyArenaView : UserControl
     {
         ProgressBadgeText.Text = $"{done} / {total}";
         double ratio = total <= 0 ? 0 : Math.Clamp((double)done / total, 0, 1);
-        double maxWidth = Math.Max(ActualWidth - 40, 200);
+        double maxWidth = ProgressBarBorder.ActualWidth > 0
+            ? ProgressBarBorder.ActualWidth
+            : Math.Max(ActualWidth - 40, 200);
         UiAnimations.AnimateWidth(ProgressFill, maxWidth * ratio);
     }
 
@@ -159,8 +361,11 @@ public partial class StudyArenaView : UserControl
                 return;
             }
 
-            // Pick next non-mastered item
-            _currentIndex = _sessionQueue.IndexOf(remaining[0]);
+            // Pick requested index if still valid, otherwise next non-mastered item
+            if (_currentIndex < 0 || _currentIndex >= _sessionQueue.Count || _combinedStages.GetValueOrDefault(_sessionQueue[_currentIndex].Id) >= 2)
+                _currentIndex = _sessionQueue.IndexOf(remaining[0]);
+
+            UpdateNavButtonsState();
             var item = _sessionQueue[_currentIndex];
             int stage = _combinedStages[item.Id];
             if (stage == 0)
@@ -178,11 +383,13 @@ public partial class StudyArenaView : UserControl
         }
 
         UpdateProgress(_currentIndex, _sessionQueue.Count);
+        UpdateNavButtonsState();
         var current = _sessionQueue[_currentIndex];
 
         switch (_mode)
         {
             case StudyMode.Flashcard:
+                FcPrevBtn.IsEnabled = _currentIndex > 0;
                 ShowFlashcardFor(current);
                 break;
             case StudyMode.MultipleChoice:
@@ -588,6 +795,138 @@ public partial class StudyArenaView : UserControl
             JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(CurrentItem.Reading) ? CurrentItem.Term : CurrentItem.Reading);
     }
 
+    private void UpdateNavButtonsState()
+    {
+        bool canPrev = _currentIndex > 0;
+        FcPrevBtn.IsEnabled = canPrev;
+        McPrevBtn.IsEnabled = canPrev;
+        WrittenPrevBtn.IsEnabled = canPrev;
+    }
+
+    private void OnPrevItemClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        MoveSessionItem(-1);
+    }
+
+    private void OnNextItemClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        MoveSessionItem(1);
+    }
+
+    private void OnToggleQuestionListClick(object sender, RoutedEventArgs e)
+    {
+        QuestionListPopup.IsOpen = !QuestionListPopup.IsOpen;
+        if (QuestionListPopup.IsOpen)
+            RenderQuestionListPopup();
+    }
+
+    private void RenderQuestionListPopup()
+    {
+        QuestionListPanel.Children.Clear();
+        for (int i = 0; i < _sessionQueue.Count; i++)
+        {
+            int idx = i;
+            var item = _sessionQueue[i];
+            bool isCurrent = i == _currentIndex;
+            bool isDoneCombined = _mode == StudyMode.Combined && _combinedStages.GetValueOrDefault(item.Id) >= 2;
+
+            var btn = new Button
+            {
+                Cursor = System.Windows.Input.Cursors.Hand,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+                Margin = new Thickness(0, 0, 0, 2),
+                BorderThickness = new Thickness(0)
+            };
+
+            var template = new ControlTemplate(typeof(Button));
+            var borderFactory = new FrameworkElementFactory(typeof(Border), "Bd");
+            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            borderFactory.SetValue(Border.PaddingProperty, new Thickness(10, 6, 10, 6));
+            borderFactory.SetResourceReference(Border.BackgroundProperty, isCurrent ? "AccentSoftBg" : "BgCard");
+
+            var presenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenterFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Stretch);
+            borderFactory.AppendChild(presenterFactory);
+            template.VisualTree = borderFactory;
+
+            if (!isCurrent)
+            {
+                var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+                hover.Setters.Add(new Setter(Border.BackgroundProperty, FindResource("BgCardHover")) { TargetName = "Bd" });
+                template.Triggers.Add(hover);
+            }
+            btn.Template = template;
+
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var label = new TextBlock
+            {
+                Text = $"{i + 1}. {item.Term}" + (string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term ? "" : $" ({item.Reading})"),
+                FontSize = 12,
+                FontWeight = isCurrent ? FontWeights.Bold : FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, isCurrent ? "AccentSoftFg" : "TextPrimary");
+            Grid.SetColumn(label, 0);
+            row.Children.Add(label);
+
+            if (isDoneCombined)
+            {
+                var doneBadge = new TextBlock
+                {
+                    Text = "✓",
+                    FontSize = 11.5,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(6, 0, 0, 0)
+                };
+                doneBadge.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
+                Grid.SetColumn(doneBadge, 1);
+                row.Children.Add(doneBadge);
+            }
+
+            btn.Content = row;
+            btn.Click += (_, _) =>
+            {
+                QuestionListPopup.IsOpen = false;
+                _currentIndex = idx;
+                LoadCurrentCard();
+                Focus();
+            };
+            QuestionListPanel.Children.Add(btn);
+        }
+    }
+
+    private void OnFlashcardPrevClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        MoveSessionItem(-1);
+    }
+
+    private void OnFlashcardNextClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        MoveSessionItem(1);
+    }
+
+    private void MoveSessionItem(int delta)
+    {
+        if (_sessionQueue.Count == 0) return;
+        int next = _currentIndex + delta;
+        if (next < 0) return;
+        if (next >= _sessionQueue.Count)
+        {
+            ShowSummary();
+            return;
+        }
+        _currentIndex = next;
+        LoadCurrentCard();
+        Focus();
+    }
+
     private void OnArenaKeyDown(object sender, KeyEventArgs e)
     {
         if (_mode == StudyMode.Flashcard && FlashcardPanel.Visibility == Visibility.Visible)
@@ -596,6 +935,14 @@ public partial class StudyArenaView : UserControl
             {
                 case Key.Space:
                     FlipFlashcard();
+                    e.Handled = true;
+                    break;
+                case Key.Left:
+                    MoveSessionItem(-1);
+                    e.Handled = true;
+                    break;
+                case Key.Right:
+                    MoveSessionItem(1);
                     e.Handled = true;
                     break;
                 case Key.D1 or Key.NumPad1:
@@ -616,20 +963,48 @@ public partial class StudyArenaView : UserControl
                     break;
             }
         }
-        else if ((_mode == StudyMode.MultipleChoice || (_mode == StudyMode.Combined && McPanel.Visibility == Visibility.Visible))
-                 && !_questionAnswered)
+        else if (_mode == StudyMode.MultipleChoice || (_mode == StudyMode.Combined && McPanel.Visibility == Visibility.Visible))
         {
-            int? opt = e.Key switch
+            if (e.Key == Key.Left)
             {
-                Key.D1 or Key.NumPad1 => 0,
-                Key.D2 or Key.NumPad2 => 1,
-                Key.D3 or Key.NumPad3 => 2,
-                Key.D4 or Key.NumPad4 => 3,
-                _ => null
-            };
-            if (opt.HasValue)
+                MoveSessionItem(-1);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Right)
             {
-                SubmitMcChoice(opt.Value);
+                MoveSessionItem(1);
+                e.Handled = true;
+                return;
+            }
+            if (!_questionAnswered)
+            {
+                int? opt = e.Key switch
+                {
+                    Key.D1 or Key.NumPad1 => 0,
+                    Key.D2 or Key.NumPad2 => 1,
+                    Key.D3 or Key.NumPad3 => 2,
+                    Key.D4 or Key.NumPad4 => 3,
+                    _ => null
+                };
+                if (opt.HasValue)
+                {
+                    SubmitMcChoice(opt.Value);
+                    e.Handled = true;
+                }
+            }
+        }
+        else if ((_mode == StudyMode.Written || (_mode == StudyMode.Combined && WrittenPanel.Visibility == Visibility.Visible))
+                 && !WrittenInputBox.IsKeyboardFocusWithin)
+        {
+            if (e.Key == Key.Left)
+            {
+                MoveSessionItem(-1);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Right)
+            {
+                MoveSessionItem(1);
                 e.Handled = true;
             }
         }

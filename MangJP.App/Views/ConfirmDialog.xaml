@@ -7,36 +7,44 @@
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         SizeToContent="WidthAndHeight"
-        ResizeMode="NoResize">
-    <Border Margin="14"
-            Width="400"
-            Background="{DynamicResource BgCard}"
-            BorderBrush="{DynamicResource BorderSubtle}"
-            BorderThickness="0.75"
-            CornerRadius="16"
-            Padding="22"
-            Effect="{StaticResource CardShadow}">
-        <StackPanel>
-            <TextBlock x:Name="TitleText"
-                       FontSize="16" FontWeight="Bold"
-                       Foreground="{DynamicResource TextPrimary}" />
-            <TextBlock x:Name="MessageText"
-                       FontSize="13"
-                       Foreground="{DynamicResource TextSecondary}"
-                       TextWrapping="Wrap"
-                       Margin="0,8,0,20" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Hủy"
-                        Style="{StaticResource GhostButtonStyle}"
-                        Padding="16,7"
-                        Margin="0,0,8,0"
-                        Click="OnCancelClick" />
-                <Button x:Name="ConfirmBtn"
-                        Content="Xác nhận"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Padding="18,7"
-                        Click="OnConfirmClick" />
+        ResizeMode="NoResize"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType">
+    <Grid Margin="14" Width="400">
+        <Border Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Effect="{StaticResource CardShadow}" />
+        <Border Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Padding="22">
+            <StackPanel>
+                <TextBlock x:Name="TitleText"
+                           FontSize="16" FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock x:Name="MessageText"
+                           FontSize="13"
+                           Foreground="{DynamicResource TextSecondary}"
+                           TextWrapping="Wrap"
+                           Margin="0,8,0,20" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Hủy"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="16,7"
+                            Margin="0,0,8,0"
+                            Click="OnCancelClick" />
+                    <Button x:Name="ConfirmBtn"
+                            Content="Xác nhận"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="18,7"
+                            Click="OnConfirmClick" />
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
-    </Border>
+        </Border>
+    </Grid>
 </Window>

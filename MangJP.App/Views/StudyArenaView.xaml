@@ -18,38 +18,115 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BackToDeckPickerBtn"
+                        Content="← Chọn bộ thẻ"
+                        Style="{StaticResource MiniActionButtonStyle}"
+                        Visibility="Collapsed"
+                        Click="OnBackToDeckPickerClick"
+                        Margin="0,0,10,0" />
                 <TextBlock x:Name="ArenaDeckTitle"
                            Text="Đấu trường Học"
                            FontSize="15" FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimary}"
                            VerticalAlignment="Center"
                            Margin="0,0,12,0" />
-                <Border Background="{DynamicResource AccentSoftBg}"
+                <Border x:Name="ProgressBadgeBorder"
+                        Background="{DynamicResource AccentSoftBg}"
                         CornerRadius="10" Padding="9,3"
-                        VerticalAlignment="Center">
+                        VerticalAlignment="Center"
+                        Margin="0,0,8,0">
                     <TextBlock x:Name="ProgressBadgeText"
                                Text="0 / 0"
                                FontSize="11.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentSoftFg}" />
                 </Border>
+                <Grid x:Name="QuestionListContainer" Visibility="Collapsed">
+                    <Button x:Name="QuestionListBtn"
+                            Content="📋 Danh sách câu ▾"
+                            Style="{StaticResource MiniActionButtonStyle}"
+                            Click="OnToggleQuestionListClick" />
+                    <Popup x:Name="QuestionListPopup"
+                           PlacementTarget="{Binding ElementName=QuestionListBtn}"
+                           Placement="Bottom"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           VerticalOffset="6">
+                        <Border Background="{DynamicResource BgCard}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
+                                BorderThickness="0.75"
+                                CornerRadius="12"
+                                Padding="8"
+                                Width="280"
+                                MaxHeight="340"
+                                Effect="{StaticResource CardShadow}">
+                            <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="QuestionListPanel" />
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
             </StackPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <StackPanel x:Name="ModeButtonsPanel" Grid.Column="1" Orientation="Horizontal">
                 <Button x:Name="ModeFlashcardBtn" Content="🃏 Flashcard" Style="{StaticResource MiniActionButtonStyle}" Tag="Flashcard" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeMcBtn" Content="🔘 Trắc nghiệm" Style="{StaticResource MiniActionButtonStyle}" Tag="MultipleChoice" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeWrittenBtn" Content="✍ Điền từ" Style="{StaticResource MiniActionButtonStyle}" Tag="Written" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeCombinedBtn" Content="⚡ Kết hợp" Style="{StaticResource MiniActionButtonStyle}" Tag="Combined" Click="OnModeSwitchClick" Margin="0,0,5,0" />
-                <Button x:Name="ModeMatchBtn" Content="🎮 Ghép thẻ" Style="{StaticResource MiniActionButtonStyle}" Tag="Match" Click="OnModeSwitchClick" />
+                <Button x:Name="ModeMatchBtn" Content="🎮 Ghép thẻ" Style="{StaticResource MiniActionButtonStyle}" Tag="Match" Click="OnModeSwitchClick" Margin="0,0,5,0" />
+                <Button x:Name="ShuffleBtn" Content="🔀 Trộn thẻ" Style="{StaticResource MiniActionButtonStyle}" Click="OnShuffleClick" />
             </StackPanel>
         </Grid>
 
         <!-- Progress Bar -->
-        <Border Grid.Row="1" Height="6" CornerRadius="3" Background="{DynamicResource BgGhost}" Margin="0,0,0,14">
+        <Border x:Name="ProgressBarBorder" Grid.Row="1" Height="6" CornerRadius="3" Background="{DynamicResource BgGhost}" Margin="0,0,0,14">
             <Border x:Name="ProgressFill" Height="6" CornerRadius="3" Background="{DynamicResource AccentPrimary}" HorizontalAlignment="Left" Width="0" />
         </Border>
 
         <!-- Main Arena Content -->
         <Grid Grid.Row="2">
+            <!-- 0. SMART REVIEW DECK PICKER PANEL -->
+            <Grid x:Name="DeckPickerPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="20,16"
+                        Margin="0,0,0,14"
+                        Effect="{StaticResource CardShadow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Chọn bộ thẻ để ôn tập"
+                                       FontSize="17" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock x:Name="DeckPickerSubtitleText"
+                                       Text="Chọn một bộ từ bên dưới để bắt đầu phiên ôn tập theo bộ thẻ đó."
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                        <Button x:Name="ReviewAllDueBtn"
+                                Grid.Column="1"
+                                Content="⚡ Ôn tất cả từ đến hạn"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                VerticalAlignment="Center"
+                                Click="OnReviewAllDueClick" />
+                    </Grid>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="ReviewDecksPanel" Margin="0,0,4,8" />
+                </ScrollViewer>
+            </Grid>
             <!-- Empty state -->
             <StackPanel x:Name="EmptyStatePanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="🌱 Chưa có thẻ nào để học" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
@@ -140,12 +217,35 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <TextBlock Grid.Row="2"
-                                   x:Name="FcFlipHint"
-                                   Text="Bấm vào thẻ hoặc phím Space để lật mặt sau"
-                                   FontSize="11.5"
-                                   Foreground="{DynamicResource TextMuted}"
-                                   HorizontalAlignment="Center" />
+                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button x:Name="FcPrevBtn"
+                                    Grid.Column="0"
+                                    Content="◀ Thẻ trước (←)"
+                                    Style="{StaticResource MiniActionButtonStyle}"
+                                    Padding="12,5"
+                                    Click="OnFlashcardPrevClick" />
+
+                            <TextBlock Grid.Column="1"
+                                       x:Name="FcFlipHint"
+                                       Text="Bấm vào thẻ hoặc Space để lật · ← / → để chuyển thẻ"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMuted}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+
+                            <Button x:Name="FcNextBtn"
+                                    Grid.Column="2"
+                                    Content="Thẻ tiếp (→) ▶"
+                                    Style="{StaticResource MiniActionButtonStyle}"
+                                    Padding="12,5"
+                                    Click="OnFlashcardNextClick" />
+                        </Grid>
                     </Grid>
                 </Border>
 
@@ -238,11 +338,36 @@
                         </Border>
                     </Grid>
                 </Border>
+
+                <Grid Grid.Row="1" Margin="0,12,0,0">
+                    <Button x:Name="McPrevBtn"
+                            Content="◀ Câu trước (←)"
+                            Style="{StaticResource MiniActionButtonStyle}"
+                            Padding="14,7"
+                            HorizontalAlignment="Left"
+                            Click="OnPrevItemClick" />
+                    <TextBlock Text="Phím 1-4 chọn đáp án · ← / → để chuyển câu"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextMuted}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="McNextBtn"
+                            Content="Câu tiếp (→) ▶"
+                            Style="{StaticResource MiniActionButtonStyle}"
+                            Padding="14,7"
+                            HorizontalAlignment="Right"
+                            Click="OnNextItemClick" />
+                </Grid>
             </Grid>
 
             <!-- 3. WRITTEN / FILL-IN PANEL (also used for Combined Stage 2) -->
             <Grid x:Name="WrittenPanel" Visibility="Collapsed">
-                <Border Background="{DynamicResource BgCard}"
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0"
+                        Background="{DynamicResource BgCard}"
                         BorderBrush="{DynamicResource BorderDivider}"
                         BorderThickness="0.75"
                         CornerRadius="16"
@@ -295,6 +420,26 @@
                         </Border>
                     </Grid>
                 </Border>
+
+                <Grid Grid.Row="1" Margin="0,12,0,0">
+                    <Button x:Name="WrittenPrevBtn"
+                            Content="◀ Câu trước"
+                            Style="{StaticResource MiniActionButtonStyle}"
+                            Padding="14,7"
+                            HorizontalAlignment="Left"
+                            Click="OnPrevItemClick" />
+                    <TextBlock Text="Enter để kiểm tra · Chọn câu nhanh ở Danh sách câu"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextMuted}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="WrittenNextBtn"
+                            Content="Câu tiếp ▶"
+                            Style="{StaticResource MiniActionButtonStyle}"
+                            Padding="14,7"
+                            HorizontalAlignment="Right"
+                            Click="OnNextItemClick" />
+                </Grid>
             </Grid>
 
             <!-- 4. MATCH GAME PANEL -->

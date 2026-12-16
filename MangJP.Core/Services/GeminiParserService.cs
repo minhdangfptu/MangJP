@@ -27,12 +27,25 @@ public sealed class GeminiParserService
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public async Task<GeminiParseResult> ParseAsync(
+    public Task<GeminiParseResult> ParseAsync(
         string apiKey,
         string model,
         string? rawText,
         byte[]? imageBytes = null,
         string imageMimeType = "image/png",
+        CancellationToken ct = default)
+    {
+        var list = imageBytes is { Length: > 0 }
+            ? new List<(byte[] Bytes, string MimeType)> { (imageBytes, imageMimeType) }
+            : [];
+        return ParseAsync(apiKey, model, rawText, list, ct);
+    }
+
+    public async Task<GeminiParseResult> ParseAsync(
+        string apiKey,
+        string model,
+        string? rawText,
+        List<(byte[] Bytes, string MimeType)> images,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
@@ -43,7 +56,8 @@ public sealed class GeminiParserService
             };
         }
 
-        if (string.IsNullOrWhiteSpace(rawText) && (imageBytes == null || imageBytes.Length == 0))
+        var validImages = images.Where(i => i.Bytes is { Length: > 0 }).ToList();
+        if (string.IsNullOrWhiteSpace(rawText) && validImages.Count == 0)
         {
             return new GeminiParseResult
             {
@@ -64,14 +78,14 @@ public sealed class GeminiParserService
             }
         };
 
-        if (imageBytes is { Length: > 0 })
+        foreach (var img in validImages)
         {
             parts.Add(new
             {
                 inlineData = new
                 {
-                    mimeType = imageMimeType,
-                    data = Convert.ToBase64String(imageBytes)
+                    mimeType = img.MimeType,
+                    data = Convert.ToBase64String(img.Bytes)
                 }
             });
         }
@@ -307,6 +321,91 @@ public sealed class GeminiParserService
             // Ignore parse failure
         }
         return responseText.Length > 200 ? responseText[..200] : responseText;
+    }
+
+    public async Task<(bool Success, string Text, string? ErrorMessage)> ExtractNoteFromImageAsync(
+        string apiKey,
+        string model,
+        byte[] imageBytes,
+        string mimeType,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return (false, string.Empty, "Chưa cấu hình Gemini API Key trong Cài đặt.");
+        if (imageBytes is not { Length: > 0 })
+            return (false, string.Empty, "Ảnh trống hoặc không hợp lệ.");
+
+        string safeModel = string.IsNullOrWhiteSpace(model) || model.Trim() == "gemini-2.5-flash"
+            ? "gemini-3.5-flash-lite"
+            : model.Trim();
+        string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{safeModel}:generateContent";
+
+        string prompt = """
+            Hãy đọc toàn bộ nội dung trong ảnh (chữ viết tay, slide, sách giáo trình hoặc ghi chú tiếng Nhật/tiếng Việt) và chép lại CHÍNH XÁC nội dung để dán vào trình soạn thảo ghi chú bài học.
+            QUY TẮC ĐỊNH DẠNG BẮT BUỘC:
+            1. Giữ nguyên cấu trúc dòng, thứ tự và phân cấp thò thụt (indentation) y hệt trong ảnh.
+            2. Dùng đúng 2 dấu cách ("  ") cho mỗi cấp thụt đầu dòng (ví dụ cấp 0 không thụt, cấp 1 thụt 2 dấu cách, cấp 2 thụt 4 dấu cách, cấp 3 thụt 6 dấu cách).
+            3. Giữ nguyên các gạch đầu dòng bằng "• " hoặc "- ", hoặc số thứ tự "1. ", "2. " nếu trong ảnh có danh sách/đánh số.
+            4. Nếu có tiêu đề mục lớn, có thể giữ nguyên hoặc đặt "# " ở đầu dòng.
+            5. Giữ nguyên chính xác chữ Kanji, Hiragana, Katakana, Furigana (nếu có thì ghi dạng Kanji (kana)) và tiếng Việt.
+            6. CHỈ trả về văn bản thuần theo đúng định dạng trên, KHÔNG bọc trong ```markdown hay ```, KHÔNG thêm lời bình luận thừa.
+            """;
+
+        var payload = new
+        {
+            contents = new[]
+            {
+                new
+                {
+                    parts = new object[]
+                    {
+                        new { text = prompt },
+                        new
+                        {
+                            inlineData = new
+                            {
+                                mimeType = string.IsNullOrWhiteSpace(mimeType) ? "image/png" : mimeType,
+                                data = Convert.ToBase64String(imageBytes)
+                            }
+                        }
+                    }
+                }
+            },
+            generationConfig = new
+            {
+                temperature = 0.1
+            }
+        };
+
+        try
+        {
+            string bodyJson = JsonSerializer.Serialize(payload);
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Headers.Add("x-goog-api-key", apiKey.Trim());
+            request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+            using var response = await SharedHttpClient.SendAsync(request, ct);
+            string responseText = await response.Content.ReadAsStringAsync(ct);
+
+            if (!response.IsSuccessStatusCode)
+                return (false, string.Empty, $"Gemini API lỗi ({(int)response.StatusCode}): {ExtractApiError(responseText)}");
+
+            using var doc = JsonDocument.Parse(responseText);
+            string? text = doc.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
+
+            if (string.IsNullOrWhiteSpace(text))
+                return (false, string.Empty, "AI không trích xuất được nội dung từ ảnh.");
+
+            return (true, text.Trim(), null);
+        }
+        catch (Exception ex)
+        {
+            return (false, string.Empty, $"Lỗi kết nối Gemini API: {ex.Message}");
+        }
     }
 
     private sealed class GeminiStructuredDto

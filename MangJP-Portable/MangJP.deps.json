@@ -1,13 +1,12 @@
 {
   "runtimeTarget": {
-    "name": ".NETCoreApp,Version=v10.0/win-x64",
+    "name": ".NETCoreApp,Version=v10.0",
     "signature": ""
   },
   "compilationOptions": {},
   "targets": {
-    ".NETCoreApp,Version=v10.0": {},
-    ".NETCoreApp,Version=v10.0/win-x64": {
-      "MangJP/1.0.0": {
+    ".NETCoreApp,Version=v10.0": {
+      "MangJP/1.4.2": {
         "dependencies": {
           "MangJP.Core": "1.0.0"
         },
@@ -93,7 +92,7 @@
     }
   },
   "libraries": {
-    "MangJP/1.0.0": {
+    "MangJP/1.4.2": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

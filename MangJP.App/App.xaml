@@ -533,5 +533,75 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Sleek App-Synchronized Loading Progress Bar -->
+        <Style x:Key="ModernProgressBarStyle" TargetType="ProgressBar">
+            <Setter Property="Height" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource BgGhost}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentPrimary}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Border x:Name="PART_Track"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="2"
+                                ClipToBounds="True">
+                            <Grid>
+                                <Border x:Name="PART_Indicator"
+                                        HorizontalAlignment="Left"
+                                        Background="{TemplateBinding Foreground}"
+                                        CornerRadius="2" />
+                                <Border x:Name="IndeterminateHighlight"
+                                        Background="{TemplateBinding Foreground}"
+                                        CornerRadius="2"
+                                        Visibility="Collapsed">
+                                    <Border.OpacityMask>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <LinearGradientBrush.RelativeTransform>
+                                                <TranslateTransform x:Name="IndeterminateMaskTransform" X="-0.5" />
+                                            </LinearGradientBrush.RelativeTransform>
+                                            <GradientStop Color="#00000000" Offset="0.0" />
+                                            <GradientStop Color="#FF000000" Offset="0.12" />
+                                            <GradientStop Color="#FF000000" Offset="0.38" />
+                                            <GradientStop Color="#00000000" Offset="0.50" />
+                                            <GradientStop Color="#00000000" Offset="1.0" />
+                                        </LinearGradientBrush>
+                                    </Border.OpacityMask>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsIndeterminate" Value="True" />
+                                    <Condition Property="IsVisible" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="IndeterminateHighlight" Property="Visibility" Value="Visible" />
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="IndeterminateStoryboard">
+                                        <Storyboard RepeatBehavior="Forever">
+                                            <DoubleAnimation Storyboard.TargetName="IndeterminateMaskTransform"
+                                                             Storyboard.TargetProperty="X"
+                                                             From="-0.5"
+                                                             To="1.0"
+                                                             Duration="0:0:1.75">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <SineEase EasingMode="EaseInOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="IndeterminateStoryboard" />
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Application.Resources>
 </Application>

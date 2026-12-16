@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -133,6 +136,142 @@ public sealed class AuthService
         var settings = _store.LoadSettings();
         settings.AuthSkippedAsGuest = true;
         _store.SaveSettings(settings);
+    }
+
+    public async Task<AuthResult> RequestPasswordResetAsync(string email)
+    {
+        string cleanEmail = email.Trim().ToLowerInvariant();
+        if (!cleanEmail.Contains('@') || !cleanEmail.Contains('.'))
+            return new AuthResult(false, "Vui lòng nhập email hợp lệ.");
+
+        var settings = _store.LoadSettings();
+        bool hasSmtp = !string.IsNullOrWhiteSpace(settings.SmtpEmail) && !string.IsNullOrWhiteSpace(settings.SmtpAppPassword);
+        bool hasResend = !string.IsNullOrWhiteSpace(settings.ResendApiKey);
+        if (!hasSmtp && !hasResend)
+            return new AuthResult(false, "Chưa cấu hình Gmail SMTP hoặc Resend API Key trong Cài đặt → Hệ thống.");
+
+        var users = LoadLocalUsers();
+        UserAccount? found = null;
+        IMongoCollection<UserAccount>? mongoCol = null;
+        try
+        {
+            var db = _store.TryGetMongoDatabase(settings);
+            if (db != null)
+            {
+                mongoCol = db.GetCollection<UserAccount>("users");
+                found = mongoCol.Find(u => u.Email == cleanEmail).FirstOrDefault();
+            }
+        }
+        catch { }
+
+        found ??= users.FirstOrDefault(u => u.Email == cleanEmail);
+        if (found == null)
+            return new AuthResult(false, "Không tìm thấy tài khoản nào với email này.");
+
+        string otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        found.ResetOtpHash = HashPassword(otp);
+        found.ResetOtpExpiryUtc = DateTime.UtcNow.AddMinutes(10);
+
+        try
+        {
+            mongoCol?.ReplaceOne(u => u.Id == found.Id, found, new ReplaceOptions { IsUpsert = true });
+        }
+        catch { }
+
+        var idx = users.FindIndex(u => u.Id == found.Id || u.Email == cleanEmail);
+        if (idx >= 0) users[idx] = found; else users.Add(found);
+        SaveLocalUsers(users);
+
+        string subject = "MăngJP — Mã xác nhận đặt lại mật khẩu";
+        string html = $"<div style='font-family:sans-serif;padding:16px'><h2>MăngJP — Đặt lại mật khẩu</h2><p>Xin chào <b>{WebUtility.HtmlEncode(found.FullName)}</b>,</p><p>Mã OTP của bạn là:</p><div style='font-size:28px;font-weight:bold;letter-spacing:6px;color:#E11D48;margin:12px 0'>{otp}</div><p>Mã có hiệu lực trong <b>10 phút</b>.</p></div>";
+
+        try
+        {
+            if (hasSmtp)
+            {
+                using var msg = new MailMessage(settings.SmtpEmail.Trim(), cleanEmail, subject, html) { IsBodyHtml = true };
+                using var smtp = new SmtpClient("smtp.gmail.com", 587)
+                {
+                    EnableSsl = true,
+                    Credentials = new NetworkCredential(settings.SmtpEmail.Trim(), settings.SmtpAppPassword.Replace(" ", ""))
+                };
+                await smtp.SendMailAsync(msg);
+                return new AuthResult(true, $"Đã gửi mã OTP 6 số tới {cleanEmail} qua Gmail!");
+            }
+            else
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                http.DefaultRequestHeaders.Add("Authorization", $"Bearer {settings.ResendApiKey.Trim()}");
+                var body = JsonSerializer.Serialize(new
+                {
+                    from = string.IsNullOrWhiteSpace(settings.ResendFromEmail) ? "MangJP <onboarding@resend.dev>" : settings.ResendFromEmail.Trim(),
+                    to = new[] { cleanEmail },
+                    subject,
+                    html
+                });
+                using var content = new StringContent(body, Encoding.UTF8, "application/json");
+                using var resp = await http.PostAsync("https://api.resend.com/emails", content);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    string err = await resp.Content.ReadAsStringAsync();
+                    return new AuthResult(false, $"Resend lỗi ({(int)resp.StatusCode}): {err}");
+                }
+                return new AuthResult(true, $"Đã gửi mã OTP 6 số tới {cleanEmail} qua Resend!");
+            }
+        }
+        catch (Exception ex)
+        {
+            return new AuthResult(false, $"Gửi email thất bại: {ex.Message}");
+        }
+    }
+
+    public AuthResult ResetPasswordWithOtp(string email, string otp, string newPassword)
+    {
+        string cleanEmail = email.Trim().ToLowerInvariant();
+        string cleanOtp = otp.Trim();
+        if (cleanOtp.Length != 6)
+            return new AuthResult(false, "Mã OTP phải gồm 6 chữ số.");
+        if (newPassword.Length < 6)
+            return new AuthResult(false, "Mật khẩu mới phải từ 6 ký tự trở lên.");
+
+        var settings = _store.LoadSettings();
+        var users = LoadLocalUsers();
+        UserAccount? found = null;
+        IMongoCollection<UserAccount>? mongoCol = null;
+
+        try
+        {
+            var db = _store.TryGetMongoDatabase(settings);
+            if (db != null)
+            {
+                mongoCol = db.GetCollection<UserAccount>("users");
+                found = mongoCol.Find(u => u.Email == cleanEmail).FirstOrDefault();
+            }
+        }
+        catch { }
+
+        found ??= users.FirstOrDefault(u => u.Email == cleanEmail);
+        if (found == null)
+            return new AuthResult(false, "Không tìm thấy tài khoản.");
+        if (found.ResetOtpExpiryUtc == null || found.ResetOtpExpiryUtc < DateTime.UtcNow)
+            return new AuthResult(false, "Mã OTP đã hết hạn hoặc chưa được yêu cầu.");
+        if (!VerifyPassword(cleanOtp, found.ResetOtpHash))
+            return new AuthResult(false, "Mã OTP không chính xác.");
+
+        found.PasswordHash = HashPassword(newPassword);
+        found.ResetOtpHash = string.Empty;
+        found.ResetOtpExpiryUtc = null;
+
+        try
+        {
+            mongoCol?.ReplaceOne(u => u.Id == found.Id, found, new ReplaceOptions { IsUpsert = true });
+        }
+        catch { }
+
+        var idx = users.FindIndex(u => u.Id == found.Id || u.Email == cleanEmail);
+        if (idx >= 0) users[idx] = found; else users.Add(found);
+        SaveLocalUsers(users);
+        return new AuthResult(true, "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.");
     }
 
     private void ApplySession(AppSettings settings, UserAccount user)

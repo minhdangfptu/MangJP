@@ -281,6 +281,21 @@ public sealed class DatabaseStore
             }
         }
 
+        foreach (var d in decks)
+        {
+            if (d.CreatedAt.Kind == DateTimeKind.Utc) d.CreatedAt = d.CreatedAt.ToLocalTime();
+        }
+        foreach (var i in items)
+        {
+            if (i.NextReviewAt is { Kind: DateTimeKind.Utc } nr) i.NextReviewAt = nr.ToLocalTime();
+            if (i.LastReviewedAt is { Kind: DateTimeKind.Utc } lr) i.LastReviewedAt = lr.ToLocalTime();
+        }
+        foreach (var n in lessonNotes)
+        {
+            n.StudyDate = (n.StudyDate.Kind == DateTimeKind.Utc ? n.StudyDate.ToLocalTime() : n.StudyDate).Date;
+            if (n.UpdatedAt.Kind == DateTimeKind.Utc) n.UpdatedAt = n.UpdatedAt.ToLocalTime();
+        }
+
         return new MangJpDatabase
         {
             Decks = decks,
@@ -305,7 +320,14 @@ public sealed class DatabaseStore
 
         foreach (var d in db.Decks) d.UserId = userId;
         foreach (var i in db.Items) i.UserId = userId;
-        foreach (var n in db.LessonNotes) n.UserId = userId;
+        var originalStudyDates = db.LessonNotes.Select(n => n.StudyDate.Date).ToList();
+        foreach (var n in db.LessonNotes)
+        {
+            n.UserId = userId;
+            var d = n.StudyDate.Date;
+            // Store as noon UTC so calendar date never shifts across timezones
+            n.StudyDate = new DateTime(d.Year, d.Month, d.Day, 12, 0, 0, DateTimeKind.Utc);
+        }
 
         decksCol.DeleteMany(x => x.UserId == userId);
         if (db.Decks.Count > 0)
@@ -318,6 +340,9 @@ public sealed class DatabaseStore
         notesCol.DeleteMany(x => x.UserId == userId);
         if (db.LessonNotes.Count > 0)
             notesCol.InsertMany(db.LessonNotes);
+
+        for (int idx = 0; idx < db.LessonNotes.Count; idx++)
+            db.LessonNotes[idx].StudyDate = originalStudyDates[idx];
 
         var statsDoc = new UserStatsDoc
         {

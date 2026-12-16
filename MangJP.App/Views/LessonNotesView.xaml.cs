@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using MangJP.Core.Models;
 using MangJP.Core.Services;
 using Brush = System.Windows.Media.Brush;
@@ -20,9 +22,11 @@ namespace MangJP.App.Views;
 
 public partial class LessonNotesView : UserControl
 {
+    private readonly GeminiParserService _gemini = new();
     private List<LessonNote> _notes = [];
     private LessonNote? _current;
 
+    public Func<AppSettings>? GetSettings { get; set; }
     public Action<LessonNote>? OnSaveNoteRequested { get; set; }
     public Action<LessonNote>? OnDeleteNoteRequested { get; set; }
     public Action<string>? OnSendTextToAiRequested { get; set; }
@@ -466,9 +470,22 @@ public partial class LessonNotesView : UserControl
     private void UpdateRichHintVisibility()
     {
         if (RichHintText == null || NoteRichBox?.Document == null) return;
-        string text = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd).Text.Trim();
-        bool hasTable = NoteRichBox.Document.Blocks.OfType<Table>().Any();
-        RichHintText.Visibility = string.IsNullOrEmpty(text) && !hasTable ? Visibility.Visible : Visibility.Collapsed;
+        RichHintText.Visibility = IsDocumentEmpty(NoteRichBox.Document) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static bool IsDocumentEmpty(FlowDocument doc)
+    {
+        if (doc.Blocks.Count == 0) return true;
+        if (doc.Blocks.Count > 1) return false;
+        if (doc.Blocks.FirstBlock is not Paragraph p) return false;
+        foreach (var inline in p.Inlines)
+        {
+            if (inline is Run r && !string.IsNullOrWhiteSpace(r.Text))
+                return false;
+            if (inline is not Run)
+                return false;
+        }
+        return true;
     }
 
     private void OnRichBoxPreviewKeyDown(object sender, KeyEventArgs e)
@@ -496,6 +513,245 @@ public partial class LessonNotesView : UserControl
             OnSaveNoteClick(this, new RoutedEventArgs());
             e.Handled = true;
         }
+        else if (e.Key == Key.V &&
+                 (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift) &&
+                 System.Windows.Clipboard.ContainsImage())
+        {
+            ExtractImageFromClipboard();
+            e.Handled = true;
+        }
+    }
+
+    private void OnAiExtractImageClick(object sender, RoutedEventArgs e)
+    {
+        if (System.Windows.Clipboard.ContainsImage())
+        {
+            AiExtractPopup.IsOpen = !AiExtractPopup.IsOpen;
+            return;
+        }
+
+        PickAndExtractImageFile();
+    }
+
+    private void OnPopupPasteImageClick(object sender, RoutedEventArgs e)
+    {
+        AiExtractPopup.IsOpen = false;
+        ExtractImageFromClipboard();
+    }
+
+    private void OnPopupPickImageClick(object sender, RoutedEventArgs e)
+    {
+        AiExtractPopup.IsOpen = false;
+        PickAndExtractImageFile();
+    }
+
+    private void ExtractImageFromClipboard()
+    {
+        var img = System.Windows.Clipboard.GetImage();
+        if (img == null)
+        {
+            ShowToast?.Invoke("Clipboard hiện không có ảnh.", false);
+            return;
+        }
+
+        using var ms = new MemoryStream();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(img));
+        encoder.Save(ms);
+        _ = ExtractAndInsertImageAsync(ms.ToArray(), "image/png");
+    }
+
+    private void PickAndExtractImageFile()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Chọn ảnh bài học để AI trích xuất vào ghi chú",
+            Filter = "Ảnh (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        string ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+        string mime = ext switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+        _ = ExtractAndInsertImageAsync(File.ReadAllBytes(dlg.FileName), mime);
+    }
+
+    private async Task ExtractAndInsertImageAsync(byte[] bytes, string mime)
+    {
+        var settings = GetSettings?.Invoke() ?? new AppSettings();
+        AiExtractImgBtn.IsEnabled = false;
+        NotesProgressBar.Visibility = Visibility.Visible;
+        ShowToast?.Invoke("⏳ AI đang đọc ảnh và giữ nguyên phân cấp gạch đầu dòng...", true);
+
+        try
+        {
+            var (ok, text, err) = await _gemini.ExtractNoteFromImageAsync(
+                settings.GeminiApiKey,
+                settings.GeminiModel,
+                bytes,
+                mime);
+
+            if (!ok)
+            {
+                ShowToast?.Invoke(err ?? "Không trích xuất được nội dung ảnh.", false);
+                return;
+            }
+
+            InsertStructuredTextAtCaret(text);
+            ShowToast?.Invoke("✅ Đã chèn nội dung từ ảnh vào vị trí con trỏ!", true);
+        }
+        finally
+        {
+            NotesProgressBar.Visibility = Visibility.Collapsed;
+            AiExtractImgBtn.IsEnabled = true;
+        }
+    }
+
+    private void InsertStructuredTextAtCaret(string rawText)
+    {
+        string normalized = rawText.Replace("\r\n", "\n").Replace('\r', '\n');
+        // Strip accidental markdown code fences if any
+        normalized = Regex.Replace(normalized, @"^```[a-zA-Z]*\n?", "");
+        normalized = Regex.Replace(normalized, @"\n?```$", "");
+        string[] lines = normalized.Split('\n');
+
+        using (NoteRichBox.DeclareChangeBlock())
+        {
+            TextPointer caret = NoteRichBox.CaretPosition;
+            Paragraph? currentPara = caret.Paragraph;
+            bool replaceEmptyCurrentPara = currentPara != null &&
+                string.IsNullOrWhiteSpace(new TextRange(currentPara.ContentStart, currentPara.ContentEnd).Text);
+
+            Block? insertAfterBlock = currentPara;
+            if (!replaceEmptyCurrentPara && currentPara != null)
+            {
+                TextPointer afterBreak = caret.InsertParagraphBreak();
+                insertAfterBlock = caret.Paragraph;
+                currentPara = afterBreak.Paragraph;
+            }
+
+            List? activeList = null;
+            int activeListLevel = -1;
+            bool activeListNumbered = false;
+            Block? lastInserted = insertAfterBlock;
+
+            void InsertBlockAtPos(Block block)
+            {
+                if (lastInserted != null && lastInserted.Parent is FlowDocument docParent)
+                {
+                    docParent.Blocks.InsertAfter(lastInserted, block);
+                }
+                else if (lastInserted != null && lastInserted.Parent is ListItem liParent && liParent.Parent is List parentList)
+                {
+                    // If caret was inside a ListItem, insert after the outer List
+                    NoteRichBox.Document.Blocks.InsertAfter(parentList, block);
+                }
+                else
+                {
+                    NoteRichBox.Document.Blocks.Add(block);
+                }
+                lastInserted = block;
+            }
+
+            foreach (string rawLine in lines)
+            {
+                if (string.IsNullOrWhiteSpace(rawLine))
+                {
+                    activeList = null;
+                    continue;
+                }
+
+                int spaceCount = 0;
+                int idx = 0;
+                while (idx < rawLine.Length && (rawLine[idx] == ' ' || rawLine[idx] == '\t'))
+                {
+                    spaceCount += rawLine[idx] == '\t' ? 2 : 1;
+                    idx++;
+                }
+                int indentLevel = Math.Clamp(spaceCount / 2, 0, 5);
+                string trimmed = rawLine[idx..].Trim();
+
+                // Detect bullet or numbered prefix
+                bool isBullet = false;
+                bool isNumbered = false;
+                string content = trimmed;
+
+                var numMatch = Regex.Match(trimmed, @"^(\d+)[\.\)]\s+(.*)$");
+                if (numMatch.Success)
+                {
+                    isNumbered = true;
+                    content = numMatch.Groups[2].Value;
+                }
+                else if (trimmed.StartsWith("• ") || trimmed.StartsWith("- ") || trimmed.StartsWith("* ") ||
+                         trimmed.StartsWith("・") || trimmed.StartsWith("◦ ") || trimmed.StartsWith("▪ "))
+                {
+                    isBullet = true;
+                    content = trimmed[1..].TrimStart();
+                }
+
+                bool isHeading = false;
+                if (!isBullet && !isNumbered && trimmed.StartsWith("#"))
+                {
+                    isHeading = true;
+                    content = trimmed.TrimStart('#', ' ');
+                }
+
+                if (isBullet || isNumbered)
+                {
+                    if (activeList == null || activeListLevel != indentLevel || activeListNumbered != isNumbered)
+                    {
+                        activeList = new List
+                        {
+                            MarkerStyle = isNumbered
+                                ? TextMarkerStyle.Decimal
+                                : indentLevel switch
+                                {
+                                    0 => TextMarkerStyle.Disc,
+                                    1 => TextMarkerStyle.Circle,
+                                    _ => TextMarkerStyle.Square
+                                },
+                            Margin = new Thickness(indentLevel * 22, 2, 0, 2),
+                            Padding = new Thickness(18, 0, 0, 0)
+                        };
+                        InsertBlockAtPos(activeList);
+                        activeListLevel = indentLevel;
+                        activeListNumbered = isNumbered;
+                    }
+
+                    var itemPara = new Paragraph(new Run(content)) { Margin = new Thickness(0, 1, 0, 1) };
+                    activeList.ListItems.Add(new ListItem(itemPara));
+                }
+                else
+                {
+                    activeList = null;
+                    var para = new Paragraph(new Run(content))
+                    {
+                        Margin = new Thickness(indentLevel * 22, isHeading ? 6 : 2, 0, 2)
+                    };
+                    if (isHeading)
+                    {
+                        para.FontWeight = FontWeights.Bold;
+                        para.FontSize = 15;
+                    }
+                    InsertBlockAtPos(para);
+                }
+            }
+
+            if (replaceEmptyCurrentPara && currentPara != null && lastInserted != currentPara)
+            {
+                NoteRichBox.Document.Blocks.Remove(currentPara);
+            }
+
+            if (lastInserted != null)
+                NoteRichBox.CaretPosition = lastInserted.ContentEnd;
+        }
+
+        UpdateRichHintVisibility();
+        NoteRichBox.Focus();
     }
 
     private void OnSendToAiClick(object sender, RoutedEventArgs e)

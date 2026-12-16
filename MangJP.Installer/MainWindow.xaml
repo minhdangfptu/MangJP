@@ -24,7 +24,7 @@
                    RenderOptions.BitmapScalingMode="HighQuality" />
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Cài đặt MăngJP" FontSize="19" FontWeight="Bold" Foreground="#0F172A" />
-                <TextBlock Text="Học tiếng Nhật thông minh · MDJP_Ver_1.4.1" FontSize="12.5" Foreground="#475569" Margin="0,2,0,0" />
+                <TextBlock Text="Học tiếng Nhật thông minh · MDJP_Ver_1.7.1" FontSize="12.5" Foreground="#475569" Margin="0,2,0,0" />
             </StackPanel>
         </StackPanel>
 

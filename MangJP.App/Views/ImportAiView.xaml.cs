@@ -16,14 +16,16 @@ namespace MangJP.App.Views;
 public partial class ImportAiView : UserControl
 {
     private readonly GeminiParserService _parser = new();
-    private byte[]? _imageBytes;
-    private string _imageMimeType = "image/png";
+    private readonly List<(byte[] Bytes, string MimeType)> _images = [];
+    private List<StudyDeck> _existingDecks = [];
+    private string? _selectedExistingDeckId;
 
     public ObservableCollection<StudyItem> ParsedItems { get; } = [];
     public Array ItemTypes => Enum.GetValues(typeof(StudyItemType));
 
     public Func<AppSettings>? GetSettings { get; set; }
-    public Action<string, List<StudyItem>>? OnDeckSaved { get; set; }
+    public Func<IEnumerable<StudyItem>>? GetExistingItems { get; set; }
+    public Action<string?, string, List<StudyItem>>? OnDeckSaved { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
 
     public ImportAiView()
@@ -31,6 +33,154 @@ public partial class ImportAiView : UserControl
         InitializeComponent();
         ParsedItemsControl.ItemsSource = ParsedItems;
         DeckTitleBox.Text = $"Bài học {DateTime.Now:dd/MM/yyyy}";
+        SetExistingDecks([]);
+    }
+
+    public void SetExistingDecks(List<StudyDeck> decks)
+    {
+        _existingDecks = decks.OrderByDescending(d => d.CreatedAt).ToList();
+        if (_selectedExistingDeckId != null && _existingDecks.All(d => d.Id != _selectedExistingDeckId))
+            _selectedExistingDeckId = null;
+
+        UpdateSelectedDeckUi();
+        RenderDeckDropdown();
+    }
+
+    private void OnToggleDeckPopupClick(object sender, RoutedEventArgs e)
+    {
+        DeckPickerPopup.IsOpen = !DeckPickerPopup.IsOpen;
+        if (DeckPickerPopup.IsOpen)
+        {
+            DeckSearchBox.Text = string.Empty;
+            RenderDeckDropdown();
+            Dispatcher.BeginInvoke(() => DeckSearchBox.Focus());
+        }
+    }
+
+    private void OnDeckSearchChanged(object sender, TextChangedEventArgs e) => RenderDeckDropdown();
+
+    private void RenderDeckDropdown()
+    {
+        DeckDropdownList.Children.Clear();
+
+        void AddOption(string? deckId, string title, string? subtitle = null)
+        {
+            bool isSelected = _selectedExistingDeckId == deckId;
+            var btn = new System.Windows.Controls.Button
+            {
+                Cursor = System.Windows.Input.Cursors.Hand,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 2),
+                BorderThickness = new Thickness(0)
+            };
+
+            // Build a clean left-aligned template with transparent default & subtle hover
+            var template = new ControlTemplate(typeof(System.Windows.Controls.Button));
+            var borderFactory = new FrameworkElementFactory(typeof(Border), "Bd");
+            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            borderFactory.SetValue(Border.PaddingProperty, new Thickness(10, 7, 10, 7));
+            borderFactory.SetResourceReference(Border.BackgroundProperty, isSelected ? "AccentSoftBg" : "BgCard");
+
+            var presenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenterFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Left);
+            presenterFactory.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            borderFactory.AppendChild(presenterFactory);
+            template.VisualTree = borderFactory;
+
+            if (!isSelected)
+            {
+                var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+                var hoverSetter = new Setter(Border.BackgroundProperty, FindResource("BgCardHover")) { TargetName = "Bd" };
+                hoverTrigger.Setters.Add(hoverSetter);
+                template.Triggers.Add(hoverTrigger);
+            }
+            btn.Template = template;
+
+            var stack = new StackPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Left };
+            var t = new TextBlock
+            {
+                Text = title,
+                FontSize = 12.5,
+                FontWeight = isSelected ? FontWeights.Bold : FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left
+            };
+            t.SetResourceReference(TextBlock.ForegroundProperty, isSelected ? "AccentSoftFg" : "TextPrimary");
+            stack.Children.Add(t);
+
+            if (!string.IsNullOrWhiteSpace(subtitle))
+            {
+                var sub = new TextBlock
+                {
+                    Text = subtitle,
+                    FontSize = 10.5,
+                    Margin = new Thickness(0, 1, 0, 0),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Left
+                };
+                sub.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+                stack.Children.Add(sub);
+            }
+
+            btn.Content = stack;
+            btn.Click += (_, _) =>
+            {
+                _selectedExistingDeckId = deckId;
+                DeckPickerPopup.IsOpen = false;
+                UpdateSelectedDeckUi();
+                RenderDeckDropdown();
+            };
+            DeckDropdownList.Children.Add(btn);
+        }
+
+        AddOption(null, "➕ Tạo bộ từ mới");
+
+        string query = DeckSearchBox.Text.Trim();
+        var filtered = string.IsNullOrWhiteSpace(query)
+            ? _existingDecks
+            : _existingDecks.Where(d => VietnameseSearchHelper.MatchesQuery(query, d.Title)).ToList();
+
+        foreach (var d in filtered)
+            AddOption(d.Id, d.Title, $"Ngày tạo: {d.CreatedAt:dd/MM/yyyy}");
+
+        if (filtered.Count == 0 && !string.IsNullOrWhiteSpace(query))
+        {
+            var empty = new TextBlock
+            {
+                Text = $"Không tìm thấy \"{query}\"",
+                FontSize = 11.5,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                Margin = new Thickness(0, 8, 0, 6)
+            };
+            empty.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+            DeckDropdownList.Children.Add(empty);
+        }
+    }
+
+    private void UpdateSelectedDeckUi()
+    {
+        var selected = _selectedExistingDeckId == null
+            ? null
+            : _existingDecks.FirstOrDefault(d => d.Id == _selectedExistingDeckId);
+
+        bool isNew = selected == null;
+        TargetDeckLabel.Text = isNew ? "➕ Tạo bộ từ mới" : selected!.Title;
+        DeckTitleBox.Visibility = isNew ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSaveButtonLabel();
+    }
+
+    private void OnDeckTitleChanged(object sender, TextChangedEventArgs e) => UpdateSaveButtonLabel();
+
+    private void UpdateSaveButtonLabel()
+    {
+        int count = ParsedItems.Count;
+        var deck = _selectedExistingDeckId == null
+            ? null
+            : _existingDecks.FirstOrDefault(d => d.Id == _selectedExistingDeckId);
+        if (deck != null)
+            SaveDeckBtn.Content = $"💾 Thêm vào bộ \"{deck.Title}\" ({count} thẻ)";
+        else
+            SaveDeckBtn.Content = $"💾 Lưu thành bộ từ mới ({count} thẻ)";
     }
 
     public void LoadTextForAi(string text)
@@ -75,12 +225,14 @@ public partial class ImportAiView : UserControl
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Chọn ảnh chứa từ vựng / ngữ pháp tiếng Nhật",
-            Filter = "Ảnh (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+            Title = "Chọn 1 hoặc nhiều ảnh chứa từ vựng / ngữ pháp tiếng Nhật",
+            Filter = "Ảnh (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp",
+            Multiselect = true
         };
         if (dlg.ShowDialog() == true)
         {
-            LoadImageFile(dlg.FileName);
+            foreach (var file in dlg.FileNames)
+                LoadImageFile(file);
         }
     }
 
@@ -97,7 +249,8 @@ public partial class ImportAiView : UserControl
     {
         if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] files && files.Length > 0)
         {
-            LoadImageFile(files[0]);
+            foreach (var f in files)
+                LoadImageFile(f);
         }
     }
 
@@ -123,8 +276,7 @@ public partial class ImportAiView : UserControl
 
     private void SetSelectedImage(byte[] bytes, string mime)
     {
-        _imageBytes = bytes;
-        _imageMimeType = mime;
+        _images.Add((bytes, mime));
 
         var bitmap = new BitmapImage();
         using (var ms = new MemoryStream(bytes))
@@ -140,16 +292,18 @@ public partial class ImportAiView : UserControl
         PreviewImage.Visibility = Visibility.Visible;
         ImagePlaceholder.Visibility = Visibility.Collapsed;
         ClearImageBtn.Visibility = Visibility.Visible;
-        ShowToast?.Invoke("Đã đính kèm ảnh để Gemini AI phân tích.", true);
+        ImageHeaderText.Text = $"🖼 Đã chọn {_images.Count} ảnh (bấm Chọn ảnh để thêm)";
+        ShowToast?.Invoke($"Đã đính kèm {_images.Count} ảnh để Gemini AI phân tích.", true);
     }
 
     private void OnClearImageClick(object sender, RoutedEventArgs e)
     {
-        _imageBytes = null;
+        _images.Clear();
         PreviewImage.Source = null;
         PreviewImage.Visibility = Visibility.Collapsed;
         ImagePlaceholder.Visibility = Visibility.Visible;
         ClearImageBtn.Visibility = Visibility.Collapsed;
+        ImageHeaderText.Text = "🖼 Ảnh chụp màn hình / Sách (hỗ trợ nhiều ảnh)";
     }
 
     private async void OnParseGeminiClick(object sender, RoutedEventArgs e)
@@ -157,6 +311,7 @@ public partial class ImportAiView : UserControl
         var settings = GetSettings?.Invoke() ?? new AppSettings();
         ParseGeminiBtn.IsEnabled = false;
         ParseOfflineBtn.IsEnabled = false;
+        ImportProgressBar.Visibility = Visibility.Visible;
         ParseStatusText.Text = "⏳ Gemini AI đang phân tích nội dung...";
 
         try
@@ -165,8 +320,7 @@ public partial class ImportAiView : UserControl
                 settings.GeminiApiKey,
                 settings.GeminiModel,
                 InputTextBox.Text,
-                _imageBytes,
-                _imageMimeType);
+                _images);
 
             if (!result.Success)
             {
@@ -175,11 +329,14 @@ public partial class ImportAiView : UserControl
                 return;
             }
 
-            ApplyParseResult(result);
-            ParseStatusText.Text = $"✅ Đã tách được {result.Items.Count} mục!";
+            var (newCount, dupCount) = ApplyParseResult(result);
+            ParseStatusText.Text = dupCount > 0
+                ? $"✅ {newCount} từ mới · ⚠ {dupCount} từ trùng (tô vàng)"
+                : $"✅ Đã tách được {newCount} mục!";
         }
         finally
         {
+            ImportProgressBar.Visibility = Visibility.Collapsed;
             ParseGeminiBtn.IsEnabled = true;
             ParseOfflineBtn.IsEnabled = true;
         }
@@ -193,12 +350,17 @@ public partial class ImportAiView : UserControl
             ShowToast?.Invoke(result.ErrorMessage ?? "Không tách được dữ liệu.", false);
             return;
         }
-        ApplyParseResult(result);
-        ParseStatusText.Text = $"⚡ Đã tách nhanh {result.Items.Count} mục!";
+        var (newCount, dupCount) = ApplyParseResult(result);
+        ParseStatusText.Text = dupCount > 0
+            ? $"⚡ {newCount} từ mới · ⚠ {dupCount} từ trùng (tô vàng)"
+            : $"⚡ Đã tách nhanh {newCount} mục!";
     }
 
-    private void ApplyParseResult(GeminiParseResult result)
+    private (int NewCount, int DupCount) ApplyParseResult(GeminiParseResult result)
     {
+        var existing = GetExistingItems?.Invoke() ?? [];
+        var (newCount, dupCount) = StudyItemDeduplicator.MarkDuplicates(result.Items, existing, _existingDecks);
+
         ParsedItems.Clear();
         foreach (var item in result.Items)
             ParsedItems.Add(item);
@@ -207,6 +369,21 @@ public partial class ImportAiView : UserControl
             DeckTitleBox.Text = result.DeckTitle;
 
         RefreshPreviewState();
+        if (dupCount > 0)
+        {
+            ShowToast?.Invoke($"⚠ Phát hiện {dupCount} từ trùng đã có trong thư viện (được tô vàng để bạn kiểm tra/bỏ).", false);
+        }
+        return (newCount, dupCount);
+    }
+
+    private void OnRemoveDuplicatesClick(object sender, RoutedEventArgs e)
+    {
+        var toRemove = ParsedItems.Where(x => x.IsDuplicate).ToList();
+        if (toRemove.Count == 0) return;
+        foreach (var item in toRemove)
+            ParsedItems.Remove(item);
+        RefreshPreviewState();
+        ShowToast?.Invoke($"🧹 Đã bỏ {toRemove.Count} từ trùng khỏi danh sách.", true);
     }
 
     private void OnAddManualRowClick(object sender, RoutedEventArgs e)
@@ -229,6 +406,10 @@ public partial class ImportAiView : UserControl
         bool hasItems = ParsedItems.Count > 0;
         EmptyPreviewText.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
         SaveDeckBtn.IsEnabled = hasItems;
+        int dupCount = ParsedItems.Count(x => x.IsDuplicate);
+        RemoveDuplicatesBtn.Visibility = dupCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RemoveDuplicatesBtn.Content = $"🧹 Bỏ từ trùng ({dupCount})";
+        UpdateSaveButtonLabel();
         ParsedItemsControl.Items.Refresh();
     }
 
@@ -355,11 +536,12 @@ public partial class ImportAiView : UserControl
             return;
         }
 
+        string? existingDeckId = _selectedExistingDeckId;
         string title = string.IsNullOrWhiteSpace(DeckTitleBox.Text)
             ? $"Bài học {DateTime.Now:dd/MM/yyyy}"
             : DeckTitleBox.Text.Trim();
 
-        OnDeckSaved?.Invoke(title, validItems);
+        OnDeckSaved?.Invoke(existingDeckId, title, validItems);
 
         // Reset form
         ParsedItems.Clear();

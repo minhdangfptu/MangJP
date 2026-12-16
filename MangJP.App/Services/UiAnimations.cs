@@ -36,8 +36,10 @@ public static class UiAnimations
 
     public static void AnimateWidth(FrameworkElement element, double toWidth)
     {
-        double from = double.IsNaN(element.Width) ? element.ActualWidth : element.Width;
-        var anim = new DoubleAnimation(from, Math.Max(0, toWidth), TimeSpan.FromMilliseconds(260))
+        double from = element.ActualWidth > 0
+            ? element.ActualWidth
+            : (double.IsNaN(element.Width) ? 0 : element.Width);
+        var anim = new DoubleAnimation(from, Math.Max(0, toWidth), TimeSpan.FromMilliseconds(420))
         {
             EasingFunction = EaseOut
         };

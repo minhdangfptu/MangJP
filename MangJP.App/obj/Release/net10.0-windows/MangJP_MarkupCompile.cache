@@ -10,11 +10,11 @@ none
 false
 TRACE;RELEASE;NET;NET10_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS7_0_OR_GREATER
 d:\Projects\MăngJP\MangJP.App\App.xaml
-8-1767378929
+9-1076675164
 
-171750845560
+181231116841
 222-1011768203
-MainWindow.xaml;Views\CalendarView.xaml;Views\ConfirmDialog.xaml;Views\ImportAiView.xaml;Views\LessonNotesView.xaml;Views\OnboardingOverlay.xaml;Views\SplashWindow.xaml;Views\StudyArenaView.xaml;
+MainWindow.xaml;Views\CalendarView.xaml;Views\ConfirmDialog.xaml;Views\DictionaryView.xaml;Views\ImportAiView.xaml;Views\LessonNotesView.xaml;Views\OnboardingOverlay.xaml;Views\SplashWindow.xaml;Views\StudyArenaView.xaml;
 
 False
 

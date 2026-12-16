@@ -1,0 +1,212 @@
+<UserControl x:Class="MangJP.App.Views.DictionaryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+    <Grid Margin="24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="📖 Từ điển Nhật - Việt"
+                       FontSize="20" FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimary}" />
+            <TextBlock Text="Tra từ trực tuyến (Jisho + Dịch Việt), hoặc dán chữ / ảnh (Ctrl+V) để tách từ và lưu nhanh vào buổi học hôm nay."
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextMuted}"
+                       Margin="0,3,0,0" />
+        </StackPanel>
+
+        <!-- Search & Paste Card -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="14"
+                Padding="16"
+                Margin="0,0,0,14"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="DictSearchBox"
+                         Grid.Column="0"
+                         Style="{StaticResource ModernTextBoxStyle}"
+                         Height="38"
+                         VerticalContentAlignment="Center"
+                         Tag="Nhập hoặc Ctrl+V từ tiếng Nhật, Romaji, nghĩa Việt hoặc ảnh..."
+                         PreviewKeyDown="OnSearchKeyDown" />
+
+                <Button x:Name="DictPickImgBtn"
+                        Grid.Column="2"
+                        Content="🖼 Chọn ảnh"
+                        Style="{StaticResource GhostButtonStyle}"
+                        Height="38"
+                        Click="OnPickImageClick" />
+
+                <Button x:Name="DictLookupBtn"
+                        Grid.Column="4"
+                        Content="🔍 Tra từ"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Height="38"
+                        Click="OnLookupClick" />
+            </Grid>
+        </Border>
+
+        <!-- Results List -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="14"
+                Padding="16"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="DictStatusText"
+                               Grid.Column="0"
+                               Text="Nhập từ khóa hoặc dán ảnh để tra cứu."
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextSecondary}"
+                               VerticalAlignment="Center" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Lưu vào:"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0" />
+                        <Grid>
+                            <Button x:Name="DictTargetDeckBtn"
+                                    Width="230"
+                                    Height="32"
+                                    Cursor="Hand"
+                                    Click="OnToggleDeckPopupClick">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd"
+                                                Background="{DynamicResource BgInput}"
+                                                BorderBrush="{DynamicResource BorderSubtle}"
+                                                BorderThickness="0.75"
+                                                CornerRadius="10"
+                                                Padding="12,0">
+                                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentPrimary}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="DictTargetDeckLabel"
+                                               Grid.Column="0"
+                                               Text="⚡ Tự động (Hôm nay / Từ điển)"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="▾"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextMuted}"
+                                               VerticalAlignment="Center"
+                                               Margin="8,0,0,0" />
+                                </Grid>
+                            </Button>
+
+                            <Popup x:Name="DictDeckPickerPopup"
+                                   PlacementTarget="{Binding ElementName=DictTargetDeckBtn}"
+                                   Placement="Bottom"
+                                   StaysOpen="False"
+                                   AllowsTransparency="True"
+                                   VerticalOffset="4">
+                                <Border Background="{DynamicResource BgCard}"
+                                        BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="0.75"
+                                        CornerRadius="12"
+                                        Padding="8"
+                                        Width="285"
+                                        MaxHeight="320"
+                                        Effect="{StaticResource CardShadow}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+
+                                        <TextBox x:Name="DictDeckSearchBox"
+                                                 Grid.Row="0"
+                                                 Style="{StaticResource ModernTextBoxStyle}"
+                                                 Tag="🔍 Tìm bộ từ / bài học..."
+                                                 FontSize="12.5"
+                                                 Height="32"
+                                                 Padding="10,0"
+                                                 VerticalContentAlignment="Center"
+                                                 Margin="0,0,0,6"
+                                                 TextChanged="OnDeckSearchChanged" />
+
+                                        <ScrollViewer Grid.Row="1"
+                                                      MaxHeight="245"
+                                                      VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="DictDeckDropdownList" />
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <TextBox x:Name="DictNewDeckTitleBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Width="180"
+                                 Height="32"
+                                 Padding="10,0"
+                                 VerticalContentAlignment="Center"
+                                 FontSize="12"
+                                 Tag="Tên bộ từ mới..."
+                                 Visibility="Collapsed"
+                                 Margin="8,0,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <ProgressBar x:Name="DictProgressBar"
+                             Grid.Row="1"
+                             Style="{StaticResource ModernProgressBarStyle}"
+                             IsIndeterminate="True"
+                             Visibility="Collapsed"
+                             Margin="0,0,0,10" />
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="DictResultsPanel" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -60,6 +60,16 @@ public static class InstallEngine
         if (!File.Exists(exePath))
             throw new FileNotFoundException("Không tìm thấy MangJP.exe sau khi giải nén.", exePath);
 
+        try
+        {
+            string appDataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MangJP");
+            Directory.CreateDirectory(appDataDir);
+            File.WriteAllText(Path.Combine(appDataDir, ".just_installed"), DateTime.UtcNow.ToString("O"));
+        }
+        catch { }
+
         if (options.CreateDesktopShortcut)
         {
             reportStatus("Đang tạo shortcut trên Desktop...");

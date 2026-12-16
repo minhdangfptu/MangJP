@@ -16,44 +16,52 @@
                 Padding="16,12"
                 Margin="0,0,0,14"
                 Effect="{StaticResource CardShadow}">
-            <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="◀" Style="{StaticResource MiniActionButtonStyle}" Click="OnPrevMonthClick" Margin="0,0,6,0" />
-                    <TextBlock x:Name="MonthTitleText"
-                               Text="Tháng 12 / 2026"
-                               FontSize="16" FontWeight="Bold"
-                               Foreground="{DynamicResource TextPrimary}"
-                               VerticalAlignment="Center"
-                               Margin="6,0,6,0" />
-                    <Button Content="▶" Style="{StaticResource MiniActionButtonStyle}" Click="OnNextMonthClick" Margin="0,0,10,0" />
-                    <Button Content="Hôm nay" Style="{StaticResource GhostButtonStyle}" Padding="11,5" Click="OnTodayClick" />
-                </StackPanel>
+            <StackPanel>
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="◀" Style="{StaticResource MiniActionButtonStyle}" Click="OnPrevMonthClick" Margin="0,0,6,0" />
+                        <TextBlock x:Name="MonthTitleText"
+                                   Text="Tháng 12 / 2026"
+                                   FontSize="16" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0,6,0" />
+                        <Button Content="▶" Style="{StaticResource MiniActionButtonStyle}" Click="OnNextMonthClick" Margin="0,0,10,0" />
+                        <Button Content="Hôm nay" Style="{StaticResource GhostButtonStyle}" Padding="11,5" Click="OnTodayClick" />
+                    </StackPanel>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource BgSubCard}"
-                            BorderBrush="{DynamicResource BorderDivider}"
-                            BorderThickness="0.75"
-                            CornerRadius="8"
-                            Padding="10,5"
-                            Margin="0,0,8,0">
-                        <TextBlock x:Name="GoogleStatusText"
-                                   Text="⚪ Chưa kết nối Google Calendar"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource TextSecondary}" />
-                    </Border>
-                    <Button x:Name="SyncAllBtn"
-                            Content="🔄 Đồng bộ lên Google"
-                            Style="{StaticResource PrimaryButtonStyle}"
-                            Padding="14,7"
-                            FontSize="12.5"
-                            Click="OnSyncAllClick"
-                            Margin="0,0,6,0" />
-                    <Button Content="⚙ Cấu hình"
-                            Style="{StaticResource GhostButtonStyle}"
-                            Padding="12,7"
-                            Click="OnOpenSettingsClick" />
-                </StackPanel>
-            </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource BgSubCard}"
+                                BorderBrush="{DynamicResource BorderDivider}"
+                                BorderThickness="0.75"
+                                CornerRadius="8"
+                                Padding="10,5"
+                                Margin="0,0,8,0">
+                            <TextBlock x:Name="GoogleStatusText"
+                                       Text="⚪ Chưa kết nối Google Calendar"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </Border>
+                        <Button x:Name="SyncAllBtn"
+                                Content="🔄 Đồng bộ lên Google"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Padding="14,7"
+                                FontSize="12.5"
+                                Click="OnSyncAllClick"
+                                Margin="0,0,6,0" />
+                        <Button Content="⚙ Cấu hình"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Padding="12,7"
+                                Click="OnOpenSettingsClick" />
+                    </StackPanel>
+                </Grid>
+
+                <ProgressBar x:Name="CalendarProgressBar"
+                             Style="{StaticResource ModernProgressBarStyle}"
+                             IsIndeterminate="True"
+                             Visibility="Collapsed"
+                             Margin="0,10,0,0" />
+            </StackPanel>
         </Border>
 
         <!-- MAIN BODY: CALENDAR GRID (LEFT) + DAY AGENDA (RIGHT) -->

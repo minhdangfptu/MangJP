@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mangecosystem.mangjp"
-    android:versionCode="142"
-    android:versionName="MDJP_Ver_1.4.2" >
+    android:versionCode="150"
+    android:versionName="MDJP_Ver_1.5.0" >
 
     <uses-sdk
         android:minSdkVersion="26"

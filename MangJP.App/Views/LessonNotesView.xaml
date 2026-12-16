@@ -57,8 +57,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="16"
-                Padding="20"
-                Effect="{StaticResource CardShadow}">
+                Padding="20">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -94,6 +93,53 @@
                     <TextBox x:Name="StudyTimeBox" Grid.Row="1" Grid.Column="4" Style="{StaticResource ModernTextBoxStyle}" Tag="19:30 - 21:00" FontSize="12.5" Height="34" VerticalContentAlignment="Center" />
 
                     <StackPanel Grid.Row="1" Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Margin="0,0,6,0">
+                            <Button x:Name="AiExtractImgBtn" Content="📷 AI chép ảnh" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="11,0" Click="OnAiExtractImageClick" ToolTip="Trích xuất chữ từ ảnh (chọn file hoặc dán Ctrl+Shift+V) vào đúng vị trí con trỏ" />
+                            <Popup x:Name="AiExtractPopup"
+                                   PlacementTarget="{Binding ElementName=AiExtractImgBtn}"
+                                   Placement="Bottom"
+                                   StaysOpen="False"
+                                   AllowsTransparency="True"
+                                   VerticalOffset="6">
+                                <Border Background="{DynamicResource BgCard}"
+                                        BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="0.75"
+                                        CornerRadius="12"
+                                        Padding="6"
+                                        Effect="{StaticResource CardShadow}">
+                                    <StackPanel MinWidth="280">
+                                        <Button Click="OnPopupPasteImageClick" Cursor="Hand" Margin="0,0,0,2">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Background="{DynamicResource BgCard}" CornerRadius="8" Padding="10,8">
+                                                        <TextBlock Text="📋 Dán ảnh từ Clipboard &amp; chép vào con trỏ" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardHover}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                        <Button Click="OnPopupPickImageClick" Cursor="Hand">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Background="{DynamicResource BgCard}" CornerRadius="8" Padding="10,8">
+                                                        <TextBlock Text="🖼 Chọn ảnh từ máy tính..." FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardHover}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
                         <Button Content="✨ Tách từ (AI)" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="12,0" Click="OnSendToAiClick" Margin="0,0,6,0" ToolTip="Gửi nội dung ghi chép sang Nhập AI để tách từ vựng" />
                         <Button Content="💾 Lưu bài" Style="{StaticResource PrimaryButtonStyle}" Height="34" Padding="14,0" Click="OnSaveNoteClick" Margin="0,0,6,0" />
                         <Button Content="🗑" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="11,0" Click="OnDeleteNoteClick" ToolTip="Xóa bài học này" />
@@ -243,19 +289,35 @@
                         Padding="10"
                         Margin="0,0,0,12">
                     <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <ProgressBar x:Name="NotesProgressBar"
+                                     Grid.Row="0"
+                                     Style="{StaticResource ModernProgressBarStyle}"
+                                     IsIndeterminate="True"
+                                     Visibility="Collapsed"
+                                     Margin="0,0,0,8" />
+
                         <RichTextBox x:Name="NoteRichBox"
-                                     Background="Transparent"
+                                     Grid.Row="1"
+                                     Background="{DynamicResource BgInput}"
                                      Foreground="{DynamicResource TextPrimary}"
                                      CaretBrush="{DynamicResource AccentPrimary}"
                                      BorderThickness="0"
-                                     FontFamily="Yu Gothic UI, Meiryo, Segoe UI"
+                                     FontFamily="Segoe UI, Yu Gothic UI"
                                      FontSize="13.5"
                                      AcceptsTab="True"
                                      IsUndoEnabled="True"
+                                     UndoLimit="100"
+                                     SpellCheck.IsEnabled="False"
                                      VerticalScrollBarVisibility="Auto"
                                      TextChanged="OnRichBoxTextChanged"
                                      PreviewKeyDown="OnRichBoxPreviewKeyDown" />
                         <TextBlock x:Name="RichHintText"
+                                   Grid.Row="1"
                                    Text="Nhập nội dung ghi chép bài học tại đây...&#x0a;• Bôi đen chữ để đổi font, cỡ chữ, màu, highlight, căn lề&#x0a;• Bấm Tab / Shift+Tab để thụt đầu dòng đa cấp, Ctrl+Z hoàn tác, Ctrl+S lưu bài"
                                    Foreground="{DynamicResource TextMuted}"
                                    FontSize="13"

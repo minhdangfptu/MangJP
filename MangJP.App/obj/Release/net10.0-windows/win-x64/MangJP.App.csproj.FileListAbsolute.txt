@@ -45,3 +45,6 @@ D:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\Views\SplashW
 D:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\Views\SplashWindow.g.cs
 D:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\Views\CalendarView.baml
 D:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\Views\CalendarView.g.cs
+d:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\MangJP.App.sourcelink.json
+d:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\Views\DictionaryView.baml
+d:\Projects\MăngJP\MangJP.App\obj\Release\net10.0-windows\win-x64\Views\DictionaryView.g.cs

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MangJP")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.4.2.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.4.2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.4.2+12c4abd4572c5607e28503c1c9a2a331571056db")]
 [assembly: System.Reflection.AssemblyProductAttribute("MangJP")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MangJP")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.4.2.0")]

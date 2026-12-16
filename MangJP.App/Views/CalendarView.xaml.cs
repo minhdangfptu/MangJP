@@ -277,14 +277,23 @@ public partial class CalendarView : UserControl
 
     private async Task SyncSingleNoteAsync(LessonNote note)
     {
-        var result = await _gcal.UpsertLessonEventAsync(_settings, note);
-        if (result.Success && !string.IsNullOrWhiteSpace(result.EventId))
+        CalendarProgressBar.IsIndeterminate = true;
+        CalendarProgressBar.Visibility = Visibility.Visible;
+        try
         {
-            note.GoogleEventId = result.EventId;
-            OnAddOrUpdateNoteRequested?.Invoke(note);
-            RenderDayAgenda();
+            var result = await _gcal.UpsertLessonEventAsync(_settings, note);
+            if (result.Success && !string.IsNullOrWhiteSpace(result.EventId))
+            {
+                note.GoogleEventId = result.EventId;
+                OnAddOrUpdateNoteRequested?.Invoke(note);
+                RenderDayAgenda();
+            }
+            ShowToast?.Invoke(result.Message, result.Success);
         }
-        ShowToast?.Invoke(result.Message, result.Success);
+        finally
+        {
+            CalendarProgressBar.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async void OnSyncAllClick(object sender, RoutedEventArgs e)
@@ -303,7 +312,13 @@ public partial class CalendarView : UserControl
         }
 
         SyncAllBtn.IsEnabled = false;
+        CalendarProgressBar.IsIndeterminate = false;
+        CalendarProgressBar.Minimum = 0;
+        CalendarProgressBar.Maximum = upcoming.Count;
+        CalendarProgressBar.Value = 0;
+        CalendarProgressBar.Visibility = Visibility.Visible;
         int okCount = 0;
+        int done = 0;
         try
         {
             foreach (var note in upcoming)
@@ -315,12 +330,16 @@ public partial class CalendarView : UserControl
                     OnAddOrUpdateNoteRequested?.Invoke(note);
                     okCount++;
                 }
+                done++;
+                CalendarProgressBar.Value = done;
             }
             RenderDayAgenda();
             ShowToast?.Invoke($"✅ Đã đồng bộ {okCount}/{upcoming.Count} buổi học lên Google Calendar!", okCount > 0);
         }
         finally
         {
+            CalendarProgressBar.Visibility = Visibility.Collapsed;
+            CalendarProgressBar.IsIndeterminate = true;
             SyncAllBtn.IsEnabled = true;
         }
     }
@@ -368,38 +387,50 @@ public partial class CalendarView : UserControl
 
     private async void OnQuickAddSessionClick(object sender, RoutedEventArgs e)
     {
-        string title = string.IsNullOrWhiteSpace(QuickTitleBox.Text)
-            ? $"Buổi học {_selectedDate:dd/MM/yyyy}"
-            : QuickTitleBox.Text.Trim();
-
-        var note = _editingNote ?? new LessonNote { StudyDate = _selectedDate.Date };
-        note.Title = title;
-        note.StudyTime = string.IsNullOrWhiteSpace(QuickTimeBox.Text) ? "19:30 - 21:00" : QuickTimeBox.Text.Trim();
-        note.PreparationMaterials = QuickPrepBox.Text.Trim();
-        note.UpdatedAt = DateTime.Now;
-
-        bool wasEdit = _editingNote != null;
-
-        if (_settings.GoogleCalendarAutoSync && GoogleCalendarService.IsConnected(_settings))
+        if (!QuickSaveBtn.IsEnabled) return;
+        QuickSaveBtn.IsEnabled = false;
+        CalendarProgressBar.IsIndeterminate = true;
+        CalendarProgressBar.Visibility = Visibility.Visible;
+        try
         {
-            var res = await _gcal.UpsertLessonEventAsync(_settings, note);
-            if (res.Success && !string.IsNullOrWhiteSpace(res.EventId))
+            string title = string.IsNullOrWhiteSpace(QuickTitleBox.Text)
+                ? $"Buổi học {_selectedDate:dd/MM/yyyy}"
+                : QuickTitleBox.Text.Trim();
+
+            var note = _editingNote ?? new LessonNote { StudyDate = _selectedDate.Date };
+            note.Title = title;
+            note.StudyTime = string.IsNullOrWhiteSpace(QuickTimeBox.Text) ? "19:30 - 21:00" : QuickTimeBox.Text.Trim();
+            note.PreparationMaterials = QuickPrepBox.Text.Trim();
+            note.UpdatedAt = DateTime.Now;
+
+            bool wasEdit = _editingNote != null;
+
+            if (_settings.GoogleCalendarAutoSync && GoogleCalendarService.IsConnected(_settings))
             {
-                note.GoogleEventId = res.EventId;
-                ShowToast?.Invoke($"✅ Đã {(wasEdit ? "cập nhật" : "thêm")} lịch & đồng bộ Google Calendar (nhắc trước {_settings.GoogleReminderMinutes}p)!", true);
+                var res = await _gcal.UpsertLessonEventAsync(_settings, note);
+                if (res.Success && !string.IsNullOrWhiteSpace(res.EventId))
+                {
+                    note.GoogleEventId = res.EventId;
+                    ShowToast?.Invoke($"✅ Đã {(wasEdit ? "cập nhật" : "thêm")} lịch & đồng bộ Google Calendar (nhắc trước {_settings.GoogleReminderMinutes}p)!", true);
+                }
+                else
+                {
+                    ShowToast?.Invoke($"Đã lưu lịch nội bộ. Google Calendar: {res.Message}", false);
+                }
             }
             else
             {
-                ShowToast?.Invoke($"Đã lưu lịch nội bộ. Google Calendar: {res.Message}", false);
+                ShowToast?.Invoke(wasEdit ? "✅ Đã cập nhật buổi học!" : "✅ Đã thêm buổi học mới vào Lịch!", true);
             }
-        }
-        else
-        {
-            ShowToast?.Invoke(wasEdit ? "✅ Đã cập nhật buổi học!" : "✅ Đã thêm buổi học mới vào Lịch!", true);
-        }
 
-        OnAddOrUpdateNoteRequested?.Invoke(note);
-        ResetQuickForm();
+            OnAddOrUpdateNoteRequested?.Invoke(note);
+            ResetQuickForm();
+        }
+        finally
+        {
+            CalendarProgressBar.Visibility = Visibility.Collapsed;
+            QuickSaveBtn.IsEnabled = true;
+        }
     }
 
     private void OnPrevMonthClick(object sender, RoutedEventArgs e)

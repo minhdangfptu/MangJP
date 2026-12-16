@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 142,
-      "versionName": "MDJP_Ver_1.4.2",
+      "versionCode": 150,
+      "versionName": "MDJP_Ver_1.5.0",
       "outputFile": "AndroidManifest.xml"
     }
   ],

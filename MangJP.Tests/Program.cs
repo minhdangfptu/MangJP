@@ -92,4 +92,20 @@ Assert(s1 == new DateTime(2026, 12, 13, 19, 30, 0) && e1 == new DateTime(2026, 1
 var (s2, e2) = GoogleCalendarService.ParseStudyTimeRange(new DateTime(2026, 12, 13), "20:00");
 Assert(s2 == new DateTime(2026, 12, 13, 20, 0, 0) && e2 == new DateTime(2026, 12, 13, 21, 30, 0), "Defaults duration to 90m when only start time given");
 
+// 7. Duplicate Word Detection
+var existingLib = new List<StudyItem>
+{
+    new() { Term = "食べる", Reading = "たべる", Meaning = "ăn" },
+    new() { Term = "水", Reading = "みず", Meaning = "nước" }
+};
+var incoming = new List<StudyItem>
+{
+    new() { Term = " 食べる ", Reading = "たべる", Meaning = "ăn" },
+    new() { Term = "飲む", Reading = "のむ", Meaning = "uống" },
+    new() { Term = "飲む", Reading = "のむ", Meaning = "uống lại" }
+};
+var (uniqueRes, dupRes) = StudyItemDeduplicator.FilterDuplicates(incoming, existingLib);
+Assert(uniqueRes.Count == 1 && uniqueRes[0].Term == "飲む", "Filters out existing and in-batch duplicate terms");
+Assert(dupRes.Count == 2, "Reports both existing and in-batch duplicates");
+
 Console.WriteLine($"\nAll {passed} tests passed!");

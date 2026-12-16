@@ -75,23 +75,44 @@ public partial class App : System.Windows.Application
 
         SetupReminderTimer(settings);
 
-        // Load DB asynchronously so SplashScreen stays responsive with zero white screen
-        _ = Task.Run(() => _store.LoadDatabase()).ContinueWith(t =>
+        // Load DB asynchronously with 8s safety timeout so SplashScreen never hangs
+        var loadTask = Task.Run(() => _store.LoadDatabase());
+        _ = Task.WhenAny(loadTask, Task.Delay(8000)).ContinueWith(_ =>
         {
-            Dispatcher.Invoke(() =>
+            Dispatcher.BeginInvoke(() =>
             {
-                var preloadedDb = t.IsCompletedSuccessfully ? t.Result : _store.LoadDatabase();
-                _mainWindow = new MainWindow(_store, preloadedDb);
-                MainWindow = _mainWindow;
+                try
+                {
+                    var preloadedDb = loadTask.IsCompletedSuccessfully ? loadTask.Result : new MangJpDatabase();
+                    _mainWindow = new MainWindow(_store, preloadedDb);
+                    MainWindow = _mainWindow;
 
-                if (!startMinimized)
-                {
-                    _mainWindow.ShowAndActivate(skipReload: true);
-                    splash?.Close();
+                    if (!startMinimized)
+                    {
+                        splash?.Close();
+                        _mainWindow.ShowAndActivate(skipReload: true);
+                    }
+                    else
+                    {
+                        TriggerDueNotificationIfNeeded();
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    TriggerDueNotificationIfNeeded();
+                    splash?.Close();
+                    try
+                    {
+                        string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MangJP");
+                        System.IO.Directory.CreateDirectory(dir);
+                        System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "crash.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] STARTUP: {ex.GetBaseException()}\n\n");
+                    }
+                    catch { }
+                    System.Windows.MessageBox.Show(
+                        $"Lỗi khởi tạo cửa sổ chính:\n{ex.GetBaseException().Message}",
+                        "MăngJP",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                    Shutdown();
                 }
             });
         });

@@ -78,8 +78,9 @@
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0"
-                                   Text="🖼 Ảnh chụp màn hình / Sách"
-                                   FontSize="13" FontWeight="SemiBold"
+                                   x:Name="ImageHeaderText"
+                                   Text="🖼 Ảnh chụp màn hình / Sách (hỗ trợ nhiều ảnh)"
+                                   FontSize="12.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimary}" />
 
                         <Grid Grid.Row="1" Margin="0,8">
@@ -130,40 +131,138 @@
             </Grid.RowDefinitions>
 
             <!-- Parse buttons & Deck title -->
-            <Grid Grid.Row="0" Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="ParseGeminiBtn"
-                            Content="✨ Phân tích bằng Gemini AI"
-                            Style="{StaticResource PrimaryButtonStyle}"
-                            Click="OnParseGeminiClick"
-                            Margin="0,0,8,0" />
-                    <Button x:Name="ParseOfflineBtn"
-                            Content="⚡ Tách nhanh (Offline)"
-                            Style="{StaticResource GhostButtonStyle}"
-                            Click="OnParseOfflineClick"
-                            Margin="0,0,10,0" />
-                    <TextBlock x:Name="ParseStatusText"
-                               VerticalAlignment="Center"
-                               FontSize="12"
-                               Foreground="{DynamicResource TextSecondary}" />
-                </StackPanel>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="ParseGeminiBtn"
+                                Content="✨ Phân tích bằng Gemini AI"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="OnParseGeminiClick"
+                                Margin="0,0,8,0" />
+                        <Button x:Name="ParseOfflineBtn"
+                                Content="⚡ Tách nhanh (Offline)"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Click="OnParseOfflineClick"
+                                Margin="0,0,10,0" />
+                        <TextBlock x:Name="ParseStatusText"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Tên bộ từ:" VerticalAlignment="Center"
-                               FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                               Margin="0,0,6,0" />
-                    <TextBox x:Name="DeckTitleBox"
-                             Style="{StaticResource ModernTextBoxStyle}"
-                             Width="220"
-                             Padding="9,5"
-                             FontSize="12.5" />
-                </StackPanel>
-            </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Lưu vào:" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,0,6,0" />
+                        <Grid Margin="0,0,8,0">
+                            <Button x:Name="TargetDeckBtn"
+                                    Width="215"
+                                    Height="34"
+                                    Cursor="Hand"
+                                    Click="OnToggleDeckPopupClick">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd"
+                                                Background="{DynamicResource BgInput}"
+                                                BorderBrush="{DynamicResource BorderSubtle}"
+                                                BorderThickness="0.75"
+                                                CornerRadius="10"
+                                                Padding="12,0">
+                                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentPrimary}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="TargetDeckLabel"
+                                               Grid.Column="0"
+                                               Text="➕ Tạo bộ từ mới"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="▾"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextMuted}"
+                                               VerticalAlignment="Center"
+                                               Margin="8,0,0,0" />
+                                </Grid>
+                            </Button>
+
+                            <Popup x:Name="DeckPickerPopup"
+                                   PlacementTarget="{Binding ElementName=TargetDeckBtn}"
+                                   Placement="Bottom"
+                                   StaysOpen="False"
+                                   AllowsTransparency="True"
+                                   VerticalOffset="4">
+                                <Border Background="{DynamicResource BgCard}"
+                                        BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="0.75"
+                                        CornerRadius="12"
+                                        Padding="8"
+                                        Width="280"
+                                        MaxHeight="320"
+                                        Effect="{StaticResource CardShadow}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+
+                                        <TextBox x:Name="DeckSearchBox"
+                                                 Grid.Row="0"
+                                                 Style="{StaticResource ModernTextBoxStyle}"
+                                                 Tag="🔍 Tìm bộ từ / bài học..."
+                                                 FontSize="12.5"
+                                                 Height="34"
+                                                 Padding="10,0"
+                                                 VerticalContentAlignment="Center"
+                                                 Margin="0,0,0,6"
+                                                 TextChanged="OnDeckSearchChanged" />
+
+                                        <ScrollViewer Grid.Row="1"
+                                                      MaxHeight="245"
+                                                      VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="DeckDropdownList" />
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <TextBox x:Name="DeckTitleBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Width="210"
+                                 Height="34"
+                                 Padding="12,0"
+                                 VerticalContentAlignment="Center"
+                                 FontSize="12.5"
+                                 Tag="Tên bộ từ mới..."
+                                 TextChanged="OnDeckTitleChanged" />
+                    </StackPanel>
+                </Grid>
+
+                <ProgressBar x:Name="ImportProgressBar"
+                             Style="{StaticResource ModernProgressBarStyle}"
+                             IsIndeterminate="True"
+                             Visibility="Collapsed"
+                             Margin="0,8,0,0" />
+            </StackPanel>
 
             <!-- Parsed Items List with Column Headers -->
             <Border Grid.Row="1"
@@ -182,12 +281,12 @@
                     <!-- Table Column Headers -->
                     <Grid Grid.Row="0" Margin="10,0,10,8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="118" />
-                            <ColumnDefinition Width="165" />
-                            <ColumnDefinition Width="155" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="195" />
-                            <ColumnDefinition Width="34" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="138" />
+                            <ColumnDefinition Width="1.55*" />
+                            <ColumnDefinition Width="0.95*" />
+                            <ColumnDefinition Width="128" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="LOẠI THẺ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="TỪ / MẪU CÂU (JP)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
@@ -206,19 +305,30 @@
                         <ItemsControl x:Name="ParsedItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource BgSubCard}"
-                                            BorderBrush="{DynamicResource BorderDivider}"
-                                            BorderThickness="0.75"
-                                            CornerRadius="10"
+                                    <Border CornerRadius="10"
                                             Padding="10"
                                             Margin="0,0,0,8">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource BgSubCard}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderDivider}" />
+                                                <Setter Property="BorderThickness" Value="0.75" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDuplicate}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource WarningBg}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource WarningFg}" />
+                                                        <Setter Property="BorderThickness" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="110" />
-                                                <ColumnDefinition Width="157" />
-                                                <ColumnDefinition Width="147" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="175" />
+                                                <ColumnDefinition Width="102" />
+                                                <ColumnDefinition Width="142" />
+                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="1.55*" />
+                                                <ColumnDefinition Width="0.95*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
@@ -261,6 +371,31 @@
                                                      ToolTip="Ghi chú" />
 
                                             <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Background="{DynamicResource BgCard}"
+                                                        BorderBrush="{DynamicResource WarningFg}"
+                                                        BorderThickness="0.75"
+                                                        CornerRadius="6"
+                                                        Padding="7,2"
+                                                        Margin="0,0,6,0"
+                                                        VerticalAlignment="Center"
+                                                        ToolTip="{Binding DuplicateSourceInfo}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDuplicate}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding DuplicateSourceInfo}"
+                                                               MaxWidth="135"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               FontSize="10.5"
+                                                               FontWeight="Bold"
+                                                               Foreground="{DynamicResource WarningFg}" />
+                                                </Border>
                                                 <Button Content="あ" Style="{StaticResource MiniActionButtonStyle}" Tag="{Binding}" Click="OnRowToHiraClick" ToolTip="Chuyển dòng này sang Hiragana" Margin="0,0,4,0" Padding="7,4" />
                                                 <Button Content="ア" Style="{StaticResource MiniActionButtonStyle}" Tag="{Binding}" Click="OnRowToKataClick" ToolTip="Chuyển dòng này sang Katakana" Margin="0,0,4,0" Padding="7,4" />
                                                 <Button Content="漢" Style="{StaticResource MiniActionButtonStyle}" Tag="{Binding}" Click="OnRowToKanjiClick" ToolTip="Chuyển dòng này sang Kanji (AI)" Margin="0,0,4,0" Padding="7,4" />
@@ -303,6 +438,12 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="RemoveDuplicatesBtn"
+                            Content="🧹 Bỏ từ trùng"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Visibility="Collapsed"
+                            Click="OnRemoveDuplicatesClick"
+                            Margin="0,0,8,0" />
                     <Button x:Name="SaveDeckBtn"
                             Content="💾 Lưu thành bộ từ mới"
                             Style="{StaticResource PrimaryButtonStyle}"

@@ -10,3 +10,4 @@ D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\refint\MangJP.Core.dll
 D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.pdb
 D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\ref\MangJP.Core.dll
 D:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.csproj.AssemblyReference.cache
+d:\Projects\MăngJP\MangJP.Core\obj\Release\net10.0\MangJP.Core.sourcelink.json
