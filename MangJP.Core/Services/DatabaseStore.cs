@@ -21,6 +21,7 @@ public sealed class DatabaseStore
     private readonly string _settingsPath;
 
     private static readonly object ClientLock = new();
+    private readonly object _syncLock = new();
     private static MongoClient? _cachedClient;
     private static string? _cachedConnectionString;
 
@@ -55,77 +56,103 @@ public sealed class DatabaseStore
 
     public MangJpDatabase LoadDatabase()
     {
-        Directory.CreateDirectory(_baseDir);
-        var settings = LoadSettings();
-
-        if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
+        lock (_syncLock)
         {
-            IsCloudConnected = false;
-            LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
-            return LoadLocalOrSeed(settings);
-        }
+            Directory.CreateDirectory(_baseDir);
+            var settings = LoadSettings();
 
-        string userId = ResolveUserId(settings);
-        if (IsValidMongoUri(settings.MongoConnectionString))
-        {
-            try
-            {
-                var mongoDb = LoadFromMongo(settings.MongoConnectionString, settings.MongoDatabaseName, userId);
-                if (mongoDb.Decks.Count == 0 && mongoDb.Items.Count == 0 && mongoDb.LessonNotes.Count == 0)
-                {
-                    var localOrSeeded = LoadLocalOrSeed(settings);
-                    SaveToMongo(localOrSeeded, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
-                    SaveLocal(localOrSeeded, settings);
-                    IsCloudConnected = true;
-                    LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
-                    return localOrSeeded;
-                }
-
-                SaveLocal(mongoDb, settings);
-                IsCloudConnected = true;
-                LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
-                return mongoDb;
-            }
-            catch (Exception ex)
+            if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
             {
                 IsCloudConnected = false;
-                LastSyncMessage = $"💾 Offline (lỗi MongoDB: {ex.Message})";
+                LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
+                return LoadLocalOrSeed(settings);
             }
-        }
-        else
-        {
-            IsCloudConnected = false;
-            LastSyncMessage = "💾 Cục bộ (chưa điền <db_username> MongoDB)";
-        }
 
-        return LoadLocalOrSeed(settings);
+            string userId = ResolveUserId(settings);
+            if (IsValidMongoUri(settings.MongoConnectionString))
+            {
+                try
+                {
+                    var mongoDb = LoadFromMongo(settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+                    if (mongoDb.Decks.Count == 0 && mongoDb.Items.Count == 0 && mongoDb.LessonNotes.Count == 0)
+                    {
+                        var localOrSeeded = LoadLocalOrSeed(settings);
+                        SaveToMongo(localOrSeeded, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+                        SaveLocal(localOrSeeded, settings);
+                        IsCloudConnected = true;
+                        LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                        return localOrSeeded;
+                    }
+
+                    // Safety guard: if MongoDB unexpectedly returned 0 items while decks exist and local backup has items,
+                    // do not silently wipe local items; keep local items and re-sync them.
+                    var localExisting = LoadLocalOrSeed(settings);
+                    if (mongoDb.Items.Count == 0 && localExisting.Items.Count > 0)
+                    {
+                        mongoDb.Items = localExisting.Items;
+                        SaveToMongo(mongoDb, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+                    }
+
+                    SaveLocal(mongoDb, settings);
+                    IsCloudConnected = true;
+                    LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                    return mongoDb;
+                }
+                catch (Exception ex)
+                {
+                    IsCloudConnected = false;
+                    LastSyncMessage = $"💾 Offline (lỗi MongoDB: {ex.Message})";
+                }
+            }
+            else
+            {
+                IsCloudConnected = false;
+                LastSyncMessage = "💾 Cục bộ (chưa điền <db_username> MongoDB)";
+            }
+
+            return LoadLocalOrSeed(settings);
+        }
     }
 
     public void SaveDatabase(MangJpDatabase db)
     {
-        var settings = LoadSettings();
-        SaveLocal(db, settings);
+        lock (_syncLock)
+        {
+            var snapshot = new MangJpDatabase
+            {
+                Decks = db.Decks.ToList(),
+                Items = db.Items.ToList(),
+                LessonNotes = db.LessonNotes.ToList(),
+                DailyStreak = db.DailyStreak,
+                LastStudyDate = db.LastStudyDate,
+                TotalReviewsToday = db.TotalReviewsToday,
+                ReviewsTodayDate = db.ReviewsTodayDate
+            };
 
-        if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
-        {
-            IsCloudConnected = false;
-            LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
-            return;
-        }
-        if (!IsValidMongoUri(settings.MongoConnectionString))
-            return;
+            var settings = LoadSettings();
+            SaveLocal(snapshot, settings);
 
-        string userId = ResolveUserId(settings);
-        try
-        {
-            SaveToMongo(db, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
-            IsCloudConnected = true;
-            LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
-        }
-        catch (Exception ex)
-        {
-            IsCloudConnected = false;
-            LastSyncMessage = $"💾 Lỗi đồng bộ MongoDB: {ex.Message}";
+            if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
+            {
+                IsCloudConnected = false;
+                LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
+                return;
+            }
+            if (!IsValidMongoUri(settings.MongoConnectionString))
+                return;
+
+            string userId = ResolveUserId(settings);
+            try
+            {
+                SaveToMongo(snapshot, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
+                IsCloudConnected = true;
+                LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+            }
+            catch (Exception ex)
+            {
+                IsCloudConnected = false;
+                LastSyncMessage = $"💾 Lỗi đồng bộ MongoDB: {ex.Message}";
+            }
         }
     }
 
@@ -210,8 +237,11 @@ public sealed class DatabaseStore
     {
         Directory.CreateDirectory(_baseDir);
         settings ??= LoadSettings();
+        string path = GetDbPath(settings);
         string json = JsonSerializer.Serialize(db, JsonOptions);
-        File.WriteAllText(GetDbPath(settings), json);
+        File.WriteAllText(path, json);
+        if (db.Items.Count > 0)
+            File.WriteAllText(path + ".bak", json);
     }
 
     public IMongoDatabase? TryGetMongoDatabase(AppSettings settings)
@@ -329,17 +359,10 @@ public sealed class DatabaseStore
             n.StudyDate = new DateTime(d.Year, d.Month, d.Day, 12, 0, 0, DateTimeKind.Utc);
         }
 
-        decksCol.DeleteMany(x => x.UserId == userId);
-        if (db.Decks.Count > 0)
-            decksCol.InsertMany(db.Decks);
-
-        itemsCol.DeleteMany(x => x.UserId == userId);
-        if (db.Items.Count > 0)
-            itemsCol.InsertMany(db.Items);
-
-        notesCol.DeleteMany(x => x.UserId == userId);
-        if (db.LessonNotes.Count > 0)
-            notesCol.InsertMany(db.LessonNotes);
+        // Atomic upsert first, then prune only removed IDs (never DeleteMany before InsertMany)
+        SyncCollection(decksCol, db.Decks, d => d.Id, x => x.UserId == userId);
+        SyncCollection(itemsCol, db.Items, i => i.Id, x => x.UserId == userId);
+        SyncCollection(notesCol, db.LessonNotes, n => n.Id, x => x.UserId == userId);
 
         for (int idx = 0; idx < db.LessonNotes.Count; idx++)
             db.LessonNotes[idx].StudyDate = originalStudyDates[idx];
@@ -353,6 +376,29 @@ public sealed class DatabaseStore
             ReviewsTodayDate = db.ReviewsTodayDate
         };
         statsCol.ReplaceOne(x => x.Id == userId, statsDoc, new ReplaceOptions { IsUpsert = true });
+    }
+
+    private static void SyncCollection<T>(
+        IMongoCollection<T> col,
+        List<T> docs,
+        Func<T, string> getId,
+        System.Linq.Expressions.Expression<Func<T, bool>> userFilter)
+    {
+        if (docs.Count > 0)
+        {
+            var writes = docs
+                .Select(doc => new ReplaceOneModel<T>(
+                    Builders<T>.Filter.Eq("_id", getId(doc)),
+                    doc) { IsUpsert = true })
+                .ToList();
+            col.BulkWrite(writes, new BulkWriteOptions { IsOrdered = false });
+        }
+
+        var activeIds = docs.Select(getId).ToHashSet(StringComparer.Ordinal);
+        var staleFilter = Builders<T>.Filter.And(
+            Builders<T>.Filter.Where(userFilter),
+            Builders<T>.Filter.Nin("_id", activeIds));
+        col.DeleteMany(staleFilter);
     }
 
     private sealed class UserStatsDoc

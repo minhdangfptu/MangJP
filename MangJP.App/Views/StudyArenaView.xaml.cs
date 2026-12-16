@@ -25,6 +25,7 @@ public enum StudyMode
 
 public partial class StudyArenaView : UserControl
 {
+    private List<StudyItem> _originalDeckItems = [];
     private List<StudyItem> _allDeckItems = [];
     private List<StudyItem> _sessionQueue = [];
     private List<StudyItem> _wrongItems = [];
@@ -45,6 +46,7 @@ public partial class StudyArenaView : UserControl
     // Match game state
     private readonly Stopwatch _matchStopwatch = new();
     private readonly DispatcherTimer _matchUiTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly DispatcherTimer _autoNextTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private Button? _firstMatchBtn;
     private int _matchPairsRemaining;
     private int _matchCombo;
@@ -61,6 +63,11 @@ public partial class StudyArenaView : UserControl
         {
             MatchTimerText.Text = $"{_matchStopwatch.Elapsed.TotalSeconds:F1}s";
         };
+        _autoNextTimer.Tick += (_, _) =>
+        {
+            _autoNextTimer.Stop();
+            OnQuizNextClick(this, new RoutedEventArgs());
+        };
     }
 
     private void OnShuffleClick(object sender, RoutedEventArgs e)
@@ -70,9 +77,18 @@ public partial class StudyArenaView : UserControl
         RestartCurrentMode();
     }
 
+    private void OnResetOrderClick(object sender, RoutedEventArgs e)
+    {
+        if (_originalDeckItems.Count == 0) return;
+        _allDeckItems = _originalDeckItems.ToList();
+        RestartCurrentMode();
+        ShowToast?.Invoke("↩ Đã đưa thẻ về thứ tự mặc định!", true);
+    }
+
     public void StartSession(string title, StudyDeck? deck, List<StudyItem> items, StudyMode mode, bool fromSmartReview = false)
     {
         _currentDeck = deck;
+        _originalDeckItems = items.ToList();
         _allDeckItems = items.ToList();
         _mode = mode;
         _isFromSmartReview = fromSmartReview;
@@ -82,7 +98,7 @@ public partial class StudyArenaView : UserControl
         ModeButtonsPanel.Visibility = Visibility.Visible;
         ProgressBarBorder.Visibility = Visibility.Visible;
         ProgressBadgeBorder.Visibility = Visibility.Visible;
-        QuestionListContainer.Visibility = Visibility.Visible;
+        QuestionStripScroll.Visibility = Visibility.Visible;
 
         RestartCurrentMode();
         Focus();
@@ -102,7 +118,7 @@ public partial class StudyArenaView : UserControl
         ModeButtonsPanel.Visibility = Visibility.Collapsed;
         ProgressBarBorder.Visibility = Visibility.Collapsed;
         ProgressBadgeBorder.Visibility = Visibility.Collapsed;
-        QuestionListContainer.Visibility = Visibility.Collapsed;
+        QuestionStripScroll.Visibility = Visibility.Collapsed;
 
         var now = DateTime.Now;
         var totalDue = SpacedRepetitionEngine.BuildSmartReviewQueue(_smartAllItems, now);
@@ -289,12 +305,12 @@ public partial class StudyArenaView : UserControl
 
         if (_mode == StudyMode.Match)
         {
-            QuestionListContainer.Visibility = Visibility.Collapsed;
+            QuestionStripScroll.Visibility = Visibility.Collapsed;
             StartMatchGame();
             return;
         }
 
-        QuestionListContainer.Visibility = Visibility.Visible;
+        QuestionStripScroll.Visibility = Visibility.Visible;
 
         _sessionQueue = _allDeckItems.ToList();
         if (_mode == StudyMode.Combined)
@@ -349,6 +365,7 @@ public partial class StudyArenaView : UserControl
 
     private void LoadCurrentCard()
     {
+        _autoNextTimer.Stop();
         if (_mode == StudyMode.Combined)
         {
             var remaining = _sessionQueue.Where(x => _combinedStages.GetValueOrDefault(x.Id) < 2).ToList();
@@ -546,13 +563,19 @@ public partial class StudyArenaView : UserControl
         }
 
         McFeedbackBox.Visibility = Visibility.Visible;
-        McFeedbackTitle.Text = isCorrect ? "✅ Chính xác!" : $"❌ Chưa đúng — Đáp án: {_currentMc.Options[_currentMc.CorrectIndex]}";
+        McFeedbackTitle.Text = isCorrect ? "✅ Chính xác! (tự chuyển sau 2s)" : $"❌ Chưa đúng — Đáp án: {_currentMc.Options[_currentMc.CorrectIndex]}";
         McFeedbackTitle.SetResourceReference(TextBlock.ForegroundProperty, isCorrect ? "ToastSuccessFg" : "DangerFg");
         McFeedbackDetail.Text = string.IsNullOrWhiteSpace(_currentMc.Item.ExampleJp)
             ? _currentMc.Item.Note
             : $"{_currentMc.Item.ExampleJp} ({_currentMc.Item.ExampleVi})";
 
         OnItemReviewed?.Invoke(_currentMc.Item, isCorrect ? ReviewRating.Good : ReviewRating.Again);
+
+        if (isCorrect)
+        {
+            _autoNextTimer.Stop();
+            _autoNextTimer.Start();
+        }
     }
 
     // ==================== 3. WRITTEN / FILL-IN ====================
@@ -627,13 +650,20 @@ public partial class StudyArenaView : UserControl
         string expected = string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term
             ? item.Term
             : $"{item.Term} ({item.Reading})";
-        WrittenFeedbackTitle.Text = isCorrect ? $"✅ Chuẩn xác! {expected}" : $"❌ Đáp án đúng: {expected}";
+        WrittenFeedbackTitle.Text = isCorrect ? $"✅ Chuẩn xác! {expected} (tự chuyển sau 2s)" : $"❌ Đáp án đúng: {expected}";
         WrittenFeedbackTitle.Foreground = (Brush)FindResource(isCorrect ? "AccentSoftFg" : "DangerFg");
         WrittenFeedbackDetail.Text = item.ExampleJp;
+
+        if (isCorrect)
+        {
+            _autoNextTimer.Stop();
+            _autoNextTimer.Start();
+        }
     }
 
     private void OnQuizNextClick(object sender, RoutedEventArgs e)
     {
+        _autoNextTimer.Stop();
         if (_mode != StudyMode.Combined)
             _currentIndex++;
         LoadCurrentCard();
@@ -801,6 +831,7 @@ public partial class StudyArenaView : UserControl
         FcPrevBtn.IsEnabled = canPrev;
         McPrevBtn.IsEnabled = canPrev;
         WrittenPrevBtn.IsEnabled = canPrev;
+        RenderQuestionStrip();
     }
 
     private void OnPrevItemClick(object sender, RoutedEventArgs e)
@@ -815,88 +846,62 @@ public partial class StudyArenaView : UserControl
         MoveSessionItem(1);
     }
 
-    private void OnToggleQuestionListClick(object sender, RoutedEventArgs e)
+    private void RenderQuestionStrip()
     {
-        QuestionListPopup.IsOpen = !QuestionListPopup.IsOpen;
-        if (QuestionListPopup.IsOpen)
-            RenderQuestionListPopup();
-    }
-
-    private void RenderQuestionListPopup()
-    {
-        QuestionListPanel.Children.Clear();
+        QuestionNumbersStrip.Children.Clear();
         for (int i = 0; i < _sessionQueue.Count; i++)
         {
             int idx = i;
             var item = _sessionQueue[i];
             bool isCurrent = i == _currentIndex;
             bool isDoneCombined = _mode == StudyMode.Combined && _combinedStages.GetValueOrDefault(item.Id) >= 2;
+            bool isPast = !isCurrent && i < _currentIndex && _mode != StudyMode.Combined;
 
             var btn = new Button
             {
+                Width = 28,
+                Height = 28,
+                Margin = new Thickness(0, 0, 5, 5),
                 Cursor = System.Windows.Input.Cursors.Hand,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
-                Margin = new Thickness(0, 0, 0, 2),
-                BorderThickness = new Thickness(0)
+                ToolTip = $"{i + 1}. {item.Term}" + (string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term ? "" : $" ({item.Reading})")
             };
 
             var template = new ControlTemplate(typeof(Button));
             var borderFactory = new FrameworkElementFactory(typeof(Border), "Bd");
-            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-            borderFactory.SetValue(Border.PaddingProperty, new Thickness(10, 6, 10, 6));
-            borderFactory.SetResourceReference(Border.BackgroundProperty, isCurrent ? "AccentSoftBg" : "BgCard");
+            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+            borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(isCurrent ? 1.25 : 0.75));
+            borderFactory.SetResourceReference(Border.BackgroundProperty,
+                isCurrent ? "AccentSoftBg" : (isDoneCombined ? "SuccessBg" : (isPast ? "BgSubCard" : "BgGhost")));
+            borderFactory.SetResourceReference(Border.BorderBrushProperty,
+                isCurrent ? "AccentPrimary" : (isDoneCombined ? "SuccessFg" : "BorderDivider"));
 
-            var presenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenterFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Stretch);
-            borderFactory.AppendChild(presenterFactory);
+            var textFactory = new FrameworkElementFactory(typeof(TextBlock));
+            textFactory.SetValue(TextBlock.TextProperty, (i + 1).ToString());
+            textFactory.SetValue(TextBlock.FontSizeProperty, 11.5);
+            textFactory.SetValue(TextBlock.FontWeightProperty, isCurrent ? FontWeights.Bold : FontWeights.SemiBold);
+            textFactory.SetValue(TextBlock.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+            textFactory.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+            textFactory.SetResourceReference(TextBlock.ForegroundProperty,
+                isCurrent ? "AccentSoftFg" : (isDoneCombined ? "SuccessFg" : (isPast ? "TextSecondary" : "TextPrimary")));
+
+            borderFactory.AppendChild(textFactory);
             template.VisualTree = borderFactory;
 
             if (!isCurrent)
             {
                 var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-                hover.Setters.Add(new Setter(Border.BackgroundProperty, FindResource("BgCardHover")) { TargetName = "Bd" });
+                hover.Setters.Add(new Setter(Border.BorderBrushProperty, FindResource("AccentPrimary")) { TargetName = "Bd" });
                 template.Triggers.Add(hover);
             }
             btn.Template = template;
 
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var label = new TextBlock
-            {
-                Text = $"{i + 1}. {item.Term}" + (string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term ? "" : $" ({item.Reading})"),
-                FontSize = 12,
-                FontWeight = isCurrent ? FontWeights.Bold : FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            label.SetResourceReference(TextBlock.ForegroundProperty, isCurrent ? "AccentSoftFg" : "TextPrimary");
-            Grid.SetColumn(label, 0);
-            row.Children.Add(label);
-
-            if (isDoneCombined)
-            {
-                var doneBadge = new TextBlock
-                {
-                    Text = "✓",
-                    FontSize = 11.5,
-                    FontWeight = FontWeights.Bold,
-                    Margin = new Thickness(6, 0, 0, 0)
-                };
-                doneBadge.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
-                Grid.SetColumn(doneBadge, 1);
-                row.Children.Add(doneBadge);
-            }
-
-            btn.Content = row;
             btn.Click += (_, _) =>
             {
-                QuestionListPopup.IsOpen = false;
                 _currentIndex = idx;
                 LoadCurrentCard();
                 Focus();
             };
-            QuestionListPanel.Children.Add(btn);
+            QuestionNumbersStrip.Children.Add(btn);
         }
     }
 

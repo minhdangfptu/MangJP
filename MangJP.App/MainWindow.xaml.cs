@@ -16,7 +16,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.7.1";
+    private const string CurrentAppVersion = "MDJP_Ver_1.7.6";
     private readonly DatabaseStore _store;
     private readonly GoogleCalendarService _gcal = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };

@@ -274,6 +274,8 @@ public partial class ImportAiView : UserControl
         }
     }
 
+    private readonly List<BitmapImage> _imageThumbnails = [];
+
     private void SetSelectedImage(byte[] bytes, string mime)
     {
         _images.Add((bytes, mime));
@@ -287,23 +289,87 @@ public partial class ImportAiView : UserControl
             bitmap.EndInit();
             bitmap.Freeze();
         }
+        _imageThumbnails.Add(bitmap);
 
-        PreviewImage.Source = bitmap;
-        PreviewImage.Visibility = Visibility.Visible;
+        RenderImageThumbnails();
+        ShowToast?.Invoke($"Đã đính kèm {_images.Count} ảnh để Gemini AI phân tích.", true);
+    }
+
+    private void RenderImageThumbnails()
+    {
+        PreviewImagesPanel.Children.Clear();
+        if (_images.Count == 0)
+        {
+            PreviewStripScroll.Visibility = Visibility.Collapsed;
+            ImagePlaceholder.Visibility = Visibility.Visible;
+            ClearImageBtn.Visibility = Visibility.Collapsed;
+            ImageHeaderText.Text = "🖼 Ảnh chụp màn hình / Sách (hỗ trợ nhiều ảnh)";
+            return;
+        }
+
+        PreviewStripScroll.Visibility = Visibility.Visible;
         ImagePlaceholder.Visibility = Visibility.Collapsed;
         ClearImageBtn.Visibility = Visibility.Visible;
         ImageHeaderText.Text = $"🖼 Đã chọn {_images.Count} ảnh (bấm Chọn ảnh để thêm)";
-        ShowToast?.Invoke($"Đã đính kèm {_images.Count} ảnh để Gemini AI phân tích.", true);
+
+        for (int i = 0; i < _imageThumbnails.Count; i++)
+        {
+            int idx = i;
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(0.75),
+                Margin = new Thickness(0, 0, 8, 0),
+                Padding = new Thickness(3),
+                Height = 86
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "BgCard");
+            card.SetResourceReference(Border.BorderBrushProperty, "BorderSubtle");
+
+            var grid = new Grid();
+            var img = new System.Windows.Controls.Image
+            {
+                Source = _imageThumbnails[i],
+                MaxWidth = 120,
+                Height = 78,
+                Stretch = System.Windows.Media.Stretch.Uniform
+            };
+            grid.Children.Add(img);
+
+            var removeBtn = new System.Windows.Controls.Button
+            {
+                Content = "✕",
+                Width = 18,
+                Height = 18,
+                FontSize = 10,
+                Padding = new Thickness(0),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Style = (Style)FindResource("MiniActionButtonStyle"),
+                ToolTip = $"Xóa ảnh {i + 1}"
+            };
+            removeBtn.Click += (_, _) =>
+            {
+                if (idx >= 0 && idx < _images.Count)
+                {
+                    _images.RemoveAt(idx);
+                    _imageThumbnails.RemoveAt(idx);
+                    RenderImageThumbnails();
+                }
+            };
+            grid.Children.Add(removeBtn);
+
+            card.Child = grid;
+            PreviewImagesPanel.Children.Add(card);
+        }
     }
 
     private void OnClearImageClick(object sender, RoutedEventArgs e)
     {
         _images.Clear();
-        PreviewImage.Source = null;
-        PreviewImage.Visibility = Visibility.Collapsed;
-        ImagePlaceholder.Visibility = Visibility.Visible;
-        ClearImageBtn.Visibility = Visibility.Collapsed;
-        ImageHeaderText.Text = "🖼 Ảnh chụp màn hình / Sách (hỗ trợ nhiều ảnh)";
+        _imageThumbnails.Clear();
+        RenderImageThumbnails();
     }
 
     private async void OnParseGeminiClick(object sender, RoutedEventArgs e)

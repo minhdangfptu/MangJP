@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MangJP-Setup")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+12c4abd4572c5607e28503c1c9a2a331571056db")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+36a441dffafd4e7b9ca1d6f8b95eb7b64e299867")]
 [assembly: System.Reflection.AssemblyProductAttribute("MangJP-Setup")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MangJP-Setup")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -7,6 +7,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -33,38 +34,12 @@
                 <Border x:Name="ProgressBadgeBorder"
                         Background="{DynamicResource AccentSoftBg}"
                         CornerRadius="10" Padding="9,3"
-                        VerticalAlignment="Center"
-                        Margin="0,0,8,0">
+                        VerticalAlignment="Center">
                     <TextBlock x:Name="ProgressBadgeText"
                                Text="0 / 0"
                                FontSize="11.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentSoftFg}" />
                 </Border>
-                <Grid x:Name="QuestionListContainer" Visibility="Collapsed">
-                    <Button x:Name="QuestionListBtn"
-                            Content="📋 Danh sách câu ▾"
-                            Style="{StaticResource MiniActionButtonStyle}"
-                            Click="OnToggleQuestionListClick" />
-                    <Popup x:Name="QuestionListPopup"
-                           PlacementTarget="{Binding ElementName=QuestionListBtn}"
-                           Placement="Bottom"
-                           StaysOpen="False"
-                           AllowsTransparency="True"
-                           VerticalOffset="6">
-                        <Border Background="{DynamicResource BgCard}"
-                                BorderBrush="{DynamicResource BorderSubtle}"
-                                BorderThickness="0.75"
-                                CornerRadius="12"
-                                Padding="8"
-                                Width="280"
-                                MaxHeight="340"
-                                Effect="{StaticResource CardShadow}">
-                            <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="QuestionListPanel" />
-                            </ScrollViewer>
-                        </Border>
-                    </Popup>
-                </Grid>
             </StackPanel>
 
             <StackPanel x:Name="ModeButtonsPanel" Grid.Column="1" Orientation="Horizontal">
@@ -73,17 +48,28 @@
                 <Button x:Name="ModeWrittenBtn" Content="✍ Điền từ" Style="{StaticResource MiniActionButtonStyle}" Tag="Written" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeCombinedBtn" Content="⚡ Kết hợp" Style="{StaticResource MiniActionButtonStyle}" Tag="Combined" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeMatchBtn" Content="🎮 Ghép thẻ" Style="{StaticResource MiniActionButtonStyle}" Tag="Match" Click="OnModeSwitchClick" Margin="0,0,5,0" />
-                <Button x:Name="ShuffleBtn" Content="🔀 Trộn thẻ" Style="{StaticResource MiniActionButtonStyle}" Click="OnShuffleClick" />
+                <Button x:Name="ShuffleBtn" Content="🔀 Trộn thẻ" Style="{StaticResource MiniActionButtonStyle}" Click="OnShuffleClick" Margin="0,0,5,0" />
+                <Button x:Name="ResetOrderBtn" Content="↩ Mặc định" Style="{StaticResource MiniActionButtonStyle}" Click="OnResetOrderClick" ToolTip="Khôi phục thứ tự thẻ mặc định ban đầu" />
             </StackPanel>
         </Grid>
 
         <!-- Progress Bar -->
-        <Border x:Name="ProgressBarBorder" Grid.Row="1" Height="6" CornerRadius="3" Background="{DynamicResource BgGhost}" Margin="0,0,0,14">
+        <Border x:Name="ProgressBarBorder" Grid.Row="1" Height="6" CornerRadius="3" Background="{DynamicResource BgGhost}" Margin="0,0,0,10">
             <Border x:Name="ProgressFill" Height="6" CornerRadius="3" Background="{DynamicResource AccentPrimary}" HorizontalAlignment="Left" Width="0" />
         </Border>
 
+        <!-- Question Number Boxes Strip -->
+        <ScrollViewer x:Name="QuestionStripScroll"
+                      Grid.Row="2"
+                      MaxHeight="70"
+                      VerticalScrollBarVisibility="Auto"
+                      Visibility="Collapsed"
+                      Margin="0,0,0,10">
+            <WrapPanel x:Name="QuestionNumbersStrip" Orientation="Horizontal" />
+        </ScrollViewer>
+
         <!-- Main Arena Content -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="3">
             <!-- 0. SMART REVIEW DECK PICKER PANEL -->
             <Grid x:Name="DeckPickerPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>

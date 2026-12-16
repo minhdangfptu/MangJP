@@ -94,10 +94,12 @@
                                            Margin="0,2,0,0" />
                             </StackPanel>
 
-                            <Image x:Name="PreviewImage"
-                                   Visibility="Collapsed"
-                                   MaxHeight="92"
-                                   Stretch="Uniform" />
+                            <ScrollViewer x:Name="PreviewStripScroll"
+                                          Visibility="Collapsed"
+                                          HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="PreviewImagesPanel" Orientation="Horizontal" VerticalAlignment="Center" />
+                            </ScrollViewer>
                         </Grid>
 
                         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
