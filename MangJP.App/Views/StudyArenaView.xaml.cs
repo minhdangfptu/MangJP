@@ -132,6 +132,18 @@ public partial class StudyArenaView : UserControl
         ShowOnlyPanel(DeckPickerPanel);
     }
 
+    private void OnPickerFilterChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded && DeckPickerPanel.Visibility == Visibility.Visible)
+            RenderSmartReviewDecks(DateTime.Now);
+    }
+
+    private void OnPickerSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded && DeckPickerPanel.Visibility == Visibility.Visible)
+            RenderSmartReviewDecks(DateTime.Now);
+    }
+
     private void RenderSmartReviewDecks(DateTime now)
     {
         ReviewDecksPanel.Children.Clear();
@@ -154,17 +166,70 @@ public partial class StudyArenaView : UserControl
             .GroupBy(i => i.DeckId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var orderedDecks = _smartDecks
+        string query = PickerSearchBox?.Text ?? string.Empty;
+        int catFilter = PickerCategoryCombo?.SelectedIndex ?? 0;
+        int statusFilter = PickerStatusCombo?.SelectedIndex ?? 0;
+        int weekFilter = PickerWeekCombo?.SelectedIndex ?? 0;
+        int sortMode = PickerSortCombo?.SelectedIndex ?? 0;
+
+        int diff = (7 + (DateTime.Today.DayOfWeek - DayOfWeek.Monday)) % 7;
+        DateTime startOfThisWeek = DateTime.Today.AddDays(-diff);
+
+        var deckEntries = _smartDecks
             .Select(d =>
             {
                 var deckItems = itemsByDeck.TryGetValue(d.Id, out var list) ? list : [];
                 var dueItems = SpacedRepetitionEngine.BuildSmartReviewQueue(deckItems, now);
+                int forgottenCount = deckItems.Count(x => x.IsForgotten);
                 int masteredCount = deckItems.Count(x => x.IntervalDays >= 7);
-                return (Deck: d, AllItems: deckItems, DueItems: dueItems, MasteredCount: masteredCount);
+                return (Deck: d, AllItems: deckItems, DueItems: dueItems, ForgottenCount: forgottenCount, MasteredCount: masteredCount);
             })
-            .OrderByDescending(x => x.DueItems.Count)
-            .ThenByDescending(x => x.Deck.CreatedAt)
-            .ToList();
+            .Where(x => string.IsNullOrWhiteSpace(query)
+                || VietnameseSearchHelper.MatchesQuery(query, x.Deck.Title, x.Deck.Description));
+
+        if (catFilter is >= 1 and <= 4)
+        {
+            var targetCat = (DeckCategory)(catFilter - 1);
+            deckEntries = deckEntries.Where(x => x.Deck.Category == targetCat);
+        }
+
+        deckEntries = statusFilter switch
+        {
+            1 => deckEntries.Where(x => x.DueItems.Count > 0),
+            2 => deckEntries.Where(x => x.ForgottenCount > 0),
+            3 => deckEntries.Where(x => x.DueItems.Count == 0),
+            _ => deckEntries
+        };
+
+        if (weekFilter is 1 or 2)
+        {
+            DateTime start = weekFilter == 1 ? startOfThisWeek : startOfThisWeek.AddDays(-7);
+            DateTime end = weekFilter == 1 ? startOfThisWeek.AddDays(7) : startOfThisWeek;
+            deckEntries = deckEntries.Where(x => x.Deck.CreatedAt >= start && x.Deck.CreatedAt < end);
+        }
+
+        var orderedDecks = sortMode switch
+        {
+            1 => deckEntries.OrderByDescending(x => x.Deck.CreatedAt).ToList(),
+            2 => deckEntries.OrderBy(x => x.Deck.CreatedAt).ToList(),
+            3 => deckEntries.OrderBy(x => x.Deck.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            4 => deckEntries.OrderByDescending(x => x.AllItems.Count).ThenByDescending(x => x.DueItems.Count).ToList(),
+            _ => deckEntries.OrderByDescending(x => x.DueItems.Count).ThenByDescending(x => x.Deck.CreatedAt).ToList()
+        };
+
+        if (orderedDecks.Count == 0)
+        {
+            var noMatch = new TextBlock
+            {
+                Text = "Không tìm thấy bộ thẻ nào khớp với bộ lọc hiện tại.",
+                FontSize = 13.5,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                Margin = new Thickness(0, 36, 0, 0)
+            };
+            noMatch.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+            ReviewDecksPanel.Children.Add(noMatch);
+            return;
+        }
 
         foreach (var entry in orderedDecks)
         {
@@ -195,11 +260,31 @@ public partial class StudyArenaView : UserControl
             titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
             titleRow.Children.Add(titleBlock);
 
+            var catBadge = new Border
+            {
+                CornerRadius = new CornerRadius(7),
+                BorderThickness = new Thickness(0.75),
+                Padding = new Thickness(7, 2, 7, 2),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            catBadge.SetResourceReference(Border.BackgroundProperty, "BgGhost");
+            catBadge.SetResourceReference(Border.BorderBrushProperty, "BorderDivider");
+            var catText = new TextBlock
+            {
+                Text = entry.Deck.Category.ToDisplayName(),
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold
+            };
+            catText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            catBadge.Child = catText;
+            titleRow.Children.Add(catBadge);
+
             var badge = new Border
             {
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(8, 2, 8, 2),
-                Margin = new Thickness(10, 0, 0, 0),
+                Margin = new Thickness(8, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             badge.SetResourceReference(Border.BackgroundProperty, entry.DueItems.Count > 0 ? "AccentSoftBg" : "SuccessBg");

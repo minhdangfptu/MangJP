@@ -54,7 +54,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.7.6"
+                                <TextBlock Text="MDJP_Ver_1.8.1"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -309,13 +309,25 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="8" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="DeckSearchBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Height="34" VerticalContentAlignment="Center" Tag="🔍 Tìm bộ thẻ..." TextChanged="OnDeckFilterChanged" />
-                            <ComboBox x:Name="DeckWeekFilterCombo" Grid.Column="2" Style="{StaticResource ModernComboBoxStyle}" Width="130" Height="34" SelectedIndex="0" SelectionChanged="OnDeckWeekFilterChanged">
+                            <ComboBox x:Name="DeckCategoryFilterCombo" Grid.Column="2" Style="{StaticResource ModernComboBoxStyle}" Width="118" Height="34" SelectedIndex="0" SelectionChanged="OnDeckCategoryFilterChanged">
+                                <ComboBoxItem Content="Tất cả loại" />
+                                <ComboBoxItem Content="Từ vựng" />
+                                <ComboBoxItem Content="Ngữ pháp" />
+                                <ComboBoxItem Content="Kanji" />
+                                <ComboBoxItem Content="Khác" />
+                            </ComboBox>
+                            <ComboBox x:Name="DeckWeekFilterCombo" Grid.Column="4" Style="{StaticResource ModernComboBoxStyle}" Width="120" Height="34" SelectedIndex="0" SelectionChanged="OnDeckWeekFilterChanged">
                                 <ComboBoxItem Content="Tất cả tuần" />
                                 <ComboBoxItem Content="Tuần này" />
                                 <ComboBoxItem Content="Tuần trước" />
                             </ComboBox>
+                            <Button x:Name="CreateDeckBtn" Grid.Column="6" Content="+ Bộ mới" Style="{StaticResource PrimaryButtonStyle}" Height="34" Padding="12,0" Click="OnCreateDeckClick" ToolTip="Tạo bộ thẻ mới" />
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="DecksListPanel" />
@@ -415,9 +427,11 @@
                                     <StackPanel>
                                         <TextBlock Text="Model AI" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
                                         <ComboBox x:Name="ModelComboBox" Style="{StaticResource ModernComboBoxStyle}" SelectedIndex="0" Margin="0,6,0,0">
+                                            <ComboBoxItem Content="gemini-3.8-flash" />
+                                            <ComboBoxItem Content="gemini-3.7-flash" />
+                                            <ComboBoxItem Content="gemini-3.6-flash" />
                                             <ComboBoxItem Content="gemini-3.5-flash-lite" />
-                                            <ComboBoxItem Content="gemini-3.5-flash" />
-                                            <ComboBoxItem Content="gemini-2.5-pro" />
+                                            <ComboBoxItem Content="gemini-flash-latest" />
                                         </ComboBox>
                                     </StackPanel>
                                 </UniformGrid>

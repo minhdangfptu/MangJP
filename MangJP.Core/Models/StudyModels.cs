@@ -33,6 +33,26 @@ public enum ReviewRating
     Easy = 3
 }
 
+public enum DeckCategory
+{
+    Vocabulary = 0,
+    Grammar = 1,
+    Kanji = 2,
+    Other = 3
+}
+
+public static class DeckCategoryExtensions
+{
+    public static string ToDisplayName(this DeckCategory category) => category switch
+    {
+        DeckCategory.Vocabulary => "Từ vựng",
+        DeckCategory.Grammar => "Ngữ pháp",
+        DeckCategory.Kanji => "Kanji",
+        DeckCategory.Other => "Khác",
+        _ => "Từ vựng"
+    };
+}
+
 public sealed class StudyItem
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -82,6 +102,7 @@ public sealed class StudyDeck
     public string UserId { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
+    public DeckCategory Category { get; set; } = DeckCategory.Vocabulary;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public double? BestMatchSeconds { get; set; }
 }
@@ -89,7 +110,7 @@ public sealed class StudyDeck
 public sealed class AppSettings
 {
     public string GeminiApiKey { get; set; } = "AQ.Ab8RN6J5hGNEoTI7JmB-4GB_rNoA8sk5QjGMTFsNnPH6YVK_yQ";
-    public string GeminiModel { get; set; } = "gemini-3.5-flash-lite";
+    public string GeminiModel { get; set; } = "gemini-3.8-flash";
     public string MongoConnectionString { get; set; } = "mongodb+srv://<db_username>:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/";
     public string MongoDatabaseName { get; set; } = "HocNhatCungMangJP";
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;

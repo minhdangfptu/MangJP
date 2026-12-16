@@ -25,7 +25,7 @@ public partial class ImportAiView : UserControl
 
     public Func<AppSettings>? GetSettings { get; set; }
     public Func<IEnumerable<StudyItem>>? GetExistingItems { get; set; }
-    public Action<string?, string, List<StudyItem>>? OnDeckSaved { get; set; }
+    public Action<string?, string, DeckCategory, List<StudyItem>>? OnDeckSaved { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
 
     public ImportAiView()
@@ -166,6 +166,7 @@ public partial class ImportAiView : UserControl
         bool isNew = selected == null;
         TargetDeckLabel.Text = isNew ? "➕ Tạo bộ từ mới" : selected!.Title;
         DeckTitleBox.Visibility = isNew ? Visibility.Visible : Visibility.Collapsed;
+        DeckCategoryCombo.Visibility = isNew ? Visibility.Visible : Visibility.Collapsed;
         UpdateSaveButtonLabel();
     }
 
@@ -390,7 +391,7 @@ public partial class ImportAiView : UserControl
 
             if (!result.Success)
             {
-                ParseStatusText.Text = string.Empty;
+                ParseStatusText.Text = $"⚠ {result.ErrorMessage ?? "Không phân tích được."}";
                 ShowToast?.Invoke(result.ErrorMessage ?? "Không phân tích được.", false);
                 return;
             }
@@ -606,8 +607,11 @@ public partial class ImportAiView : UserControl
         string title = string.IsNullOrWhiteSpace(DeckTitleBox.Text)
             ? $"Bài học {DateTime.Now:dd/MM/yyyy}"
             : DeckTitleBox.Text.Trim();
+        var category = DeckCategoryCombo.SelectedIndex is >= 0 and <= 3
+            ? (DeckCategory)DeckCategoryCombo.SelectedIndex
+            : DeckCategory.Vocabulary;
 
-        OnDeckSaved?.Invoke(existingDeckId, title, validItems);
+        OnDeckSaved?.Invoke(existingDeckId, title, category, validItems);
 
         // Reset form
         ParsedItems.Clear();
@@ -615,6 +619,7 @@ public partial class ImportAiView : UserControl
         OnClearImageClick(this, new RoutedEventArgs());
         ParseStatusText.Text = string.Empty;
         DeckTitleBox.Text = $"Bài học {DateTime.Now:dd/MM/yyyy}";
+        DeckCategoryCombo.SelectedIndex = 0;
         RefreshPreviewState();
     }
 }

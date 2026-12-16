@@ -36,7 +36,7 @@
                            HorizontalAlignment="Center"
                            Margin="0,14,0,0" />
 
-                <TextBlock Text="Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.7.6"
+                <TextBlock Text="Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.8.1"
                            FontSize="12.5"
                            Foreground="{DynamicResource TextSecondary}"
                            HorizontalAlignment="Center"

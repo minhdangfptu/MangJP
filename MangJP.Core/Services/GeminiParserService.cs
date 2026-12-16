@@ -65,10 +65,13 @@ public sealed class GeminiParserService
             };
         }
 
-        string safeModel = string.IsNullOrWhiteSpace(model) || model.Trim() == "gemini-2.5-flash"
-            ? "gemini-3.5-flash-lite"
+        string safeModel = string.IsNullOrWhiteSpace(model)
+            ? "gemini-3.8-flash"
             : model.Trim();
-        string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{safeModel}:generateContent";
+
+        string[] candidateModels = new[] { safeModel, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest" }
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         var parts = new List<object>
         {
@@ -106,21 +109,29 @@ public sealed class GeminiParserService
         try
         {
             string bodyJson = JsonSerializer.Serialize(payload);
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Add("x-goog-api-key", apiKey.Trim());
-            request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
-            using var response = await SharedHttpClient.SendAsync(request, ct);
-            string responseText = await response.Content.ReadAsStringAsync(ct);
+            string? lastError = null;
 
-            if (!response.IsSuccessStatusCode)
+            foreach (string candidateModel in candidateModels)
             {
-                return new GeminiParseResult
-                {
-                    ErrorMessage = $"Gemini API lỗi ({(int)response.StatusCode}): {ExtractApiError(responseText)}"
-                };
+                string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{candidateModel}:generateContent";
+                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                request.Headers.Add("x-goog-api-key", apiKey.Trim());
+                request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+                using var response = await SharedHttpClient.SendAsync(request, ct);
+                string responseText = await response.Content.ReadAsStringAsync(ct);
+
+                if (response.IsSuccessStatusCode)
+                    return ParseGeminiApiResponse(responseText);
+
+                int code = (int)response.StatusCode;
+                lastError = $"Gemini API lỗi ({code}): {ExtractApiError(responseText)}";
+                if (code is 429 or 500 or 502 or 503 or 504 or 404)
+                    continue;
+
+                return new GeminiParseResult { ErrorMessage = lastError };
             }
 
-            return ParseGeminiApiResponse(responseText);
+            return new GeminiParseResult { ErrorMessage = lastError ?? "Gemini API không phản hồi." };
         }
         catch (TaskCanceledException)
         {
@@ -335,10 +346,12 @@ public sealed class GeminiParserService
         if (imageBytes is not { Length: > 0 })
             return (false, string.Empty, "Ảnh trống hoặc không hợp lệ.");
 
-        string safeModel = string.IsNullOrWhiteSpace(model) || model.Trim() == "gemini-2.5-flash"
-            ? "gemini-3.5-flash-lite"
+        string safeModel = string.IsNullOrWhiteSpace(model)
+            ? "gemini-3.8-flash"
             : model.Trim();
-        string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{safeModel}:generateContent";
+        string[] candidateModels = new[] { safeModel, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest" }
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         string prompt = """
             Hãy đọc toàn bộ nội dung trong ảnh (chữ viết tay, slide, sách giáo trình hoặc ghi chú tiếng Nhật/tiếng Việt) và chép lại CHÍNH XÁC nội dung để dán vào trình soạn thảo ghi chú bài học.
@@ -380,27 +393,41 @@ public sealed class GeminiParserService
         try
         {
             string bodyJson = JsonSerializer.Serialize(payload);
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Add("x-goog-api-key", apiKey.Trim());
-            request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
-            using var response = await SharedHttpClient.SendAsync(request, ct);
-            string responseText = await response.Content.ReadAsStringAsync(ct);
+            string? lastError = null;
 
-            if (!response.IsSuccessStatusCode)
-                return (false, string.Empty, $"Gemini API lỗi ({(int)response.StatusCode}): {ExtractApiError(responseText)}");
+            foreach (string candidateModel in candidateModels)
+            {
+                string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{candidateModel}:generateContent";
+                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                request.Headers.Add("x-goog-api-key", apiKey.Trim());
+                request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+                using var response = await SharedHttpClient.SendAsync(request, ct);
+                string responseText = await response.Content.ReadAsStringAsync(ct);
 
-            using var doc = JsonDocument.Parse(responseText);
-            string? text = doc.RootElement
-                .GetProperty("candidates")[0]
-                .GetProperty("content")
-                .GetProperty("parts")[0]
-                .GetProperty("text")
-                .GetString();
+                if (!response.IsSuccessStatusCode)
+                {
+                    int code = (int)response.StatusCode;
+                    lastError = $"Gemini API lỗi ({code}): {ExtractApiError(responseText)}";
+                    if (code is 429 or 500 or 502 or 503 or 504 or 404)
+                        continue;
+                    return (false, string.Empty, lastError);
+                }
 
-            if (string.IsNullOrWhiteSpace(text))
-                return (false, string.Empty, "AI không trích xuất được nội dung từ ảnh.");
+                using var doc = JsonDocument.Parse(responseText);
+                string? text = doc.RootElement
+                    .GetProperty("candidates")[0]
+                    .GetProperty("content")
+                    .GetProperty("parts")[0]
+                    .GetProperty("text")
+                    .GetString();
 
-            return (true, text.Trim(), null);
+                if (string.IsNullOrWhiteSpace(text))
+                    return (false, string.Empty, "AI không trích xuất được nội dung từ ảnh.");
+
+                return (true, text.Trim(), null);
+            }
+
+            return (false, string.Empty, lastError ?? "Gemini API không phản hồi.");
         }
         catch (Exception ex)
         {

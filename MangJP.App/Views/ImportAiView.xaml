@@ -249,13 +249,25 @@
                         </Grid>
                         <TextBox x:Name="DeckTitleBox"
                                  Style="{StaticResource ModernTextBoxStyle}"
-                                 Width="210"
+                                 Width="195"
                                  Height="34"
                                  Padding="12,0"
                                  VerticalContentAlignment="Center"
                                  FontSize="12.5"
                                  Tag="Tên bộ từ mới..."
-                                 TextChanged="OnDeckTitleChanged" />
+                                 TextChanged="OnDeckTitleChanged"
+                                 Margin="0,0,8,0" />
+                        <ComboBox x:Name="DeckCategoryCombo"
+                                  Style="{StaticResource ModernComboBoxStyle}"
+                                  Width="112"
+                                  Height="34"
+                                  SelectedIndex="0"
+                                  ToolTip="Loại bộ thẻ mới">
+                            <ComboBoxItem Content="Từ vựng" />
+                            <ComboBoxItem Content="Ngữ pháp" />
+                            <ComboBoxItem Content="Kanji" />
+                            <ComboBoxItem Content="Khác" />
+                        </ComboBox>
                     </StackPanel>
                 </Grid>
 

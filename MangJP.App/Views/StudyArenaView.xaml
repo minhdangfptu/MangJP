@@ -74,6 +74,7 @@
             <Grid x:Name="DeckPickerPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -83,7 +84,7 @@
                         BorderThickness="0.75"
                         CornerRadius="16"
                         Padding="20,16"
-                        Margin="0,0,0,14"
+                        Margin="0,0,0,12"
                         Effect="{StaticResource CardShadow}">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -109,7 +110,87 @@
                     </Grid>
                 </Border>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <!-- Search, Multi-Filter & Sort Toolbar -->
+                <Grid Grid.Row="1" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="PickerSearchBox"
+                             Grid.Column="0"
+                             Style="{StaticResource ModernTextBoxStyle}"
+                             Height="34"
+                             VerticalContentAlignment="Center"
+                             Tag="🔍 Tìm bộ thẻ để ôn (hỗ trợ không dấu)..."
+                             TextChanged="OnPickerFilterChanged" />
+
+                    <ComboBox x:Name="PickerCategoryCombo"
+                              Grid.Column="2"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Width="120"
+                              Height="34"
+                              SelectedIndex="0"
+                              SelectionChanged="OnPickerSelectionChanged"
+                              ToolTip="Lọc theo loại bộ thẻ">
+                        <ComboBoxItem Content="Tất cả loại" />
+                        <ComboBoxItem Content="Từ vựng" />
+                        <ComboBoxItem Content="Ngữ pháp" />
+                        <ComboBoxItem Content="Kanji" />
+                        <ComboBoxItem Content="Khác" />
+                    </ComboBox>
+
+                    <ComboBox x:Name="PickerStatusCombo"
+                              Grid.Column="4"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Width="148"
+                              Height="34"
+                              SelectedIndex="0"
+                              SelectionChanged="OnPickerSelectionChanged"
+                              ToolTip="Lọc theo trạng thái ôn tập">
+                        <ComboBoxItem Content="Tất cả trạng thái" />
+                        <ComboBoxItem Content="Cần ôn / Đến hạn" />
+                        <ComboBoxItem Content="Có từ chưa nhớ" />
+                        <ComboBoxItem Content="Đã ôn xong" />
+                    </ComboBox>
+
+                    <ComboBox x:Name="PickerWeekCombo"
+                              Grid.Column="6"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Width="118"
+                              Height="34"
+                              SelectedIndex="0"
+                              SelectionChanged="OnPickerSelectionChanged"
+                              ToolTip="Lọc theo thời gian tạo">
+                        <ComboBoxItem Content="Tất cả tuần" />
+                        <ComboBoxItem Content="Tuần này" />
+                        <ComboBoxItem Content="Tuần trước" />
+                    </ComboBox>
+
+                    <ComboBox x:Name="PickerSortCombo"
+                              Grid.Column="8"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Width="168"
+                              Height="34"
+                              SelectedIndex="0"
+                              SelectionChanged="OnPickerSelectionChanged"
+                              ToolTip="Sắp xếp danh sách">
+                        <ComboBoxItem Content="Ưu tiên cần ôn nhiều" />
+                        <ComboBoxItem Content="Mới nhất" />
+                        <ComboBoxItem Content="Cũ nhất" />
+                        <ComboBoxItem Content="Tên A → Z" />
+                        <ComboBoxItem Content="Số thẻ nhiều → ít" />
+                    </ComboBox>
+                </Grid>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="ReviewDecksPanel" Margin="0,0,4,8" />
                 </ScrollViewer>
             </Grid>

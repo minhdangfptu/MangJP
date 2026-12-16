@@ -16,7 +16,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.7.6";
+    private const string CurrentAppVersion = "MDJP_Ver_1.8.1";
     private readonly DatabaseStore _store;
     private readonly GoogleCalendarService _gcal = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
@@ -245,6 +245,13 @@ public partial class MainWindow : Window
             filteredDecks = filteredDecks.Where(d => VietnameseSearchHelper.MatchesQuery(deckQuery, d.Title, d.Description));
         }
 
+        int catFilter = DeckCategoryFilterCombo?.SelectedIndex ?? 0;
+        if (catFilter is >= 1 and <= 4)
+        {
+            var targetCat = (DeckCategory)(catFilter - 1);
+            filteredDecks = filteredDecks.Where(d => d.Category == targetCat);
+        }
+
         int weekFilter = DeckWeekFilterCombo?.SelectedIndex ?? 0;
         if (weekFilter == 1 || weekFilter == 2)
         {
@@ -285,22 +292,51 @@ public partial class MainWindow : Window
 
             var stack = new StackPanel();
             var headerRow = new Grid();
-            headerRow.Children.Add(new TextBlock
+            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var titleStack = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleStack.Children.Add(new TextBlock
             {
                 Text = deck.Title,
                 FontSize = 14.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = (Brush)FindResource("TextPrimary"),
-                TextTrimming = TextTrimming.CharacterEllipsis
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
             });
-            headerRow.Children.Add(new TextBlock
+            var catPill = new Border
+            {
+                Background = (Brush)FindResource("BgGhost"),
+                BorderBrush = (Brush)FindResource("BorderDivider"),
+                BorderThickness = new Thickness(0.75),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(7, 2, 7, 2),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = deck.Category.ToDisplayName(),
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = (Brush)FindResource("TextSecondary")
+                }
+            };
+            titleStack.Children.Add(catPill);
+            Grid.SetColumn(titleStack, 0);
+            headerRow.Children.Add(titleStack);
+
+            var countBlock = new TextBlock
             {
                 Text = $"{deckItems.Count} thẻ · {mastered} thuộc",
                 FontSize = 11.5,
                 Foreground = (Brush)FindResource("AccentSoftFg"),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center
-            });
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0)
+            };
+            Grid.SetColumn(countBlock, 1);
+            headerRow.Children.Add(countBlock);
             stack.Children.Add(headerRow);
 
             string sub = $"🔴 {forgotten} chưa nhớ  ·  🟡 {due} đến hạn  ·  {deck.CreatedAt:dd/MM/yyyy}";
@@ -517,7 +553,7 @@ public partial class MainWindow : Window
         ArenaView.StartSession(deck.Title, deck, items, mode);
     }
 
-    private void HandleDeckSaved(string? existingDeckId, string title, List<StudyItem> items)
+    private void HandleDeckSaved(string? existingDeckId, string title, DeckCategory category, List<StudyItem> items)
     {
         var (uniqueItems, duplicateItems) = StudyItemDeduplicator.FilterDuplicates(items, _db.Items);
         if (uniqueItems.Count == 0)
@@ -530,7 +566,7 @@ public partial class MainWindow : Window
         bool isNew = deck == null;
         if (deck == null)
         {
-            deck = new StudyDeck { Title = title, CreatedAt = DateTime.Now };
+            deck = new StudyDeck { Title = title, Category = category, CreatedAt = DateTime.Now };
             _db.Decks.Add(deck);
         }
 
@@ -653,13 +689,18 @@ public partial class MainWindow : Window
         ShowToast($"Đã xóa bộ '{deck.Title}'.", true);
     }
 
-    private void EditDeck(StudyDeck deck)
+    private void OnCreateDeckClick(object sender, RoutedEventArgs e) => ShowDeckDialog(null);
+
+    private void EditDeck(StudyDeck deck) => ShowDeckDialog(deck);
+
+    private void ShowDeckDialog(StudyDeck? existingDeck)
     {
+        bool isNew = existingDeck == null;
         var dlg = new Window
         {
             Owner = this,
-            Title = "Sửa bộ thẻ",
-            Width = 420,
+            Title = isNew ? "Tạo bộ thẻ mới" : "Sửa bộ thẻ",
+            Width = 430,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
@@ -667,25 +708,75 @@ public partial class MainWindow : Window
             Foreground = (Brush)FindResource("TextPrimary")
         };
         var panel = new StackPanel { Margin = new Thickness(20) };
+
         panel.Children.Add(new TextBlock { Text = "Tên bộ thẻ", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
-        var titleBox = new System.Windows.Controls.TextBox { Text = deck.Title, Style = (Style)FindResource("ModernTextBoxStyle"), Height = 36, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 12) };
+        var titleBox = new System.Windows.Controls.TextBox
+        {
+            Text = existingDeck?.Title ?? $"Bộ thẻ {DateTime.Now:dd/MM/yyyy}",
+            Style = (Style)FindResource("ModernTextBoxStyle"),
+            Height = 36,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 6, 0, 12)
+        };
         panel.Children.Add(titleBox);
+
+        panel.Children.Add(new TextBlock { Text = "Loại bộ thẻ", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
+        var catCombo = new System.Windows.Controls.ComboBox
+        {
+            Style = (Style)FindResource("ModernComboBoxStyle"),
+            Height = 36,
+            Margin = new Thickness(0, 6, 0, 12)
+        };
+        foreach (DeckCategory cat in Enum.GetValues<DeckCategory>())
+            catCombo.Items.Add(cat.ToDisplayName());
+        catCombo.SelectedIndex = (int)(existingDeck?.Category ?? DeckCategory.Vocabulary);
+        panel.Children.Add(catCombo);
+
         panel.Children.Add(new TextBlock { Text = "Mô tả", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
-        var descBox = new System.Windows.Controls.TextBox { Text = deck.Description, Style = (Style)FindResource("ModernTextBoxStyle"), Height = 68, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Margin = new Thickness(0, 6, 0, 16) };
+        var descBox = new System.Windows.Controls.TextBox
+        {
+            Text = existingDeck?.Description ?? string.Empty,
+            Style = (Style)FindResource("ModernTextBoxStyle"),
+            Height = 68,
+            TextWrapping = TextWrapping.Wrap,
+            AcceptsReturn = true,
+            Margin = new Thickness(0, 6, 0, 16)
+        };
         panel.Children.Add(descBox);
 
         var btns = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
         var cancel = new Button { Content = "Hủy", Style = (Style)FindResource("GhostButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
         cancel.Click += (_, _) => dlg.Close();
-        var save = new Button { Content = "Lưu thay đổi", Style = (Style)FindResource("PrimaryButtonStyle") };
+        var save = new Button { Content = isNew ? "Tạo bộ thẻ" : "Lưu thay đổi", Style = (Style)FindResource("PrimaryButtonStyle") };
         save.Click += (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(titleBox.Text)) return;
-            deck.Title = titleBox.Text.Trim();
-            deck.Description = descBox.Text.Trim();
+            var chosenCategory = catCombo.SelectedIndex is >= 0 and <= 3
+                ? (DeckCategory)catCombo.SelectedIndex
+                : DeckCategory.Vocabulary;
+
+            if (existingDeck == null)
+            {
+                var fresh = new StudyDeck
+                {
+                    Title = titleBox.Text.Trim(),
+                    Description = descBox.Text.Trim(),
+                    Category = chosenCategory,
+                    CreatedAt = DateTime.Now
+                };
+                _db.Decks.Add(fresh);
+                _selectedDeckId = fresh.Id;
+            }
+            else
+            {
+                existingDeck.Title = titleBox.Text.Trim();
+                existingDeck.Description = descBox.Text.Trim();
+                existingDeck.Category = chosenCategory;
+            }
+
             _store.SaveDatabase(_db);
             RefreshDashboard();
-            ShowToast("Đã cập nhật bộ thẻ!", true);
+            ShowToast(isNew ? "✅ Đã tạo bộ thẻ mới!" : "✅ Đã cập nhật bộ thẻ!", true);
             dlg.Close();
         };
         btns.Children.Add(cancel);
@@ -915,6 +1006,11 @@ public partial class MainWindow : Window
     }
 
     private void OnDeckWeekFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) RenderDecksList();
+    }
+
+    private void OnDeckCategoryFilterChanged(object sender, SelectionChangedEventArgs e)
     {
         if (IsLoaded) RenderDecksList();
     }
