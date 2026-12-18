@@ -10,6 +10,7 @@ public sealed class GeminiParseResult
 {
     public string DeckTitle { get; set; } = string.Empty;
     public List<StudyItem> Items { get; set; } = [];
+    public AiTokenUsage? Usage { get; set; }
     public string? ErrorMessage { get; set; }
     public bool Success => string.IsNullOrEmpty(ErrorMessage) && Items.Count > 0;
 }
@@ -18,7 +19,7 @@ public sealed class GeminiParserService
 {
     private static readonly HttpClient SharedHttpClient = new()
     {
-        Timeout = TimeSpan.FromSeconds(60)
+        Timeout = TimeSpan.FromSeconds(180)
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -33,12 +34,13 @@ public sealed class GeminiParserService
         string? rawText,
         byte[]? imageBytes = null,
         string imageMimeType = "image/png",
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool compactMode = true)
     {
         var list = imageBytes is { Length: > 0 }
             ? new List<(byte[] Bytes, string MimeType)> { (imageBytes, imageMimeType) }
             : [];
-        return ParseAsync(apiKey, model, rawText, list, ct);
+        return ParseAsync(apiKey, model, rawText, list, ct, compactMode);
     }
 
     public async Task<GeminiParseResult> ParseAsync(
@@ -46,7 +48,8 @@ public sealed class GeminiParserService
         string model,
         string? rawText,
         List<(byte[] Bytes, string MimeType)> images,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool compactMode = true)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -65,19 +68,11 @@ public sealed class GeminiParserService
             };
         }
 
-        string safeModel = string.IsNullOrWhiteSpace(model)
-            ? "gemini-3.8-flash"
-            : model.Trim();
-
-        string[] candidateModels = new[] { safeModel, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest" }
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
         var parts = new List<object>
         {
             new
             {
-                text = BuildPrompt(rawText)
+                text = BuildPrompt(rawText, compactMode)
             }
         };
 
@@ -93,54 +88,12 @@ public sealed class GeminiParserService
             });
         }
 
-        var payload = new
-        {
-            contents = new[]
-            {
-                new { parts }
-            },
-            generationConfig = new
-            {
-                temperature = 0.2,
-                responseMimeType = "application/json"
-            }
-        };
+        var (ok, responseText, error) = await SendGenerateContentWithFallbackAsync(
+            apiKey, model, parts, 0.2, "application/json", ct);
+        if (!ok)
+            return new GeminiParseResult { ErrorMessage = error };
 
-        try
-        {
-            string bodyJson = JsonSerializer.Serialize(payload);
-            string? lastError = null;
-
-            foreach (string candidateModel in candidateModels)
-            {
-                string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{candidateModel}:generateContent";
-                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-                request.Headers.Add("x-goog-api-key", apiKey.Trim());
-                request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
-                using var response = await SharedHttpClient.SendAsync(request, ct);
-                string responseText = await response.Content.ReadAsStringAsync(ct);
-
-                if (response.IsSuccessStatusCode)
-                    return ParseGeminiApiResponse(responseText);
-
-                int code = (int)response.StatusCode;
-                lastError = $"Gemini API lỗi ({code}): {ExtractApiError(responseText)}";
-                if (code is 429 or 500 or 502 or 503 or 504 or 404)
-                    continue;
-
-                return new GeminiParseResult { ErrorMessage = lastError };
-            }
-
-            return new GeminiParseResult { ErrorMessage = lastError ?? "Gemini API không phản hồi." };
-        }
-        catch (TaskCanceledException)
-        {
-            return new GeminiParseResult { ErrorMessage = "Hết thời gian chờ phản hồi từ Gemini API." };
-        }
-        catch (Exception ex)
-        {
-            return new GeminiParseResult { ErrorMessage = $"Lỗi kết nối Gemini API: {ex.Message}" };
-        }
+        return ParseGeminiApiResponse(responseText);
     }
 
     public async Task<GeminiParseResult> ConvertToKanjiAsync(
@@ -161,11 +114,10 @@ public sealed class GeminiParserService
             return new GeminiParseResult { ErrorMessage = "Chưa có thẻ nào để chuyển sang Kanji." };
 
         var sb = new StringBuilder();
-        sb.AppendLine("Hãy chuyển các từ/câu tiếng Nhật (đang ở dạng Romaji hoặc Hiragana/Katakana) sau đây sang dạng Kanji chuẩn thường dùng trong tiếng Nhật, đồng thời giữ/chuẩn hóa cách đọc Hiragana và nghĩa tiếng Việt.");
-        sb.AppendLine("Danh sách đầu vào:");
+        sb.AppendLine("Đổi các mục sau sang Kanji chuẩn (kèm kana, nghĩa VI) bằng JSON:");
         foreach (var item in items)
         {
-            sb.AppendLine($"- term: \"{item.Term}\", reading: \"{item.Reading}\", meaning: \"{item.Meaning}\"");
+            sb.AppendLine($"{item.Term} | {item.Reading} | {item.Meaning}");
         }
 
         return await ParseAsync(apiKey, model, sb.ToString(), null, "image/png", ct);
@@ -173,55 +125,75 @@ public sealed class GeminiParserService
 
     public static GeminiParseResult ParseGeminiApiResponse(string responseJson)
     {
-        using var doc = JsonDocument.Parse(responseJson);
-        if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+        try
         {
-            return new GeminiParseResult { ErrorMessage = "Gemini không trả về kết quả nào." };
-        }
-
-        var firstCandidate = candidates[0];
-        if (!firstCandidate.TryGetProperty("content", out var content)
-            || !content.TryGetProperty("parts", out var parts)
-            || parts.GetArrayLength() == 0)
-        {
-            return new GeminiParseResult { ErrorMessage = "Phản hồi từ Gemini không chứa nội dung." };
-        }
-
-        string? rawModelText = parts[0].GetProperty("text").GetString();
-        if (string.IsNullOrWhiteSpace(rawModelText))
-        {
-            return new GeminiParseResult { ErrorMessage = "Nội dung JSON từ Gemini bị trống." };
-        }
-
-        string cleaned = StripCodeFences(rawModelText);
-        var dto = JsonSerializer.Deserialize<GeminiStructuredDto>(cleaned, JsonOptions);
-        if (dto?.Items == null || dto.Items.Count == 0)
-        {
-            return new GeminiParseResult { ErrorMessage = "Không trích xuất được từ vựng hoặc ngữ pháp nào." };
-        }
-
-        var items = dto.Items
-            .Where(x => !string.IsNullOrWhiteSpace(x.Term) || !string.IsNullOrWhiteSpace(x.Meaning))
-            .Select(x => new StudyItem
+            using var doc = JsonDocument.Parse(responseJson);
+            var usage = ExtractUsageMetadata(doc);
+            if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
             {
-                Type = ParseType(x.Type),
-                Term = x.Term?.Trim() ?? string.Empty,
-                Reading = x.Reading?.Trim() ?? string.Empty,
-                Meaning = x.Meaning?.Trim() ?? string.Empty,
-                ExampleJp = x.ExampleJp?.Trim() ?? string.Empty,
-                ExampleVi = x.ExampleVi?.Trim() ?? string.Empty,
-                Note = x.Note?.Trim() ?? string.Empty,
-                Status = MasteryStatus.New
-            })
-            .ToList();
+                return new GeminiParseResult { Usage = usage, ErrorMessage = "Gemini không trả về kết quả nào." };
+            }
 
-        return new GeminiParseResult
+            var firstCandidate = candidates[0];
+            if (!firstCandidate.TryGetProperty("content", out var content)
+                || !content.TryGetProperty("parts", out var parts)
+                || parts.GetArrayLength() == 0)
+            {
+                return new GeminiParseResult { Usage = usage, ErrorMessage = "Phản hồi từ Gemini không chứa nội dung." };
+            }
+
+            string? rawModelText = parts[0].GetProperty("text").GetString();
+            if (string.IsNullOrWhiteSpace(rawModelText))
+            {
+                return new GeminiParseResult { Usage = usage, ErrorMessage = "Nội dung JSON từ Gemini bị trống." };
+            }
+
+            string cleaned = StripCodeFences(rawModelText);
+            var dto = JsonSerializer.Deserialize<GeminiStructuredDto>(cleaned, JsonOptions);
+            if (dto?.Items == null || dto.Items.Count == 0)
+            {
+                return new GeminiParseResult { Usage = usage, ErrorMessage = "Không trích xuất được từ vựng hoặc ngữ pháp nào." };
+            }
+
+            var items = dto.Items
+                .Select(x => new
+                {
+                    Kind = x.K ?? x.Type,
+                    Term = (x.T ?? x.Term)?.Trim() ?? string.Empty,
+                    Reading = (x.R ?? x.Reading)?.Trim() ?? string.Empty,
+                    Meaning = (x.M ?? x.Meaning)?.Trim() ?? string.Empty,
+                    ExampleJp = (x.Ej ?? x.ExampleJp)?.Trim() ?? string.Empty,
+                    ExampleVi = (x.Ev ?? x.ExampleVi)?.Trim() ?? string.Empty,
+                    Note = (x.N ?? x.Note)?.Trim() ?? string.Empty
+                })
+                .Where(x => !string.IsNullOrWhiteSpace(x.Term) || !string.IsNullOrWhiteSpace(x.Meaning))
+                .Select(x => new StudyItem
+                {
+                    Type = ParseType(x.Kind),
+                    Term = x.Term,
+                    Reading = x.Reading,
+                    Meaning = x.Meaning,
+                    ExampleJp = x.ExampleJp,
+                    ExampleVi = x.ExampleVi,
+                    Note = x.Note,
+                    Status = MasteryStatus.New
+                })
+                .ToList();
+
+            string? rawTitle = dto.Title ?? dto.DeckTitle;
+            return new GeminiParseResult
+            {
+                DeckTitle = string.IsNullOrWhiteSpace(rawTitle)
+                    ? $"Bài học {DateTime.Now:dd/MM}"
+                    : rawTitle.Trim(),
+                Items = items,
+                Usage = usage
+            };
+        }
+        catch (Exception ex)
         {
-            DeckTitle = string.IsNullOrWhiteSpace(dto.DeckTitle)
-                ? $"Bài học {DateTime.Now:dd/MM}"
-                : dto.DeckTitle.Trim(),
-            Items = items
-        };
+            return new GeminiParseResult { ErrorMessage = $"Lỗi đọc JSON từ Gemini: {ex.Message}" };
+        }
     }
 
     public static GeminiParseResult ParseOfflineText(string rawText)
@@ -262,33 +234,24 @@ public sealed class GeminiParserService
             : new GeminiParseResult { ErrorMessage = "Không nhận diện được định dạng dòng. Hãy dùng Gemini AI hoặc định dạng 'Từ - Cách đọc - Nghĩa'." };
     }
 
-    private static string BuildPrompt(string? rawText)
+    private static string BuildPrompt(string? rawText, bool compactMode = true)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Bạn là trợ lý học tiếng Nhật thông minh cho người Việt.");
-        sb.AppendLine("Hãy phân tích văn bản và/hoặc hình ảnh được cung cấp, trích xuất TẤT CẢ từ vựng, chữ Kanji, mẫu ngữ pháp và ghi chú quan trọng cần học.");
-        sb.AppendLine("Trả về DUY NHẤT một JSON hợp lệ theo schema sau:");
-        sb.AppendLine("""
+        sb.AppendLine("Trích xuất TẤT CẢ từ vựng, chữ cái (Hiragana/Katakana), Kanji, ngữ pháp từ nguồn thành JSON gọn (bỏ qua key rỗng để tiết kiệm token):");
+        if (compactMode)
         {
-          "deckTitle": "Tên ngắn gọn cho bộ bài học hôm nay",
-          "items": [
-            {
-              "type": "Vocabulary | Grammar | Note",
-              "term": "Từ tiếng Nhật (ưu tiên Kanji nếu có) hoặc mẫu ngữ pháp",
-              "reading": "Cách đọc Hiragana/Katakana (nếu không có thì để rỗng)",
-              "meaning": "Nghĩa tiếng Việt ngắn gọn, rõ ràng",
-              "exampleJp": "1 câu ví dụ tiếng Nhật tự nhiên (nếu nguồn chưa có hãy tự tạo câu ngắn phù hợp)",
-              "exampleVi": "Nghĩa tiếng Việt của câu ví dụ",
-              "note": "Ghi chú ngữ pháp, âm Hán Việt hoặc sắc thái sử dụng (nếu có)"
-            }
-          ]
+            sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana/Romaji","m":"Nghĩa VI ngắn","ej":"Ví dụ JP (chỉ lấy nếu nguồn có)","ev":"Nghĩa ví dụ","n":"Ghi chú ngắn (nếu có)"}]}""");
+            sb.AppendLine("Quy tắc: bỏ qua k nếu là từ vựng (V); không tự bịa ej/ev/n khi nguồn không có.");
         }
-        """);
+        else
+        {
+            sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana","m":"Nghĩa VI rõ ràng","ej":"1 câu ví dụ JP tự nhiên (nếu nguồn chưa có hãy tạo câu ngắn)","ev":"Nghĩa VI câu ví dụ","n":"Âm Hán Việt / ghi chú ngữ pháp ngắn"}]}""");
+            sb.AppendLine("Quy tắc: bỏ qua k nếu là từ vựng (V); nếu bảng chữ cái dài (>25 mục) không cần tạo ví dụ ej/ev.");
+        }
 
         if (!string.IsNullOrWhiteSpace(rawText))
         {
-            sb.AppendLine();
-            sb.AppendLine("Nội dung người dùng nhập:");
+            sb.AppendLine("Nguồn:");
             sb.AppendLine(rawText);
         }
 
@@ -297,8 +260,8 @@ public sealed class GeminiParserService
 
     private static StudyItemType ParseType(string? type) => type?.Trim().ToLowerInvariant() switch
     {
-        "grammar" or "ngữ pháp" => StudyItemType.Grammar,
-        "note" or "ghi chú" => StudyItemType.Note,
+        "g" or "grammar" or "ngữ pháp" => StudyItemType.Grammar,
+        "n" or "note" or "ghi chú" => StudyItemType.Note,
         _ => StudyItemType.Vocabulary
     };
 
@@ -334,7 +297,7 @@ public sealed class GeminiParserService
         return responseText.Length > 200 ? responseText[..200] : responseText;
     }
 
-    public async Task<(bool Success, string Text, string? ErrorMessage)> ExtractNoteFromImageAsync(
+    public async Task<(bool Success, string Text, string? ErrorMessage, AiTokenUsage? Usage)> ExtractNoteFromImageAsync(
         string apiKey,
         string model,
         byte[] imageBytes,
@@ -342,113 +305,194 @@ public sealed class GeminiParserService
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
-            return (false, string.Empty, "Chưa cấu hình Gemini API Key trong Cài đặt.");
+            return (false, string.Empty, "Chưa cấu hình Gemini API Key trong Cài đặt.", null);
         if (imageBytes is not { Length: > 0 })
-            return (false, string.Empty, "Ảnh trống hoặc không hợp lệ.");
-
-        string safeModel = string.IsNullOrWhiteSpace(model)
-            ? "gemini-3.8-flash"
-            : model.Trim();
-        string[] candidateModels = new[] { safeModel, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-flash-latest" }
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            return (false, string.Empty, "Ảnh trống hoặc không hợp lệ.", null);
 
         string prompt = """
-            Hãy đọc toàn bộ nội dung trong ảnh (chữ viết tay, slide, sách giáo trình hoặc ghi chú tiếng Nhật/tiếng Việt) và chép lại CHÍNH XÁC nội dung để dán vào trình soạn thảo ghi chú bài học.
-            QUY TẮC ĐỊNH DẠNG BẮT BUỘC:
-            1. Giữ nguyên cấu trúc dòng, thứ tự và phân cấp thò thụt (indentation) y hệt trong ảnh.
-            2. Dùng đúng 2 dấu cách ("  ") cho mỗi cấp thụt đầu dòng (ví dụ cấp 0 không thụt, cấp 1 thụt 2 dấu cách, cấp 2 thụt 4 dấu cách, cấp 3 thụt 6 dấu cách).
-            3. Giữ nguyên các gạch đầu dòng bằng "• " hoặc "- ", hoặc số thứ tự "1. ", "2. " nếu trong ảnh có danh sách/đánh số.
-            4. Nếu có tiêu đề mục lớn, có thể giữ nguyên hoặc đặt "# " ở đầu dòng.
-            5. Giữ nguyên chính xác chữ Kanji, Hiragana, Katakana, Furigana (nếu có thì ghi dạng Kanji (kana)) và tiếng Việt.
-            6. CHỈ trả về văn bản thuần theo đúng định dạng trên, KHÔNG bọc trong ```markdown hay ```, KHÔNG thêm lời bình luận thừa.
+            Chép lại CHÍNH XÁC toàn bộ nội dung trong ảnh để dán vào ghi chú:
+            1. Giữ nguyên thứ tự, phân cấp thụt đầu dòng (2 dấu cách "  " cho mỗi cấp).
+            2. Giữ nguyên gạch đầu dòng "• " / "- " hoặc đánh số "1. ", "2. ", tiêu đề "# ".
+            3. Giữ chính xác Kanji, Kana, Furigana dạng Kanji (kana) và tiếng Việt.
+            4. Chỉ trả về text thuần, không bọc ``` hay thêm lời bình.
             """;
 
-        var payload = new
+        var parts = new List<object>
         {
-            contents = new[]
+            new { text = prompt },
+            new
             {
-                new
+                inlineData = new
                 {
-                    parts = new object[]
-                    {
-                        new { text = prompt },
-                        new
-                        {
-                            inlineData = new
-                            {
-                                mimeType = string.IsNullOrWhiteSpace(mimeType) ? "image/png" : mimeType,
-                                data = Convert.ToBase64String(imageBytes)
-                            }
-                        }
-                    }
+                    mimeType = string.IsNullOrWhiteSpace(mimeType) ? "image/png" : mimeType,
+                    data = Convert.ToBase64String(imageBytes)
                 }
-            },
-            generationConfig = new
-            {
-                temperature = 0.1
             }
         };
 
+        var (ok, responseText, error) = await SendGenerateContentWithFallbackAsync(
+            apiKey, model, parts, 0.1, null, ct);
+        if (!ok)
+            return (false, string.Empty, error, null);
+
         try
         {
-            string bodyJson = JsonSerializer.Serialize(payload);
-            string? lastError = null;
+            using var doc = JsonDocument.Parse(responseText);
+            var usage = ExtractUsageMetadata(doc);
+            string? text = doc.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
 
-            foreach (string candidateModel in candidateModels)
-            {
-                string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{candidateModel}:generateContent";
-                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-                request.Headers.Add("x-goog-api-key", apiKey.Trim());
-                request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
-                using var response = await SharedHttpClient.SendAsync(request, ct);
-                string responseText = await response.Content.ReadAsStringAsync(ct);
+            if (string.IsNullOrWhiteSpace(text))
+                return (false, string.Empty, "AI không trích xuất được nội dung từ ảnh.", usage);
 
-                if (!response.IsSuccessStatusCode)
-                {
-                    int code = (int)response.StatusCode;
-                    lastError = $"Gemini API lỗi ({code}): {ExtractApiError(responseText)}";
-                    if (code is 429 or 500 or 502 or 503 or 504 or 404)
-                        continue;
-                    return (false, string.Empty, lastError);
-                }
-
-                using var doc = JsonDocument.Parse(responseText);
-                string? text = doc.RootElement
-                    .GetProperty("candidates")[0]
-                    .GetProperty("content")
-                    .GetProperty("parts")[0]
-                    .GetProperty("text")
-                    .GetString();
-
-                if (string.IsNullOrWhiteSpace(text))
-                    return (false, string.Empty, "AI không trích xuất được nội dung từ ảnh.");
-
-                return (true, text.Trim(), null);
-            }
-
-            return (false, string.Empty, lastError ?? "Gemini API không phản hồi.");
+            return (true, text.Trim(), null, usage);
         }
         catch (Exception ex)
         {
-            return (false, string.Empty, $"Lỗi kết nối Gemini API: {ex.Message}");
+            return (false, string.Empty, $"Lỗi đọc kết quả Gemini API: {ex.Message}", null);
         }
+    }
+
+    private static async Task<(bool Success, string ResponseText, string? ErrorMessage)> SendGenerateContentWithFallbackAsync(
+        string apiKey,
+        string model,
+        List<object> parts,
+        double temperature,
+        string? responseMimeType,
+        CancellationToken ct)
+    {
+        string safeModel = string.IsNullOrWhiteSpace(model)
+            ? "gemini-3-flash-preview"
+            : model.Trim();
+        string[] candidateModels = new[]
+            {
+                safeModel,
+                "gemini-3-flash-preview",
+                "gemini-flash-lite-latest",
+                "gemini-3.1-flash-lite-preview",
+                "gemini-3.5-flash-lite"
+            }
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        string? lastError = null;
+
+        foreach (string candidateModel in candidateModels)
+        {
+            foreach (bool disableThinking in new[] { true, false })
+            {
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                attemptCts.CancelAfter(TimeSpan.FromSeconds(28));
+
+                try
+                {
+                    string bodyJson = SerializeRequestPayload(parts, temperature, responseMimeType, disableThinking);
+                    string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{candidateModel}:generateContent";
+                    using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                    request.Headers.Add("x-goog-api-key", apiKey.Trim());
+                    request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+                    using var response = await SharedHttpClient.SendAsync(request, attemptCts.Token);
+                    string responseText = await response.Content.ReadAsStringAsync(attemptCts.Token);
+
+                    if (response.IsSuccessStatusCode)
+                        return (true, responseText, null);
+
+                    int code = (int)response.StatusCode;
+                    lastError = $"Gemini API ({candidateModel}) lỗi ({code}): {ExtractApiError(responseText)}";
+
+                    // Some models reject thinkingConfig with 400; retry once without thinkingConfig
+                    if (code == 400 && disableThinking)
+                        continue;
+
+                    if (code is 429 or 500 or 502 or 503 or 504 or 404)
+                        break;
+
+                    return (false, string.Empty, lastError);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    lastError = $"Model {candidateModel} phản hồi quá chậm (>28s).";
+                    break;
+                }
+                catch (OperationCanceledException)
+                {
+                    return (false, string.Empty, "Đã hủy yêu cầu Gemini AI.");
+                }
+                catch (Exception ex)
+                {
+                    lastError = $"Lỗi kết nối ({candidateModel}): {ex.Message}";
+                    break;
+                }
+            }
+        }
+
+        return (false, string.Empty, lastError ?? "Gemini API không phản hồi.");
+    }
+
+    private static string SerializeRequestPayload(List<object> parts, double temperature, string? responseMimeType, bool disableThinking)
+    {
+        var generationConfig = new Dictionary<string, object>
+        {
+            ["temperature"] = temperature
+        };
+        if (!string.IsNullOrWhiteSpace(responseMimeType))
+            generationConfig["responseMimeType"] = responseMimeType;
+        if (disableThinking)
+            generationConfig["thinkingConfig"] = new { thinkingBudget = 0 };
+
+        var payload = new
+        {
+            contents = new[] { new { parts } },
+            generationConfig
+        };
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static AiTokenUsage? ExtractUsageMetadata(JsonDocument doc)
+    {
+        if (!doc.RootElement.TryGetProperty("usageMetadata", out var meta))
+            return null;
+
+        int prompt = meta.TryGetProperty("promptTokenCount", out var p) && p.TryGetInt32(out int pv) ? pv : 0;
+        int output = meta.TryGetProperty("candidatesTokenCount", out var o) && o.TryGetInt32(out int ov) ? ov : 0;
+        int total = meta.TryGetProperty("totalTokenCount", out var t) && t.TryGetInt32(out int tv) ? tv : prompt + output;
+        if (prompt == 0 && output == 0 && total == 0)
+            return null;
+
+        return new AiTokenUsage
+        {
+            PromptTokens = prompt,
+            OutputTokens = output,
+            TotalTokens = total
+        };
     }
 
     private sealed class GeminiStructuredDto
     {
         public string? DeckTitle { get; set; }
+        public string? Title { get; set; }
         public List<GeminiItemDto>? Items { get; set; }
     }
 
     private sealed class GeminiItemDto
     {
         public string? Type { get; set; }
+        public string? K { get; set; }
         public string? Term { get; set; }
+        public string? T { get; set; }
         public string? Reading { get; set; }
+        public string? R { get; set; }
         public string? Meaning { get; set; }
+        public string? M { get; set; }
         public string? ExampleJp { get; set; }
+        public string? Ej { get; set; }
         public string? ExampleVi { get; set; }
+        public string? Ev { get; set; }
         public string? Note { get; set; }
+        public string? N { get; set; }
     }
 }

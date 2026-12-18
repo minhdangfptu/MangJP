@@ -5,7 +5,7 @@
   },
   "projects": {
     "d:\\Projects\\MăngJP\\MangJP.App\\MangJP.App.csproj": {
-      "version": "1.4.2",
+      "version": "1.9.21",
       "restore": {
         "projectUniqueName": "d:\\Projects\\MăngJP\\MangJP.App\\MangJP.App.csproj",
         "projectName": "MangJP",
@@ -363,7 +363,7 @@
       }
     },
     "d:\\Projects\\MăngJP\\MangJP.Core\\MangJP.Core.csproj": {
-      "version": "1.0.0",
+      "version": "1.9.21",
       "restore": {
         "projectUniqueName": "d:\\Projects\\MăngJP\\MangJP.Core\\MangJP.Core.csproj",
         "projectName": "MangJP.Core",

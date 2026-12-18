@@ -75,6 +75,8 @@ public static class ThemeManager
             SetBrush(res, "WarningFg", "#B45309");
             SetBrush(res, "InfoBg", "#EFF6FF");
             SetBrush(res, "InfoFg", "#1D4ED8");
+            SetBrush(res, "SuccessBg", "#ECFDF5");
+            SetBrush(res, "SuccessFg", "#047857");
             SetBrush(res, "ToastSuccessBg", "#ECFDF5");
             SetBrush(res, "ToastSuccessFg", "#065F46");
             SetBrush(res, "ToastErrorBg", "#FEF2F2");
@@ -109,6 +111,8 @@ public static class ThemeManager
             SetBrush(res, "WarningFg", "#FCD34D");
             SetBrush(res, "InfoBg", "#172554");
             SetBrush(res, "InfoFg", "#93C5FD");
+            SetBrush(res, "SuccessBg", "#064E3B");
+            SetBrush(res, "SuccessFg", "#6EE7B7");
             SetBrush(res, "ToastSuccessBg", "#065F46");
             SetBrush(res, "ToastSuccessFg", "#ECFDF5");
             SetBrush(res, "ToastErrorBg", "#7F1D1D");

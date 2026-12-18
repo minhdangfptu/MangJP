@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using MangJP.App.Services;
 using MangJP.Core.Models;
 using MangJP.Core.Services;
 using Microsoft.Win32;
@@ -26,6 +27,7 @@ public partial class ImportAiView : UserControl
     public Func<AppSettings>? GetSettings { get; set; }
     public Func<IEnumerable<StudyItem>>? GetExistingItems { get; set; }
     public Action<string?, string, DeckCategory, List<StudyItem>>? OnDeckSaved { get; set; }
+    public Action<AiTokenUsage>? OnAiUsageRecorded { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
 
     public ImportAiView()
@@ -279,10 +281,11 @@ public partial class ImportAiView : UserControl
 
     private void SetSelectedImage(byte[] bytes, string mime)
     {
-        _images.Add((bytes, mime));
+        var (optBytes, optMime) = ImageOptimizer.OptimizeForAi(bytes, mime);
+        _images.Add((optBytes, optMime));
 
         var bitmap = new BitmapImage();
-        using (var ms = new MemoryStream(bytes))
+        using (var ms = new MemoryStream(optBytes))
         {
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -383,11 +386,16 @@ public partial class ImportAiView : UserControl
 
         try
         {
+            bool compactMode = AiCompactModeCheck?.IsChecked == true;
             var result = await _parser.ParseAsync(
                 settings.GeminiApiKey,
                 settings.GeminiModel,
                 InputTextBox.Text,
-                _images);
+                _images,
+                compactMode: compactMode);
+
+            if (result.Usage != null)
+                OnAiUsageRecorded?.Invoke(result.Usage);
 
             if (!result.Success)
             {
@@ -397,9 +405,12 @@ public partial class ImportAiView : UserControl
             }
 
             var (newCount, dupCount) = ApplyParseResult(result);
+            string tokenBadge = result.Usage != null
+                ? $" · ✨ Dùng {result.Usage.TotalTokens:N0} điểm AI (Gửi {result.Usage.PromptTokens:N0} · Trả về {result.Usage.OutputTokens:N0})"
+                : string.Empty;
             ParseStatusText.Text = dupCount > 0
-                ? $"✅ {newCount} từ mới · ⚠ {dupCount} từ trùng (tô vàng)"
-                : $"✅ Đã tách được {newCount} mục!";
+                ? $"✅ {newCount} từ mới · ⚠ {dupCount} từ trùng (tô vàng){tokenBadge}"
+                : $"✅ Đã tách được {newCount} mục!{tokenBadge}";
         }
         finally
         {
@@ -565,6 +576,8 @@ public partial class ImportAiView : UserControl
         try
         {
             var result = await _parser.ConvertToKanjiAsync(settings.GeminiApiKey, settings.GeminiModel, targets);
+            if (result.Usage != null)
+                OnAiUsageRecorded?.Invoke(result.Usage);
             if (!result.Success)
             {
                 ParseStatusText.Text = string.Empty;

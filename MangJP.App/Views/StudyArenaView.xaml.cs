@@ -18,6 +18,7 @@ public enum StudyMode
 {
     Flashcard,
     MultipleChoice,
+    Listening,
     Written,
     Combined,
     Match
@@ -30,6 +31,7 @@ public partial class StudyArenaView : UserControl
     private List<StudyItem> _sessionQueue = [];
     private List<StudyItem> _wrongItems = [];
     private readonly Dictionary<string, int> _combinedStages = new(); // 0=MC, 1=Written, 2=Mastered
+    private readonly Dictionary<string, bool> _sessionResults = new(); // true=correct/good, false=wrong/again
 
     private StudyDeck? _currentDeck;
     private StudyMode _mode = StudyMode.Flashcard;
@@ -38,6 +40,7 @@ public partial class StudyArenaView : UserControl
     private List<StudyItem> _smartAllItems = [];
     private int _currentIndex;
     private bool _isFlipped;
+    private bool _showFlashcardReading = true;
     private bool _questionAnswered;
     private int _correctInSession;
     private int _totalAttempts;
@@ -113,7 +116,7 @@ public partial class StudyArenaView : UserControl
         _smartAllItems = allItems.ToList();
         _isFromSmartReview = true;
 
-        ArenaDeckTitle.Text = "⚡ Ôn tập thông minh (SRS)";
+        ArenaDeckTitle.Text = "⚡ Ôn tập thông minh";
         BackToDeckPickerBtn.Visibility = Visibility.Collapsed;
         ModeButtonsPanel.Visibility = Visibility.Collapsed;
         ProgressBarBorder.Visibility = Visibility.Collapsed;
@@ -352,6 +355,17 @@ public partial class StudyArenaView : UserControl
         }
     }
 
+    private void OnQuickWeakStudyClick(object sender, RoutedEventArgs e)
+    {
+        var weak = StudyAnalyticsService.SelectWeakItems(_smartAllItems, 15);
+        if (weak.Count == 0)
+        {
+            ShowToast?.Invoke("Chưa có từ nào để ôn nhanh.", false);
+            return;
+        }
+        StartSession("🎯 Ôn nhanh 15 từ yếu", null, weak, StudyMode.MultipleChoice, fromSmartReview: true);
+    }
+
     private void OnReviewAllDueClick(object sender, RoutedEventArgs e)
     {
         var dueQueue = SpacedRepetitionEngine.BuildSmartReviewQueue(_smartAllItems, DateTime.Now);
@@ -360,7 +374,7 @@ public partial class StudyArenaView : UserControl
             ShowToast?.Invoke("Tuyệt vời! Bạn không có từ nào cần ôn lúc này.", true);
             return;
         }
-        StartSession("⚡ Ôn tất cả từ đến hạn (SRS)", null, dueQueue, StudyMode.Flashcard, fromSmartReview: true);
+        StartSession("⚡ Ôn tất cả từ đến hạn", null, dueQueue, StudyMode.Flashcard, fromSmartReview: true);
     }
 
     private void OnBackToDeckPickerClick(object sender, RoutedEventArgs e)
@@ -384,6 +398,7 @@ public partial class StudyArenaView : UserControl
         }
 
         _wrongItems.Clear();
+        _sessionResults.Clear();
         _correctInSession = 0;
         _totalAttempts = 0;
         _currentIndex = 0;
@@ -410,7 +425,7 @@ public partial class StudyArenaView : UserControl
 
     private void UpdateModeButtons()
     {
-        Button[] buttons = [ModeFlashcardBtn, ModeMcBtn, ModeWrittenBtn, ModeCombinedBtn, ModeMatchBtn];
+        Button[] buttons = [ModeFlashcardBtn, ModeMcBtn, ModeListeningBtn, ModeWrittenBtn, ModeCombinedBtn, ModeMatchBtn];
         foreach (var btn in buttons)
         {
             bool active = btn.Tag?.ToString() == _mode.ToString();
@@ -495,7 +510,10 @@ public partial class StudyArenaView : UserControl
                 ShowFlashcardFor(current);
                 break;
             case StudyMode.MultipleChoice:
-                ShowMultipleChoiceFor(current, "Trắc nghiệm · Chọn nghĩa tiếng Việt đúng");
+                ShowMultipleChoiceFor(current, "Trắc nghiệm · Chọn nghĩa tiếng Việt đúng", listeningMode: false);
+                break;
+            case StudyMode.Listening:
+                ShowMultipleChoiceFor(current, "Nghe hiểu · Nghe phát âm và chọn nghĩa đúng", listeningMode: true);
                 break;
             case StudyMode.Written:
                 ShowWrittenFor(current, "Điền từ · Nhập từ tiếng Nhật hoặc Hiragana");
@@ -519,7 +537,11 @@ public partial class StudyArenaView : UserControl
         };
 
         FcTermText.Text = item.Term;
-        FcReadingText.Text = string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term ? string.Empty : item.Reading;
+        bool hasReading = !string.IsNullOrWhiteSpace(item.Reading) && item.Reading != item.Term;
+        FcReadingText.Text = hasReading ? item.Reading : string.Empty;
+        FcReadingText.Visibility = hasReading && _showFlashcardReading ? Visibility.Visible : Visibility.Collapsed;
+        FcReadingToggleBtn.Visibility = hasReading ? Visibility.Visible : Visibility.Collapsed;
+        FcReadingToggleBtn.Content = _showFlashcardReading ? "あ Ẩn đọc (R)" : "あ Hiện đọc (R)";
         FcMeaningText.Text = item.Meaning;
         FcExampleJpText.Text = item.ExampleJp;
         FcExampleViText.Text = item.ExampleVi;
@@ -529,6 +551,17 @@ public partial class StudyArenaView : UserControl
         RateHardHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Hard);
         RateGoodHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Good);
         RateEasyHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Easy);
+    }
+
+    private void OnToggleFlashcardReadingClick(object sender, RoutedEventArgs e)
+    {
+        _showFlashcardReading = !_showFlashcardReading;
+        if (CurrentItem != null && _mode == StudyMode.Flashcard)
+        {
+            bool hasReading = !string.IsNullOrWhiteSpace(CurrentItem.Reading) && CurrentItem.Reading != CurrentItem.Term;
+            FcReadingText.Visibility = hasReading && _showFlashcardReading ? Visibility.Visible : Visibility.Collapsed;
+            FcReadingToggleBtn.Content = _showFlashcardReading ? "あ Ẩn đọc (R)" : "あ Hiện đọc (R)";
+        }
     }
 
     private void OnFlashcardClick(object sender, MouseButtonEventArgs e) => FlipFlashcard();
@@ -556,7 +589,9 @@ public partial class StudyArenaView : UserControl
         if (item == null) return;
 
         _totalAttempts++;
-        if (rating == ReviewRating.Again)
+        bool passed = rating != ReviewRating.Again;
+        _sessionResults[item.Id] = passed;
+        if (!passed)
         {
             if (!_wrongItems.Contains(item)) _wrongItems.Add(item);
         }
@@ -570,8 +605,8 @@ public partial class StudyArenaView : UserControl
         LoadCurrentCard();
     }
 
-    // ==================== 2. MULTIPLE CHOICE ====================
-    private void ShowMultipleChoiceFor(StudyItem item, string stageLabel)
+    // ==================== 2. MULTIPLE CHOICE & LISTENING ====================
+    private void ShowMultipleChoiceFor(StudyItem item, string stageLabel, bool listeningMode = false)
     {
         ShowOnlyPanel(McPanel);
         _questionAnswered = false;
@@ -581,6 +616,22 @@ public partial class StudyArenaView : UserControl
         _currentMc = QuizEngine.BuildMultipleChoice(item, _allDeckItems);
         McPromptText.Text = _currentMc.Prompt;
         McSubPromptText.Text = _currentMc.SubPrompt;
+
+        if (listeningMode)
+        {
+            McPromptText.Visibility = Visibility.Collapsed;
+            McSubPromptText.Visibility = Visibility.Collapsed;
+            McBigListenBtn.Visibility = Visibility.Visible;
+            McListeningHintBtn.Visibility = Visibility.Visible;
+            JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(item.Reading) ? item.Term : item.Reading);
+        }
+        else
+        {
+            McPromptText.Visibility = Visibility.Visible;
+            McSubPromptText.Visibility = string.IsNullOrWhiteSpace(_currentMc.SubPrompt) ? Visibility.Collapsed : Visibility.Visible;
+            McBigListenBtn.Visibility = Visibility.Collapsed;
+            McListeningHintBtn.Visibility = Visibility.Collapsed;
+        }
 
         Button[] opts = [McOpt0, McOpt1, McOpt2, McOpt3];
         for (int i = 0; i < 4; i++)
@@ -593,6 +644,13 @@ public partial class StudyArenaView : UserControl
             opts[i].SetResourceReference(BorderBrushProperty, "BorderSubtle");
             opts[i].SetResourceReference(ForegroundProperty, "TextPrimary");
         }
+    }
+
+    private void OnListeningHintClick(object sender, RoutedEventArgs e)
+    {
+        if (_currentMc == null) return;
+        McPromptText.Visibility = Visibility.Visible;
+        McSubPromptText.Visibility = string.IsNullOrWhiteSpace(_currentMc.SubPrompt) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnMcOptionClick(object sender, RoutedEventArgs e)
@@ -635,6 +693,7 @@ public partial class StudyArenaView : UserControl
                 _sessionQueue.Remove(_currentMc.Item);
                 _sessionQueue.Add(_currentMc.Item);
             }
+            _sessionResults[_currentMc.Item.Id] = false;
         }
         else
         {
@@ -644,7 +703,21 @@ public partial class StudyArenaView : UserControl
                 _combinedStages[_currentMc.Item.Id] = 1;
                 _sessionQueue.Remove(_currentMc.Item);
                 _sessionQueue.Add(_currentMc.Item);
+                _sessionResults[_currentMc.Item.Id] = true;
             }
+            else
+            {
+                _sessionResults[_currentMc.Item.Id] = true;
+            }
+        }
+
+        RenderQuestionStrip();
+
+        if (_mode == StudyMode.Listening)
+        {
+            McPromptText.Visibility = Visibility.Visible;
+            McSubPromptText.Visibility = string.IsNullOrWhiteSpace(_currentMc.SubPrompt) ? Visibility.Collapsed : Visibility.Visible;
+            McListeningHintBtn.Visibility = Visibility.Collapsed;
         }
 
         McFeedbackBox.Visibility = Visibility.Visible;
@@ -715,12 +788,14 @@ public partial class StudyArenaView : UserControl
         if (isCorrect)
         {
             _correctInSession++;
+            _sessionResults[item.Id] = true;
             OnItemReviewed?.Invoke(item, ReviewRating.Good);
             if (_mode == StudyMode.Combined)
                 _combinedStages[item.Id] = 2;
         }
         else
         {
+            _sessionResults[item.Id] = false;
             if (!_wrongItems.Contains(item)) _wrongItems.Add(item);
             OnItemReviewed?.Invoke(item, ReviewRating.Again);
             if (_mode == StudyMode.Combined)
@@ -731,12 +806,13 @@ public partial class StudyArenaView : UserControl
             }
         }
 
+        RenderQuestionStrip();
         WrittenFeedbackBox.Visibility = Visibility.Visible;
         string expected = string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term
             ? item.Term
             : $"{item.Term} ({item.Reading})";
         WrittenFeedbackTitle.Text = isCorrect ? $"✅ Chuẩn xác! {expected} (tự chuyển sau 2s)" : $"❌ Đáp án đúng: {expected}";
-        WrittenFeedbackTitle.Foreground = (Brush)FindResource(isCorrect ? "AccentSoftFg" : "DangerFg");
+        WrittenFeedbackTitle.Foreground = (Brush)FindResource(isCorrect ? "SuccessFg" : "DangerFg");
         WrittenFeedbackDetail.Text = item.ExampleJp;
 
         if (isCorrect)
@@ -940,7 +1016,13 @@ public partial class StudyArenaView : UserControl
             var item = _sessionQueue[i];
             bool isCurrent = i == _currentIndex;
             bool isDoneCombined = _mode == StudyMode.Combined && _combinedStages.GetValueOrDefault(item.Id) >= 2;
-            bool isPast = !isCurrent && i < _currentIndex && _mode != StudyMode.Combined;
+            bool hasResult = _sessionResults.TryGetValue(item.Id, out bool isCorrectResult);
+            bool isGreen = isDoneCombined || (hasResult && isCorrectResult);
+            bool isRed = !isDoneCombined && hasResult && !isCorrectResult;
+
+            string bgKey = isGreen ? "SuccessBg" : (isRed ? "DangerBg" : "BgGhost");
+            string fgKey = isGreen ? "SuccessFg" : (isRed ? "DangerFg" : "TextPrimary");
+            string borderKey = isCurrent ? "TextPrimary" : (isGreen ? "SuccessFg" : (isRed ? "DangerFg" : "BorderDivider"));
 
             var btn = new Button
             {
@@ -954,11 +1036,9 @@ public partial class StudyArenaView : UserControl
             var template = new ControlTemplate(typeof(Button));
             var borderFactory = new FrameworkElementFactory(typeof(Border), "Bd");
             borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
-            borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(isCurrent ? 1.25 : 0.75));
-            borderFactory.SetResourceReference(Border.BackgroundProperty,
-                isCurrent ? "AccentSoftBg" : (isDoneCombined ? "SuccessBg" : (isPast ? "BgSubCard" : "BgGhost")));
-            borderFactory.SetResourceReference(Border.BorderBrushProperty,
-                isCurrent ? "AccentPrimary" : (isDoneCombined ? "SuccessFg" : "BorderDivider"));
+            borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(isCurrent ? 2 : 0.75));
+            borderFactory.SetResourceReference(Border.BackgroundProperty, bgKey);
+            borderFactory.SetResourceReference(Border.BorderBrushProperty, borderKey);
 
             var textFactory = new FrameworkElementFactory(typeof(TextBlock));
             textFactory.SetValue(TextBlock.TextProperty, (i + 1).ToString());
@@ -966,8 +1046,7 @@ public partial class StudyArenaView : UserControl
             textFactory.SetValue(TextBlock.FontWeightProperty, isCurrent ? FontWeights.Bold : FontWeights.SemiBold);
             textFactory.SetValue(TextBlock.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
             textFactory.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
-            textFactory.SetResourceReference(TextBlock.ForegroundProperty,
-                isCurrent ? "AccentSoftFg" : (isDoneCombined ? "SuccessFg" : (isPast ? "TextSecondary" : "TextPrimary")));
+            textFactory.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
 
             borderFactory.AppendChild(textFactory);
             template.VisualTree = borderFactory;
@@ -1027,6 +1106,10 @@ public partial class StudyArenaView : UserControl
                     FlipFlashcard();
                     e.Handled = true;
                     break;
+                case Key.R:
+                    OnToggleFlashcardReadingClick(this, new RoutedEventArgs());
+                    e.Handled = true;
+                    break;
                 case Key.Left:
                     MoveSessionItem(-1);
                     e.Handled = true;
@@ -1053,8 +1136,14 @@ public partial class StudyArenaView : UserControl
                     break;
             }
         }
-        else if (_mode == StudyMode.MultipleChoice || (_mode == StudyMode.Combined && McPanel.Visibility == Visibility.Visible))
+        else if (_mode == StudyMode.MultipleChoice || _mode == StudyMode.Listening || (_mode == StudyMode.Combined && McPanel.Visibility == Visibility.Visible))
         {
+            if (_mode == StudyMode.Listening && e.Key == Key.Space)
+            {
+                OnSpeakCurrentClick(this, new RoutedEventArgs());
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.Left)
             {
                 MoveSessionItem(-1);

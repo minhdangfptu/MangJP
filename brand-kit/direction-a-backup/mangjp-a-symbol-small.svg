@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">MăngJP Backup A Symbol (Small Cut)</title>
+  <g id="symbol">
+    <path fill="#0F172A" d="M 104 18 C 77 47 61 74 53 100 L 129 120 C 125 85 117 51 104 18 Z"/>
+    <path fill="#0F172A" d="M 48 124 L 128 145 A 64 64 0 0 0 135 224 L 56 224 Q 40 224 40 208 C 42 176 44 148 48 124 Z"/>
+    <circle fill="#E11D48" cx="183" cy="180" r="46"/>
+  </g>
+</svg>

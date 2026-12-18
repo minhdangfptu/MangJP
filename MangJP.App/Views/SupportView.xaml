@@ -1,0 +1,228 @@
+<UserControl x:Class="MangJP.App.Views.SupportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,24">
+            <!-- Header Banner -->
+            <Border Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="20,16"
+                    Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="💬 Trung tâm Hỗ trợ &amp; Góp ý"
+                                   FontSize="18.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Báo lỗi nhanh, kiểm tra chẩn đoán hệ thống, câu hỏi thường gặp và thông tin liên hệ."
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="▶ Xem lại Tour hướng dẫn"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Margin="0,0,8,0"
+                                Click="OnReplayTourClick" />
+                        <Button Content="📘 Mở Hướng dẫn chi tiết"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="OnOpenGuideClick" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 2-Column Main Area: Feedback Form (Left) + Diagnostics & Contact (Right) -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- LEFT: Feedback & Bug Report Form -->
+                <Border Grid.Column="0"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="20">
+                    <StackPanel>
+                        <TextBlock Text="📩 Gửi báo lỗi / Đề xuất tính năng"
+                                   FontSize="15.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Phản hồi được lưu kèm thông số chẩn đoán (không bao gồm API Key hay mật khẩu)."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,3,0,14" />
+
+                        <TextBlock Text="Phân loại" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <ComboBox x:Name="TicketCategoryCombo"
+                                  Style="{StaticResource ModernComboBoxStyle}"
+                                  Height="36"
+                                  SelectedIndex="0"
+                                  Margin="0,6,0,12">
+                            <ComboBoxItem Content="🐛 Báo lỗi phần mềm" />
+                            <ComboBoxItem Content="💡 Đề xuất tính năng mới" />
+                            <ComboBoxItem Content="❓ Cần hỗ trợ sử dụng" />
+                        </ComboBox>
+
+                        <TextBlock Text="Tiêu đề ngắn gọn" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox x:Name="TicketTitleBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Height="36"
+                                 VerticalContentAlignment="Center"
+                                 Tag="VD: Không nghe được âm thanh ở màn Flashcard..."
+                                 Margin="0,6,0,12" />
+
+                        <TextBlock Text="Mô tả chi tiết (các bước gặp lỗi hoặc ý tưởng của bạn)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox x:Name="TicketDescBox"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Height="110"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 VerticalContentAlignment="Top"
+                                 Tag="Nhập nội dung chi tiết..."
+                                 Margin="0,6,0,12" />
+
+                        <CheckBox x:Name="IncludeDiagCheck"
+                                  Content="Đính kèm thông tin chẩn đoán (Phiên bản, Model AI, Trạng thái Cloud)"
+                                  IsChecked="True"
+                                  Foreground="{DynamicResource TextPrimary}"
+                                  FontSize="12"
+                                  Margin="0,0,0,14" />
+
+                        <ProgressBar x:Name="SupportProgressBar"
+                                     Style="{StaticResource ModernProgressBarStyle}"
+                                     IsIndeterminate="True"
+                                     Visibility="Collapsed"
+                                     Margin="0,0,0,10" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SubmitTicketBtn"
+                                    Content="📤 Gửi phản hồi"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="OnSubmitTicketClick"
+                                    Margin="0,0,8,0" />
+                            <Button Content="📋 Copy nội dung báo cáo"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Click="OnCopyReportClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- RIGHT: Diagnostics + Author Contact -->
+                <StackPanel Grid.Column="2">
+                    <!-- System Diagnostics Card -->
+                    <Border Background="{DynamicResource BgCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="16"
+                            Padding="18"
+                            Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="ℹ Thông tin phần mềm"
+                                       FontSize="15" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       Margin="0,0,0,10" />
+
+                            <Border Background="{DynamicResource BgSubCard}"
+                                    BorderBrush="{DynamicResource BorderDivider}"
+                                    BorderThickness="0.75"
+                                    CornerRadius="10"
+                                    Padding="12"
+                                    Margin="0,0,0,12">
+                                <TextBlock x:Name="DiagSummaryText"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           LineHeight="20"
+                                           TextWrapping="Wrap" />
+                            </Border>
+
+                            <WrapPanel>
+                                <Button Content="🔄 Kiểm tra MongoDB"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Margin="0,0,6,6"
+                                        Click="OnTestCloudClick" />
+                                <Button Content="📂 Mở thư mục dữ liệu"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Margin="0,0,6,6"
+                                        Click="OnOpenDataFolderClick" />
+                                <Button Content="📄 Xem startup.log"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Margin="0,0,0,6"
+                                        Click="OnViewStartupLogClick" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Author & Donate Card -->
+                    <Border Background="{DynamicResource BgCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="16"
+                            Padding="18">
+                        <StackPanel>
+                            <TextBlock Text="👨‍💻 Liên hệ &amp; Ủng hộ tác giả"
+                                       FontSize="15" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                            <Border Background="{DynamicResource BgSubCard}"
+                                    BorderBrush="{DynamicResource BorderDivider}"
+                                    BorderThickness="0.75"
+                                    CornerRadius="10"
+                                    Padding="12"
+                                    Margin="0,10,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Phát triển bởi Minh Đặng VNR"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text="SĐT / Zalo hỗ trợ trực tiếp: 0398826650"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource TextSecondary}"
+                                               Margin="0,3,0,0" />
+                                    <TextBlock Text="🏦 STK Donate: TPBank · 00000106811 · DANGDINHMINH"
+                                               FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="☕ Mua cho Măng Định 1 cốc cà phê nhé :&gt; Khều donate hihi"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource AccentSoftFg}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <WrapPanel>
+                                <Button Content="📋 Copy SĐT: 0398826650"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Margin="0,0,8,0"
+                                        Click="OnCopyPhoneClick" />
+                                <Button Content="🏦 Copy STK: 00000106811"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Click="OnCopyBankClick" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- FAQ Section -->
+            <Border Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="20">
+                <StackPanel>
+                    <TextBlock Text="❓ Câu hỏi thường gặp (FAQ)"
+                               FontSize="15.5" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               Margin="0,0,0,12" />
+                    <StackPanel x:Name="FaqListPanel" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

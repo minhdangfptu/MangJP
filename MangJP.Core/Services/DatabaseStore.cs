@@ -64,7 +64,7 @@ public sealed class DatabaseStore
             if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
             {
                 IsCloudConnected = false;
-                LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
+                LastSyncMessage = "💾 Lưu trên máy (Chế độ khách)";
                 return LoadLocalOrSeed(settings);
             }
 
@@ -80,7 +80,7 @@ public sealed class DatabaseStore
                         SaveToMongo(localOrSeeded, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
                         SaveLocal(localOrSeeded, settings);
                         IsCloudConnected = true;
-                        LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                        LastSyncMessage = "☁ Đã lưu trực tuyến";
                         return localOrSeeded;
                     }
 
@@ -95,24 +95,26 @@ public sealed class DatabaseStore
 
                     SaveLocal(mongoDb, settings);
                     IsCloudConnected = true;
-                    LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                    LastSyncMessage = "☁ Đã lưu trực tuyến";
                     return mongoDb;
                 }
                 catch (Exception ex)
                 {
                     IsCloudConnected = false;
-                    LastSyncMessage = $"💾 Offline (lỗi MongoDB: {ex.Message})";
+                    LastSyncMessage = $"💾 Ngoại tuyến (lỗi kết nối trực tuyến: {ex.Message})";
                 }
             }
             else
             {
                 IsCloudConnected = false;
-                LastSyncMessage = "💾 Cục bộ (chưa điền <db_username> MongoDB)";
+                LastSyncMessage = "💾 Lưu trên máy (chưa cấu hình đồng bộ)";
             }
 
             return LoadLocalOrSeed(settings);
         }
     }
+
+    public Task SaveDatabaseAsync(MangJpDatabase db) => Task.Run(() => SaveDatabase(db));
 
     public void SaveDatabase(MangJpDatabase db)
     {
@@ -123,6 +125,7 @@ public sealed class DatabaseStore
                 Decks = db.Decks.ToList(),
                 Items = db.Items.ToList(),
                 LessonNotes = db.LessonNotes.ToList(),
+                StudyLogs = db.StudyLogs.Select(l => new StudyDayLog { Date = l.Date, ReviewCount = l.ReviewCount, CorrectCount = l.CorrectCount }).ToList(),
                 DailyStreak = db.DailyStreak,
                 LastStudyDate = db.LastStudyDate,
                 TotalReviewsToday = db.TotalReviewsToday,
@@ -135,7 +138,7 @@ public sealed class DatabaseStore
             if (string.IsNullOrWhiteSpace(settings.CurrentUsername))
             {
                 IsCloudConnected = false;
-                LastSyncMessage = "💾 Cục bộ (Chế độ khách)";
+                LastSyncMessage = "💾 Lưu trên máy (Chế độ khách)";
                 return;
             }
             if (!IsValidMongoUri(settings.MongoConnectionString))
@@ -146,14 +149,81 @@ public sealed class DatabaseStore
             {
                 SaveToMongo(snapshot, settings.MongoConnectionString, settings.MongoDatabaseName, userId);
                 IsCloudConnected = true;
-                LastSyncMessage = "☁ Đã đồng bộ MongoDB Atlas";
+                LastSyncMessage = "☁ Đã lưu trực tuyến";
             }
             catch (Exception ex)
             {
                 IsCloudConnected = false;
-                LastSyncMessage = $"💾 Lỗi đồng bộ MongoDB: {ex.Message}";
+                LastSyncMessage = $"💾 Lỗi đồng bộ trực tuyến: {ex.Message}";
             }
         }
+    }
+
+    public async Task<(bool Success, string Message)> SubmitSupportTicketAsync(
+        AppSettings settings,
+        string category,
+        string title,
+        string description,
+        string diagnostics)
+    {
+        var ticket = new SupportTicketDoc
+        {
+            UserId = ResolveUserId(settings),
+            Username = string.IsNullOrWhiteSpace(settings.CurrentUsername) ? "guest" : settings.CurrentUsername,
+            Email = settings.CurrentEmail,
+            Category = category,
+            Title = title,
+            Description = description,
+            Diagnostics = diagnostics,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        try
+        {
+            Directory.CreateDirectory(_baseDir);
+            string localTicketsPath = Path.Combine(_baseDir, "support_tickets.json");
+            List<SupportTicketDoc> existing = [];
+            if (File.Exists(localTicketsPath))
+            {
+                try
+                {
+                    existing = JsonSerializer.Deserialize<List<SupportTicketDoc>>(File.ReadAllText(localTicketsPath), JsonOptions) ?? [];
+                }
+                catch { existing = []; }
+            }
+            existing.Add(ticket);
+            File.WriteAllText(localTicketsPath, JsonSerializer.Serialize(existing, JsonOptions));
+
+            if (IsValidMongoUri(settings.MongoConnectionString))
+            {
+                var client = CreateMongoClient(settings.MongoConnectionString);
+                var db = client.GetDatabase(string.IsNullOrWhiteSpace(settings.MongoDatabaseName)
+                    ? "HocNhatCungMangJP"
+                    : settings.MongoDatabaseName.Trim());
+                await db.GetCollection<SupportTicketDoc>("support_tickets").InsertOneAsync(ticket);
+                return (true, "✅ Đã gửi phản hồi lên hệ thống hỗ trợ trực tuyến MăngJP!");
+            }
+
+            return (true, "💾 Đã lưu phản hồi trên máy (hãy sao chép nội dung hoặc kết nối mạng để gửi trực tiếp).");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Đã lưu trên máy, chưa gửi được trực tuyến: {ex.Message}");
+        }
+    }
+
+    private sealed class SupportTicketDoc
+    {
+        [BsonId]
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string UserId { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string Diagnostics { get; set; } = string.Empty;
+        public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     }
 
     public async Task<(bool Success, string Message)> TestMongoConnectionAsync(string connectionString, string databaseName)
@@ -166,7 +236,7 @@ public sealed class DatabaseStore
             var client = CreateMongoClient(connectionString);
             var db = client.GetDatabase(string.IsNullOrWhiteSpace(databaseName) ? "HocNhatCungMangJP" : databaseName.Trim());
             await db.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
-            return (true, "Kết nối MongoDB Atlas thành công!");
+            return (true, "Kết nối đồng bộ trực tuyến thành công!");
         }
         catch (Exception ex)
         {
@@ -194,7 +264,17 @@ public sealed class DatabaseStore
             }
             if (string.IsNullOrWhiteSpace(loaded.GeminiModel) || loaded.GeminiModel == "gemini-2.5-flash")
             {
-                loaded.GeminiModel = "gemini-3.5-flash-lite";
+                loaded.GeminiModel = "gemini-3-flash-preview";
+            }
+            if (!loaded.MigratedFrom38Flash && loaded.GeminiModel == "gemini-3.8-flash")
+            {
+                loaded.GeminiModel = "gemini-3-flash-preview";
+                loaded.MigratedFrom38Flash = true;
+                SaveSettings(loaded);
+            }
+            else if (!loaded.MigratedFrom38Flash)
+            {
+                loaded.MigratedFrom38Flash = true;
             }
             return loaded;
         }
@@ -331,6 +411,7 @@ public sealed class DatabaseStore
             Decks = decks,
             Items = items,
             LessonNotes = lessonNotes,
+            StudyLogs = stats?.StudyLogs ?? [],
             DailyStreak = stats?.DailyStreak ?? 0,
             LastStudyDate = stats?.LastStudyDate,
             TotalReviewsToday = stats?.TotalReviewsToday ?? 0,
@@ -373,7 +454,8 @@ public sealed class DatabaseStore
             DailyStreak = db.DailyStreak,
             LastStudyDate = db.LastStudyDate,
             TotalReviewsToday = db.TotalReviewsToday,
-            ReviewsTodayDate = db.ReviewsTodayDate
+            ReviewsTodayDate = db.ReviewsTodayDate,
+            StudyLogs = db.StudyLogs
         };
         statsCol.ReplaceOne(x => x.Id == userId, statsDoc, new ReplaceOptions { IsUpsert = true });
     }
@@ -409,6 +491,7 @@ public sealed class DatabaseStore
         public DateTime? LastStudyDate { get; set; }
         public int TotalReviewsToday { get; set; }
         public DateTime? ReviewsTodayDate { get; set; }
+        public List<StudyDayLog> StudyLogs { get; set; } = [];
     }
 
     private static MangJpDatabase CreateStarterDatabase()

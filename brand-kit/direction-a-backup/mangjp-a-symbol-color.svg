@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">MăngJP Backup A Symbol (Color)</title>
+  <g id="symbol">
+    <path fill="#0F172A" d="M 104 20 C 78 48 62 76 54 104 L 130 124 C 126 88 118 54 104 20 Z"/>
+    <path fill="#0F172A" d="M 49 121 L 132 143 A 62 62 0 0 0 136.4 222 L 56 222 Q 40 222 40 206 C 42 174 44 146 49 121 Z"/>
+    <circle fill="#E11D48" cx="182" cy="180" r="44"/>
+  </g>
+</svg>

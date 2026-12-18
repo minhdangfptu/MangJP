@@ -14,7 +14,7 @@
             <TextBlock Text="📖 Từ điển Nhật - Việt"
                        FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextPrimary}" />
-            <TextBlock Text="Tra từ trực tuyến (Jisho + Dịch Việt), hoặc dán chữ / ảnh (Ctrl+V) để tách từ và lưu nhanh vào buổi học hôm nay."
+            <TextBlock Text="Tra từ điển trực tuyến (Nhật - Anh - Việt), hoặc dán chữ / ảnh (Ctrl+V) để tách từ và lưu nhanh vào buổi học hôm nay."
                        FontSize="12.5"
                        Foreground="{DynamicResource TextMuted}"
                        Margin="0,3,0,0" />

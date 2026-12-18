@@ -55,6 +55,14 @@ public partial class DictionaryView : System.Windows.Controls.UserControl
         RenderDeckDropdown();
     }
 
+    public void LookupWord(string query)
+    {
+        string clean = query?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(clean)) return;
+        DictSearchBox.Text = clean;
+        _ = LookupTextAsync(clean);
+    }
+
     private void OnToggleDeckPopupClick(object sender, RoutedEventArgs e)
     {
         DictDeckPickerPopup.IsOpen = !DictDeckPickerPopup.IsOpen;
@@ -265,14 +273,14 @@ public partial class DictionaryView : System.Windows.Controls.UserControl
                 Meaning = x.Meaning,
                 Note = x.Note
             }));
-            DictStatusText.Text = $"⚡ Tìm thấy {_results.Count} kết quả cho \"{clean}\" (cache):";
+            DictStatusText.Text = $"⚡ Tìm thấy {_results.Count} kết quả cho \"{clean}\" (đã tra gần đây):";
             RenderResults();
             return;
         }
 
         DictLookupBtn.IsEnabled = false;
         DictProgressBar.Visibility = Visibility.Visible;
-        DictStatusText.Text = $"⏳ Đang tra từ \"{clean}\" (Jisho + Dịch nhanh)...";
+        DictStatusText.Text = $"⏳ Đang tra từ \"{clean}\" (Từ điển trực tuyến + Dịch nhanh)...";
         _results.Clear();
         RenderResults();
 

@@ -164,7 +164,7 @@ namespace MangJP.App.Views {
                 return;
             }
             _contentLoaded = true;
-            System.Uri resourceLocater = new System.Uri("/MangJP;component/views/calendarview.xaml", System.UriKind.Relative);
+            System.Uri resourceLocater = new System.Uri("/MangJP;V1.9.21.0;component/views/calendarview.xaml", System.UriKind.Relative);
             
             #line 1 "..\..\..\..\Views\CalendarView.xaml"
             System.Windows.Application.LoadComponent(this, resourceLocater);

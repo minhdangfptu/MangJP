@@ -113,7 +113,7 @@ public static class SpacedRepetitionEngine
         return [.. forgotten, .. due, .. fresh];
     }
 
-    public static void RecordStudyActivity(MangJpDatabase db, DateTime now)
+    public static void RecordStudyActivity(MangJpDatabase db, DateTime now, bool wasCorrect = true)
     {
         var today = now.Date;
         if (db.ReviewsTodayDate?.Date != today)
@@ -122,6 +122,25 @@ public static class SpacedRepetitionEngine
             db.TotalReviewsToday = 0;
         }
         db.TotalReviewsToday++;
+
+        string dateKey = today.ToString("yyyy-MM-dd");
+        var dayLog = db.StudyLogs.FirstOrDefault(l => l.Date == dateKey);
+        if (dayLog == null)
+        {
+            dayLog = new StudyDayLog { Date = dateKey };
+            db.StudyLogs.Add(dayLog);
+        }
+        dayLog.ReviewCount++;
+        if (wasCorrect)
+            dayLog.CorrectCount++;
+
+        if (db.StudyLogs.Count > 120)
+        {
+            db.StudyLogs = db.StudyLogs
+                .OrderByDescending(l => l.Date)
+                .Take(90)
+                .ToList();
+        }
 
         if (db.LastStudyDate?.Date == today)
             return;

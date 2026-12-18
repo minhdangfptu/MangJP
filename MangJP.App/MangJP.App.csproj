@@ -9,7 +9,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>MangJP</AssemblyName>
     <RootNamespace>MangJP.App</RootNamespace>
-    <Version>1.4.2</Version>
+    <AssemblyTitle>MăngJP</AssemblyTitle>
+    <Description>Phần mềm học tiếng Nhật thông minh</Description>
     <ApplicationIcon>Assets\MangJP.ico</ApplicationIcon>
   </PropertyGroup>
 

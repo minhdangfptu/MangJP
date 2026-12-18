@@ -108,4 +108,75 @@ var (uniqueRes, dupRes) = StudyItemDeduplicator.FilterDuplicates(incoming, exist
 Assert(uniqueRes.Count == 1 && uniqueRes[0].Term == "飲む", "Filters out existing and in-batch duplicate terms");
 Assert(dupRes.Count == 2, "Reports both existing and in-batch duplicates");
 
+// 8. Compact Gemini JSON parser + usageMetadata + AI usage tracking
+string compactGeminiResponse = """
+{
+  "usageMetadata": { "promptTokenCount": 420, "candidatesTokenCount": 880, "totalTokenCount": 1300 },
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"title\":\"Bảng Hiragana\",\"items\":[{\"t\":\"あ\",\"r\":\"a\",\"m\":\"a\"},{\"k\":\"G\",\"t\":\"〜ている\",\"r\":\"te iru\",\"m\":\"đang ...\"}]}"
+          }
+        ]
+      }
+    }
+  ]
+}
+""";
+var compactParsed = GeminiParserService.ParseGeminiApiResponse(compactGeminiResponse);
+Assert(compactParsed.Success && compactParsed.DeckTitle == "Bảng Hiragana" && compactParsed.Items.Count == 2,
+    "Compact Gemini parser handles short keys title/t/r/m/k");
+Assert(compactParsed.Items[0].Type == StudyItemType.Vocabulary && compactParsed.Items[1].Type == StudyItemType.Grammar,
+    "Compact Gemini parser defaults omitted k to Vocabulary and maps G to Grammar");
+Assert(compactParsed.Usage != null && compactParsed.Usage.PromptTokens == 420 && compactParsed.Usage.OutputTokens == 880 && compactParsed.Usage.TotalTokens == 1300,
+    "Extracts Gemini usageMetadata tokens accurately");
+
+var testSettings = new AppSettings();
+testSettings.RecordAiUsage(compactParsed.Usage!, new DateTime(2026, 12, 17));
+Assert(testSettings.AiRequestsToday == 1 && testSettings.AiTotalTokensToday == 1300 && testSettings.AiTotalRequestsAllTime == 1,
+    "Records daily and all-time AI token usage");
+testSettings.EnsureAiUsageDate(new DateTime(2026, 12, 18));
+Assert(testSettings.AiRequestsToday == 0 && testSettings.AiTotalTokensToday == 0 && testSettings.AiTotalTokensAllTime == 1300,
+    "Rolls over daily AI usage counters on new day while preserving lifetime total");
+
+// 9. Export / Import CSV, Anki TSV & JSON Backup
+var exportDecks = new List<StudyDeck>
+{
+    new() { Id = "d1", Title = "Tuần 1", Category = DeckCategory.Kanji }
+};
+var exportItems = new List<StudyItem>
+{
+    new() { DeckId = "d1", Type = StudyItemType.Vocabulary, Term = "駐車", Reading = "ちゅうしゃ", Meaning = "đỗ xe", ExampleJp = "ここに駐車する。", ExampleVi = "Đỗ xe ở đây.", Note = "N3" }
+};
+string csv = DeckPortabilityService.ExportCsv(exportDecks, exportItems);
+var importedCsv = DeckPortabilityService.ImportCsvOrTsv(csv);
+Assert(importedCsv.Count == 1 && importedCsv[0].Item.Term == "駐車" && importedCsv[0].Category == DeckCategory.Kanji,
+    "CSV export/import round-trips deck category and card fields");
+
+string tsv = DeckPortabilityService.ExportAnkiTsv(exportDecks, exportItems);
+var importedTsv = DeckPortabilityService.ImportCsvOrTsv(tsv);
+Assert(importedTsv.Count == 1 && importedTsv[0].Item.Reading == "ちゅうしゃ" && importedTsv[0].DeckTitle == "Tuần 1",
+    "Anki TSV export/import round-trips card fields and deck title");
+
+// 10. StudyAnalyticsService trends, forecast & weak items
+var analyticsDb = new MangJpDatabase
+{
+    Items =
+    [
+        new StudyItem { Term = "weak1", Status = MasteryStatus.Forgotten, WrongCount = 3, NextReviewAt = DateTime.Now.AddMinutes(-5) },
+        new StudyItem { Term = "ok1", Status = MasteryStatus.Mastered, CorrectCount = 5, NextReviewAt = DateTime.Now.AddDays(2) }
+    ]
+};
+SpacedRepetitionEngine.RecordStudyActivity(analyticsDb, DateTime.Today, wasCorrect: true);
+var trend = StudyAnalyticsService.BuildDailyTrend(analyticsDb, DateTime.Today, 7);
+Assert(trend.Count == 7 && trend[^1].ReviewCount == 1 && trend[^1].AddedCardsCount == 2,
+    "Daily trend tracks reviews and newly added cards");
+var forecast = StudyAnalyticsService.BuildDueForecast(analyticsDb.Items, DateTime.Now, 7);
+Assert(forecast.Count == 7 && forecast[0].DueCount == 1 && forecast[2].DueCount == 1,
+    "Due forecast counts today due + upcoming scheduled reviews");
+var weakSelected = StudyAnalyticsService.SelectWeakItems(analyticsDb.Items, 5);
+Assert(weakSelected.First().Term == "weak1", "Weak item selector prioritizes forgotten/high-wrong items");
+
 Console.WriteLine($"\nAll {passed} tests passed!");

@@ -32,6 +32,8 @@
         <SolidColorBrush x:Key="WarningFg" Color="#FCD34D" />
         <SolidColorBrush x:Key="InfoBg" Color="#172554" />
         <SolidColorBrush x:Key="InfoFg" Color="#93C5FD" />
+        <SolidColorBrush x:Key="SuccessBg" Color="#064E3B" />
+        <SolidColorBrush x:Key="SuccessFg" Color="#6EE7B7" />
         <SolidColorBrush x:Key="ToastSuccessBg" Color="#065F46" />
         <SolidColorBrush x:Key="ToastSuccessFg" Color="#ECFDF5" />
         <SolidColorBrush x:Key="ToastErrorBg" Color="#7F1D1D" />
@@ -58,15 +60,15 @@
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                         </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgGhost}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgGhost}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">

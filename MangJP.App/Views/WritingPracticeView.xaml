@@ -1,0 +1,192 @@
+<UserControl x:Class="MangJP.App.Views.WritingPracticeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="24,20,24,20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT: Deck / Custom Character Selector -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Padding="0,16,0,14"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0"
+                           Text="✍ Luyện viết Kana &amp; Kanji"
+                           FontSize="16" FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           Margin="16,0,16,10" />
+
+                <StackPanel Grid.Row="1" Margin="16,0,16,10">
+                    <TextBlock Text="Chọn bộ thẻ luyện viết" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,5" />
+                    <ComboBox x:Name="WritingDeckCombo"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Height="34"
+                              SelectionChanged="OnDeckSelectionChanged" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Margin="16,0,16,10">
+                    <TextBlock Text="Hoặc nhập chữ bất kỳ để tập (VD: あ い 駐 車)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,5" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="CustomCharsBox"
+                                 Grid.Column="0"
+                                 Style="{StaticResource ModernTextBoxStyle}"
+                                 Height="34"
+                                 VerticalContentAlignment="Center"
+                                 Tag="Nhập Kana/Kanji..." />
+                        <Button Grid.Column="2"
+                                Content="Tải"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Height="34"
+                                Padding="12,0"
+                                Click="OnLoadCustomCharsClick" />
+                    </Grid>
+                    <CheckBox x:Name="SplitCharsCheck"
+                              Content="Tách từ ghép thành từng ký tự đơn"
+                              IsChecked="True"
+                              Foreground="{DynamicResource TextSecondary}"
+                              FontSize="11.5"
+                              Margin="0,8,0,0"
+                              Checked="OnSplitModeChanged"
+                              Unchecked="OnSplitModeChanged" />
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,0,3,0">
+                    <WrapPanel x:Name="CharactersGridPanel" Margin="16,0,6,0" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- RIGHT: Writing Pad & Grading -->
+        <Border Grid.Column="2"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Padding="22"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Current Character Header -->
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource AccentSoftBg}" CornerRadius="10" Padding="14,6" Margin="0,0,12,0">
+                            <TextBlock x:Name="TargetCharHeader" Text="あ" FontSize="24" FontWeight="Bold" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource AccentSoftFg}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TargetMeaningText" Text="Chữ a (Hiragana)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock x:Name="TargetMetaText" Text="Đã luyện: 0 lần · Điểm cao nhất: --" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="◀ Trước" Style="{StaticResource MiniActionButtonStyle}" Click="OnPrevCharClick" Margin="0,0,6,0" />
+                        <Button Content="🔀 Ngẫu nhiên" Style="{StaticResource MiniActionButtonStyle}" Click="OnRandomCharClick" Margin="0,0,6,0" />
+                        <Button Content="Tiếp ▶" Style="{StaticResource MiniActionButtonStyle}" Click="OnNextCharClick" Margin="0,0,8,0" />
+                        <Button Content="🔊 Phát âm" Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" Click="OnSpeakCharClick" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Square Kanji/Kana Grid + InkCanvas -->
+                <Grid Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="340" Height="340"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource AccentPrimary}"
+                            BorderThickness="1.25"
+                            CornerRadius="16"
+                            ClipToBounds="True">
+                        <Grid>
+                            <!-- Genkouyoushi Crosshair & Diagonals -->
+                            <Canvas IsHitTestVisible="False">
+                                <Line X1="170" Y1="0" X2="170" Y2="340" Stroke="{DynamicResource BorderDivider}" StrokeThickness="1" StrokeDashArray="4 4" />
+                                <Line X1="0" Y1="170" X2="340" Y2="170" Stroke="{DynamicResource BorderDivider}" StrokeThickness="1" StrokeDashArray="4 4" />
+                                <Line X1="0" Y1="0" X2="340" Y2="340" Stroke="{DynamicResource BorderDivider}" StrokeThickness="0.75" StrokeDashArray="3 6" Opacity="0.6" />
+                                <Line X1="340" Y1="0" X2="0" Y2="340" Stroke="{DynamicResource BorderDivider}" StrokeThickness="0.75" StrokeDashArray="3 6" Opacity="0.6" />
+                            </Canvas>
+
+                            <!-- Faint Watermark Guide -->
+                            <TextBlock x:Name="GuideWatermarkText"
+                                       Text="あ"
+                                       FontSize="220"
+                                       FontFamily="Yu Gothic UI, Meiryo, Segoe UI"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       Opacity="0.14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False" />
+
+                            <!-- Smooth Drawing InkCanvas -->
+                            <InkCanvas x:Name="WritingInkCanvas"
+                                       Background="Transparent"
+                                       StrokeCollected="OnStrokeCollected" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Bottom Toolbar + Score Feedback -->
+                <StackPanel Grid.Row="2" Margin="0,14,0,0">
+                    <Border x:Name="ScoreBanner"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="10"
+                            Padding="14,10"
+                            Margin="0,0,0,12">
+                        <TextBlock x:Name="ScoreResultText"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox x:Name="ShowGuideCheck"
+                                      Content="👁 Hiện chữ mờ"
+                                      IsChecked="True"
+                                      Foreground="{DynamicResource TextPrimary}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,14,0"
+                                      Checked="OnGuideToggleChanged"
+                                      Unchecked="OnGuideToggleChanged" />
+                            <TextBlock Text="Cỡ nét:" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <Button x:Name="SizeSmallBtn" Content="Nhỏ" Style="{StaticResource MiniActionButtonStyle}" Tag="5" Click="OnBrushSizeClick" Margin="0,0,4,0" />
+                            <Button x:Name="SizeMedBtn" Content="Vừa" Style="{StaticResource MiniActionButtonStyle}" Tag="10" Click="OnBrushSizeClick" Margin="0,0,4,0" />
+                            <Button x:Name="SizeLargeBtn" Content="Lớn" Style="{StaticResource MiniActionButtonStyle}" Tag="15" Click="OnBrushSizeClick" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="↩ Hoàn tác nét" Style="{StaticResource GhostButtonStyle}" Click="OnUndoStrokeClick" Margin="0,0,8,0" />
+                            <Button Content="🧹 Xóa bảng" Style="{StaticResource GhostButtonStyle}" Click="OnClearCanvasClick" Margin="0,0,8,0" />
+                            <Button Content="✓ Chấm điểm" Style="{StaticResource PrimaryButtonStyle}" Click="OnGradeClick" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

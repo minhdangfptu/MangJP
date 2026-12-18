@@ -29,7 +29,7 @@
                 Background="{DynamicResource BgHeader}"
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0,0,0.75,0"
-                Padding="14,16"
+                Padding="0,16"
                 Effect="{StaticResource CardShadow}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -39,7 +39,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Brand Lockup + Hamburger -->
-                <StackPanel Grid.Row="0" Margin="0,0,0,18">
+                <StackPanel x:Name="SidebarHeaderPanel" Grid.Row="0" Margin="14,0,14,18">
                     <Grid>
                         <StackPanel x:Name="BrandTextPanel" Orientation="Horizontal" VerticalAlignment="Center">
                             <Image Source="pack://application:,,,/Assets/MangJP.png"
@@ -54,7 +54,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.8.1"
+                                <TextBlock Text="MDJP_Ver_1.9.21"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -76,91 +76,206 @@
                             Background="{DynamicResource BgGhost}"
                             CornerRadius="8"
                             Padding="10,6"
-                            Margin="0,12,0,0">
+                            Margin="0,12,0,0"
+                            Cursor="Hand"
+                            ToolTip="Bấm để đồng bộ dữ liệu trực tuyến ngay"
+                            MouseLeftButtonUp="OnSyncBadgeClick">
                         <TextBlock x:Name="HeaderSyncText"
-                                   Text="💾 Cục bộ"
+                                   Text="💾 Lưu trên máy"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource TextSecondary}" />
                     </Border>
                 </StackPanel>
 
                 <!-- Vertical Navigation -->
-                <StackPanel Grid.Row="1">
-                    <TextBlock x:Name="NavGroupStudyLabel"
-                               Text="KHÔNG GIAN HỌC TẬP"
-                               FontSize="10.5" FontWeight="Bold"
-                               Foreground="{DynamicResource TextMuted}"
-                               Margin="10,0,0,8" />
+                <ScrollViewer x:Name="NavScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,2,12">
+                    <StackPanel x:Name="NavItemsStack" Margin="14,0,8,6">
+                        <TextBlock x:Name="NavGroupStudyLabel"
+                                   Text="KHÔNG GIAN HỌC TẬP"
+                                   FontSize="10.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   Margin="10,0,0,8" />
 
-                    <Button x:Name="NavNotesBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Notes" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Ghi chép bài học">
-                        <Grid>
-                            <TextBlock x:Name="NavNotesLabel" Text="📓  Ghi chép bài học" VerticalAlignment="Center" />
-                            <Border x:Name="NavNotesBadge" Background="{DynamicResource BgGhost}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right">
-                                <TextBlock x:Name="NavNotesCountText" Text="0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
-                            </Border>
-                        </Grid>
-                    </Button>
+                        <Button x:Name="NavDashboardBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Dashboard" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Tổng quan &amp; Thống kê học tập">
+                            <Grid>
+                                <StackPanel x:Name="NavDashboardContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavDashboardIcon" Text="📊" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavDashboardLabel" Text="Tổng quan học tập" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
 
-                    <Button x:Name="NavLibraryBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Library" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Thư viện &amp; Bộ từ">
-                        <Grid>
-                            <TextBlock x:Name="NavLibraryLabel" Text="📚  Thư viện &amp; Bộ từ" VerticalAlignment="Center" />
-                            <Border x:Name="NavLibraryBadge" Background="{DynamicResource BgGhost}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right">
-                                <TextBlock x:Name="NavDeckCountText" Text="0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
-                            </Border>
-                        </Grid>
-                    </Button>
+                        <Button x:Name="NavNotesBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Notes" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Ghi chép bài học">
+                            <Grid>
+                                <StackPanel x:Name="NavNotesContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavNotesIcon" Text="📓" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavNotesLabel" Text="Ghi chép bài học" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Border x:Name="NavNotesBadge" Background="{DynamicResource BgGhost}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock x:Name="NavNotesCountText" Text="0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                                </Border>
+                            </Grid>
+                        </Button>
 
-                    <Button x:Name="NavSmartReviewBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="SmartReview" Click="OnSmartReviewClick" Margin="0,0,0,4" ToolTip="Ôn tập thông minh">
-                        <Grid>
-                            <TextBlock x:Name="NavSmartLabel" Text="⚡  Ôn tập thông minh" VerticalAlignment="Center" />
-                            <Border x:Name="NavDueBadge" Background="{DynamicResource AccentSoftBg}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right">
-                                <TextBlock x:Name="HeaderDueText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" />
-                            </Border>
-                        </Grid>
-                    </Button>
+                        <Button x:Name="NavLibraryBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Library" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Thư viện &amp; Bộ từ">
+                            <Grid>
+                                <StackPanel x:Name="NavLibraryContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavLibraryIcon" Text="📚" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavLibraryLabel" Text="Thư viện &amp; Bộ từ" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Border x:Name="NavLibraryBadge" Background="{DynamicResource BgGhost}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock x:Name="NavDeckCountText" Text="0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                                </Border>
+                            </Grid>
+                        </Button>
 
-                    <Button x:Name="NavImportBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Import" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Nhập AI (Ảnh / Chữ)">
-                        <TextBlock x:Name="NavImportLabel" Text="✨  Nhập AI (Ảnh / Chữ)" />
-                    </Button>
+                        <Button x:Name="NavSmartReviewBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="SmartReview" Click="OnSmartReviewClick" Margin="0,0,0,4" ToolTip="Ôn tập thông minh">
+                            <Grid>
+                                <StackPanel x:Name="NavSmartContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavSmartIcon" Text="⚡" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavSmartLabel" Text="Ôn tập thông minh" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Border x:Name="NavDueBadge" Background="{DynamicResource AccentSoftBg}" CornerRadius="8" Padding="7,1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock x:Name="HeaderDueText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" />
+                                </Border>
+                            </Grid>
+                        </Button>
 
-                    <Button x:Name="NavArenaBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Dictionary" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Từ điển Nhật - Việt">
-                        <TextBlock x:Name="NavArenaLabel" Text="📖  Từ điển Nhật - Việt" />
-                    </Button>
+                        <Button x:Name="NavWritingBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Writing" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Luyện viết Kana &amp; Kanji">
+                            <Grid>
+                                <StackPanel x:Name="NavWritingContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavWritingIcon" Text="✍" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavWritingLabel" Text="Luyện viết Kana/Kanji" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
 
-                    <Button x:Name="NavCalendarBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Calendar" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Lịch học &amp; Google Calendar">
-                        <TextBlock x:Name="NavCalendarLabel" Text="📅  Lịch học" />
-                    </Button>
+                        <Button x:Name="NavImportBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Import" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Nhập AI (Ảnh / Chữ)">
+                            <Grid>
+                                <StackPanel x:Name="NavImportContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavImportIcon" Text="✨" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavImportLabel" Text="Nhập AI (Ảnh / Chữ)" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
 
-                    <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="8,12" />
+                        <Button x:Name="NavArenaBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Dictionary" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Từ điển Nhật - Việt">
+                            <Grid>
+                                <StackPanel x:Name="NavArenaContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavArenaIcon" Text="📖" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavArenaLabel" Text="Từ điển Nhật - Việt" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
 
-                    <TextBlock x:Name="NavGroupSysLabel"
-                               Text="HỆ THỐNG"
-                               FontSize="10.5" FontWeight="Bold"
-                               Foreground="{DynamicResource TextMuted}"
-                               Margin="10,0,0,8" />
+                        <Button x:Name="NavCalendarBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Calendar" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Lịch học &amp; Google Calendar">
+                            <Grid>
+                                <StackPanel x:Name="NavCalendarContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavCalendarIcon" Text="📅" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavCalendarLabel" Text="Lịch học" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
 
-                    <Button x:Name="NavSettingsBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Settings" Click="OnNavClick" ToolTip="Cài đặt &amp; Cloud">
-                        <TextBlock x:Name="NavSettingsLabel" Text="⚙  Cài đặt &amp; Cloud" />
-                    </Button>
-                </StackPanel>
+                        <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="8,10" />
 
-                <!-- Bottom Streak Card -->
-                <Border x:Name="StreakCardBorder"
-                        Grid.Row="2"
-                        Background="{DynamicResource BgSubCard}"
-                        BorderBrush="{DynamicResource BorderDivider}"
-                        BorderThickness="0.75"
-                        CornerRadius="12"
-                        Padding="12"
-                        Effect="{StaticResource CardShadow}">
-                    <StackPanel>
-                        <Grid>
-                            <TextBlock Text="🔥 Chuỗi học tập" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="HeaderStreakText" Text="0 ngày" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </Grid>
-                        <TextBlock x:Name="SidebarTodayText" Text="Hôm nay: 0 lượt ôn" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,5,0,0" />
+                        <TextBlock x:Name="NavGroupSysLabel"
+                                   Text="HỆ THỐNG"
+                                   FontSize="10.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   Margin="10,0,0,8" />
+
+                        <Button x:Name="NavPortabilityBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Portability" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Nhập &amp; Xuất dữ liệu">
+                            <Grid>
+                                <StackPanel x:Name="NavPortabilityContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavPortabilityIcon" Text="📦" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavPortabilityLabel" Text="Nhập / Xuất dữ liệu" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button x:Name="NavSettingsBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Settings" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Cài đặt &amp; Cloud">
+                            <Grid>
+                                <StackPanel x:Name="NavSettingsContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavSettingsIcon" Text="⚙" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavSettingsLabel" Text="Cài đặt &amp; Cloud" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button x:Name="NavGuideBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Guide" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Hướng dẫn sử dụng phần mềm">
+                            <Grid>
+                                <StackPanel x:Name="NavGuideContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavGuideIcon" Text="📘" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavGuideLabel" Text="Hướng dẫn sử dụng" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button x:Name="NavSupportBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Support" Click="OnNavClick" ToolTip="Hỗ trợ &amp; Góp ý">
+                            <Grid>
+                                <StackPanel x:Name="NavSupportContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavSupportIcon" Text="💬" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavSupportLabel" Text="Hỗ trợ &amp; Góp ý" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
                     </StackPanel>
-                </Border>
+                </ScrollViewer>
+
+                <!-- Bottom Streak & AI Usage Cards -->
+                <StackPanel x:Name="SidebarFooterPanel" Grid.Row="2" Margin="14,4,14,0">
+                    <Border x:Name="StreakCardBorder"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="12"
+                            Padding="12"
+                            Effect="{StaticResource CardShadow}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="🔥 Chuỗi học tập" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="HeaderStreakText" Text="0 ngày" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock x:Name="SidebarTodayText" Text="Hôm nay: 0 lượt ôn" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,5,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="AiUsageCardBorder"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="12"
+                            Padding="12"
+                            Margin="0,8,0,0"
+                            Effect="{StaticResource CardShadow}"
+                            ToolTip="Thống kê mức sử dụng trợ lý AI thực tế trong ngày">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="✨ Mức dùng AI" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="AiUsageRequestsText" Text="0 lượt" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock x:Name="AiUsageTokensText"
+                                       Text="Hôm nay: 0 điểm AI"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       Margin="0,5,0,0" />
+                            <ProgressBar x:Name="AiUsageProgressBar"
+                                         Style="{StaticResource ModernProgressBarStyle}"
+                                         Minimum="0"
+                                         Maximum="250000"
+                                         Value="0"
+                                         Height="4"
+                                         Margin="0,7,0,0" />
+                            <TextBlock x:Name="AiUsageMetaText"
+                                       Text="Tổng: 0 lượt · 0 điểm AI"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextMuted}"
+                                       Margin="0,5,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -192,7 +307,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <Border Background="{DynamicResource AccentPrimary}" CornerRadius="6" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,6">
-                                <TextBlock Text="SPACED REPETITION · HÔM NAY" FontSize="10" FontWeight="Bold" Foreground="White" />
+                                <TextBlock Text="LỊCH ÔN TẬP · HÔM NAY" FontSize="10" FontWeight="Bold" Foreground="White" />
                             </Border>
                             <TextBlock x:Name="DueBannerTitle"
                                        Text="🔔 Bạn có từ chưa nhớ &amp; đến hạn ôn tập!"
@@ -203,13 +318,19 @@
                                        Foreground="{DynamicResource TextSecondary}"
                                        Margin="0,3,0,0" />
                         </StackPanel>
-                        <Button Grid.Column="1"
-                                Content="⚡ Bắt đầu ôn tập ngay"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                FontSize="13.5"
-                                Padding="18,10"
-                                VerticalAlignment="Center"
-                                Click="OnSmartReviewClick" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="🎯 Ôn 15 từ yếu"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    FontSize="13"
+                                    Padding="14,10"
+                                    Margin="0,0,10,0"
+                                    Click="OnQuickWeakStudyClick" />
+                            <Button Content="⚡ Bắt đầu ôn tập ngay"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    FontSize="13.5"
+                                    Padding="18,10"
+                                    Click="OnSmartReviewClick" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 
@@ -231,7 +352,7 @@
                     <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
                         <Grid>
                             <StackPanel>
-                                <TextBlock Text="ĐẾN HẠN ÔN (SRS)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock Text="ĐẾN HẠN ÔN LẠI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
                                 <TextBlock x:Name="StatDueText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" Margin="0,2,0,0" />
                                 <TextBlock Text="Từ đã nhớ tới lịch ôn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
@@ -354,12 +475,19 @@
                                            Foreground="{DynamicResource TextPrimary}"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
-                                <Button Content="✨ Nhập AI"
-                                        Style="{StaticResource PrimaryButtonStyle}"
-                                        Padding="12,6"
-                                        FontSize="12"
-                                        HorizontalAlignment="Right"
-                                        Click="OnGoToImportClick" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="+ Thêm thẻ"
+                                            Style="{StaticResource GhostButtonStyle}"
+                                            Padding="11,6"
+                                            FontSize="12"
+                                            Margin="0,0,8,0"
+                                            Click="OnCreateItemClick" />
+                                    <Button Content="✨ Nhập AI"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="12,6"
+                                            FontSize="12"
+                                            Click="OnGoToImportClick" />
+                                </StackPanel>
                             </Grid>
 
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -370,8 +498,14 @@
                 </Grid>
             </Grid>
 
+            <!-- 0. DASHBOARD VIEW -->
+            <views:DashboardView x:Name="DashboardView" Visibility="Collapsed" />
+
             <!-- 2. IMPORT AI VIEW -->
             <views:ImportAiView x:Name="ImportView" Visibility="Collapsed" />
+
+            <!-- 2.5 WRITING PRACTICE VIEW -->
+            <views:WritingPracticeView x:Name="WritingView" Visibility="Collapsed" />
 
             <!-- 3. STUDY ARENA VIEW -->
             <views:StudyArenaView x:Name="ArenaView" Visibility="Collapsed" />
@@ -384,6 +518,15 @@
 
             <!-- 3.6 CALENDAR VIEW -->
             <views:CalendarView x:Name="CalendarView" Visibility="Collapsed" />
+
+            <!-- 3.8 IMPORT / EXPORT VIEW -->
+            <views:ImportExportView x:Name="PortabilityView" Visibility="Collapsed" />
+
+            <!-- 3.9 USER GUIDE VIEW -->
+            <views:UserGuideView x:Name="GuideView" Visibility="Collapsed" />
+
+            <!-- 3.10 SUPPORT VIEW -->
+            <views:SupportView x:Name="SupportView" Visibility="Collapsed" />
 
             <!-- 4. SETTINGS VIEW (Segmented Sub-Tabs) -->
             <ScrollViewer x:Name="SettingsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -427,10 +570,12 @@
                                     <StackPanel>
                                         <TextBlock Text="Model AI" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
                                         <ComboBox x:Name="ModelComboBox" Style="{StaticResource ModernComboBoxStyle}" SelectedIndex="0" Margin="0,6,0,0">
+                                            <ComboBoxItem Content="gemini-3-flash-preview" />
+                                            <ComboBoxItem Content="gemini-flash-lite-latest" />
+                                            <ComboBoxItem Content="gemini-3.1-flash-lite-preview" />
+                                            <ComboBoxItem Content="gemini-3.5-flash-lite" />
                                             <ComboBoxItem Content="gemini-3.8-flash" />
                                             <ComboBoxItem Content="gemini-3.7-flash" />
-                                            <ComboBoxItem Content="gemini-3.6-flash" />
-                                            <ComboBoxItem Content="gemini-3.5-flash-lite" />
                                             <ComboBoxItem Content="gemini-flash-latest" />
                                         </ComboBox>
                                     </StackPanel>
@@ -670,6 +815,39 @@
                 <TextBlock x:Name="ToastText"
                            FontSize="13" FontWeight="SemiBold"
                            Foreground="{DynamicResource ToastSuccessFg}" />
+            </Border>
+        </Grid>
+
+        <!-- GLOBAL ACTION LOADING OVERLAY (Save / Delete / Sync) -->
+        <Grid x:Name="ActionLoadingOverlay"
+              Grid.Column="0"
+              Grid.ColumnSpan="2"
+              Panel.ZIndex="40"
+              Visibility="Collapsed"
+              Background="#44000000">
+            <Border Width="360"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="22,18"
+                    Effect="{StaticResource CardShadow}">
+                <StackPanel>
+                    <TextBlock x:Name="ActionLoadingText"
+                               Text="⏳ Đang lưu &amp; đồng bộ dữ liệu..."
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="0,0,0,12" />
+                    <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
+                                 IsIndeterminate="True"
+                                 Height="5" />
+                </StackPanel>
             </Border>
         </Grid>
 

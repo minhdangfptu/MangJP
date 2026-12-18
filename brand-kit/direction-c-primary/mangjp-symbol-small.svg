@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">MăngJP Symbol (Small Size Cut)</title>
+  <g id="symbol">
+    <path fill="#E11D48" d="M 72 20 H 184 A 52 52 0 0 1 236 72 V 184 A 52 52 0 0 1 184 236 H 72 A 52 52 0 0 1 20 184 V 72 A 52 52 0 0 1 72 20 Z"/>
+    <path fill="#FFFFFF" d="M 172 50 A 26 26 0 1 0 172.1 50 Z M 114 48 C 90 74 74 100 66 125 L 136 143 C 133 110 125 76 114 48 Z M 60 147 L 140 168 C 143 183 145 197 147 210 L 70 210 Q 58 210 58 198 C 58 180 59 163 60 147 Z"/>
+  </g>
+</svg>

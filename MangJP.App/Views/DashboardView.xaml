@@ -1,0 +1,170 @@
+<UserControl x:Class="MangJP.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,24">
+            <!-- Header Banner -->
+            <Border Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="20,16"
+                    Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="📊 Tổng quan học tập"
+                                   FontSize="18" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock x:Name="DashSyncStatusText"
+                                   Text="☁ Trạng thái đồng bộ: Đang kiểm tra..."
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="DashSyncNowBtn"
+                                Content="🔄 Đồng bộ ngay"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Margin="0,0,10,0"
+                                Click="OnSyncNowClick" />
+                        <Button x:Name="DashQuickWeakBtn"
+                                Content="🎯 Ôn nhanh 15 từ yếu"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="OnQuickWeakStudyClick" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 5 KPI Cards -->
+            <UniformGrid Columns="5" Margin="0,0,0,16">
+                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="14,12" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="CHUỖI HỌC TẬP" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock x:Name="KpiStreakText" Text="0 ngày" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" Margin="0,3,0,0" />
+                        <TextBlock Text="Duy trì mỗi ngày" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="14,12" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="LƯỢT ÔN HÔM NAY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock x:Name="KpiTodayText" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,3,0,0" />
+                        <TextBlock x:Name="KpiTodaySubText" Text="Tỷ lệ nhớ: --%" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="14,12" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="ĐÃ THUỘC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock x:Name="KpiMasteredText" Text="0 / 0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" Margin="0,3,0,0" />
+                        <TextBlock x:Name="KpiMasteredPctText" Text="0% kho từ vựng" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="14,12" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="CẦN ÔN / QUÊN" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock x:Name="KpiDueText" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DangerFg}" Margin="0,3,0,0" />
+                        <TextBlock x:Name="KpiDueSubText" Text="0 quên · 0 đến hạn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                        <TextBlock Text="MỨC DÙNG AI HÔM NAY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock x:Name="KpiAiTokensText" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InfoFg}" Margin="0,3,0,0" />
+                        <TextBlock x:Name="KpiAiReqsText" Text="0 lượt · Tổng 0" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Charts Row -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.45*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Daily Activity Bar Chart (7 / 14 / 30 days) -->
+                <Border Grid.Column="0"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="18">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="📈 Lịch sử lượt ôn &amp; thẻ mới" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock x:Name="TrendSubText" Text="Số lượt ôn tập (đỏ) và thẻ thêm mới (xanh) theo ngày" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="Range7Btn" Content="7 ngày" Style="{StaticResource MiniActionButtonStyle}" Tag="7" Click="OnRangeClick" Margin="0,0,5,0" />
+                                <Button x:Name="Range14Btn" Content="14 ngày" Style="{StaticResource MiniActionButtonStyle}" Tag="14" Click="OnRangeClick" Margin="0,0,5,0" />
+                                <Button x:Name="Range30Btn" Content="30 ngày" Style="{StaticResource MiniActionButtonStyle}" Tag="30" Click="OnRangeClick" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid x:Name="TrendChartGrid" Height="175" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 7-Day Due Forecast -->
+                <Border Grid.Column="2"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="⏰ Dự báo thẻ đến hạn (7 ngày)" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Số thẻ sắp tới lịch ôn lại mỗi ngày" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,14" />
+                        <Grid x:Name="ForecastChartGrid" Height="175" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Bottom Breakdown & Weak Words -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="1.2*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Category & Mastery Breakdown -->
+                <Border Grid.Column="0"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="🗂 Phân bố kho thẻ &amp; Trạng thái" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12" />
+                        <StackPanel x:Name="BreakdownPanel" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Weak Cards List -->
+                <Border Grid.Column="2"
+                        Background="{DynamicResource BgCard}"
+                        BorderBrush="{DynamicResource BorderDivider}"
+                        BorderThickness="0.75"
+                        CornerRadius="16"
+                        Padding="18">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="🔴 Top từ hay quên / cần ôn gấp" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="Ưu tiên các từ hay sai, chưa nhớ hoặc đến hạn" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <Button Content="⚡ Ôn tất cả yếu" Style="{StaticResource MiniActionButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnQuickWeakStudyClick" />
+                        </Grid>
+                        <StackPanel x:Name="WeakItemsPanel" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

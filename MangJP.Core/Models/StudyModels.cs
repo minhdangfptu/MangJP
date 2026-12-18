@@ -110,7 +110,7 @@ public sealed class StudyDeck
 public sealed class AppSettings
 {
     public string GeminiApiKey { get; set; } = "AQ.Ab8RN6J5hGNEoTI7JmB-4GB_rNoA8sk5QjGMTFsNnPH6YVK_yQ";
-    public string GeminiModel { get; set; } = "gemini-3.8-flash";
+    public string GeminiModel { get; set; } = "gemini-3-flash-preview";
     public string MongoConnectionString { get; set; } = "mongodb+srv://<db_username>:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/";
     public string MongoDatabaseName { get; set; } = "HocNhatCungMangJP";
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
@@ -148,7 +148,50 @@ public sealed class AppSettings
 
     // Post-install MongoDB sync prompt tracking
     public string LastPromptedMongoVersion { get; set; } = string.Empty;
+    public bool MigratedFrom38Flash { get; set; } = false;
     public string ResendFromEmail { get; set; } = "MangJP <onboarding@resend.dev>";
+
+    // AI Usage Tracking (local daily & lifetime stats)
+    public string AiUsageDate { get; set; } = string.Empty;
+    public int AiRequestsToday { get; set; }
+    public long AiPromptTokensToday { get; set; }
+    public long AiOutputTokensToday { get; set; }
+    public long AiTotalTokensToday { get; set; }
+    public int AiTotalRequestsAllTime { get; set; }
+    public long AiTotalTokensAllTime { get; set; }
+
+    public bool EnsureAiUsageDate(DateTime? now = null)
+    {
+        string todayKey = (now ?? DateTime.Today).ToString("yyyy-MM-dd");
+        if (AiUsageDate == todayKey)
+            return false;
+
+        AiUsageDate = todayKey;
+        AiRequestsToday = 0;
+        AiPromptTokensToday = 0;
+        AiOutputTokensToday = 0;
+        AiTotalTokensToday = 0;
+        return true;
+    }
+
+    public void RecordAiUsage(AiTokenUsage usage, DateTime? now = null)
+    {
+        EnsureAiUsageDate(now);
+        int total = usage.TotalTokens > 0 ? usage.TotalTokens : usage.PromptTokens + usage.OutputTokens;
+        AiRequestsToday++;
+        AiPromptTokensToday += Math.Max(0, usage.PromptTokens);
+        AiOutputTokensToday += Math.Max(0, usage.OutputTokens);
+        AiTotalTokensToday += Math.Max(0, total);
+        AiTotalRequestsAllTime++;
+        AiTotalTokensAllTime += Math.Max(0, total);
+    }
+}
+
+public sealed class AiTokenUsage
+{
+    public int PromptTokens { get; set; }
+    public int OutputTokens { get; set; }
+    public int TotalTokens { get; set; }
 }
 
 public sealed class UserAccount
@@ -182,11 +225,19 @@ public sealed class LessonNote
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }
 
+public sealed class StudyDayLog
+{
+    public string Date { get; set; } = string.Empty;
+    public int ReviewCount { get; set; }
+    public int CorrectCount { get; set; }
+}
+
 public sealed class MangJpDatabase
 {
     public List<StudyDeck> Decks { get; set; } = [];
     public List<StudyItem> Items { get; set; } = [];
     public List<LessonNote> LessonNotes { get; set; } = [];
+    public List<StudyDayLog> StudyLogs { get; set; } = [];
     public int DailyStreak { get; set; }
     public DateTime? LastStudyDate { get; set; }
     public int TotalReviewsToday { get; set; }

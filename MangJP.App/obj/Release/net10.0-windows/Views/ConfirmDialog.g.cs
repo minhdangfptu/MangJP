@@ -76,7 +76,7 @@ namespace MangJP.App.Views {
                 return;
             }
             _contentLoaded = true;
-            System.Uri resourceLocater = new System.Uri("/MangJP;component/views/confirmdialog.xaml", System.UriKind.Relative);
+            System.Uri resourceLocater = new System.Uri("/MangJP;V1.9.21.0;component/views/confirmdialog.xaml", System.UriKind.Relative);
             
             #line 1 "..\..\..\..\Views\ConfirmDialog.xaml"
             System.Windows.Application.LoadComponent(this, resourceLocater);

@@ -10,13 +10,14 @@
 using System;
 using System.Reflection;
 
-[assembly: System.Reflection.AssemblyCompanyAttribute("MangJP")]
+[assembly: System.Reflection.AssemblyCompanyAttribute("Măng Định Ecosystems")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
-[assembly: System.Reflection.AssemblyFileVersionAttribute("1.4.2.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.4.2+ec4f3e9dbbfaed14400e56498ede04a746131502")]
-[assembly: System.Reflection.AssemblyProductAttribute("MangJP")]
-[assembly: System.Reflection.AssemblyTitleAttribute("MangJP")]
-[assembly: System.Reflection.AssemblyVersionAttribute("1.4.2.0")]
+[assembly: System.Reflection.AssemblyDescriptionAttribute("Phần mềm học tiếng Nhật thông minh")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("1.9.21.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("MDJP_Ver_1.9.21")]
+[assembly: System.Reflection.AssemblyProductAttribute("MăngJP")]
+[assembly: System.Reflection.AssemblyTitleAttribute("MăngJP")]
+[assembly: System.Reflection.AssemblyVersionAttribute("1.9.21.0")]
 [assembly: System.Runtime.Versioning.TargetPlatformAttribute("Windows7.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatformAttribute("Windows7.0")]
 

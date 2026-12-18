@@ -382,7 +382,6 @@ public partial class CalendarView : UserControl
             ResetQuickForm();
 
         OnDeleteNoteRequested?.Invoke(note);
-        ShowToast?.Invoke("Đã xóa buổi học khỏi lịch.", true);
     }
 
     private async void OnQuickAddSessionClick(object sender, RoutedEventArgs e)

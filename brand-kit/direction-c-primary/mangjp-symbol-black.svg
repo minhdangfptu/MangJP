@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">MăngJP Symbol (Monochrome Black)</title>
+  <path id="symbol" fill="#161616" fill-rule="evenodd" d="M 72 20 H 184 A 52 52 0 0 1 236 72 V 184 A 52 52 0 0 1 184 236 H 72 A 52 52 0 0 1 20 184 V 72 A 52 52 0 0 1 72 20 Z M 172 52 A 24 24 0 1 0 172.1 52 Z M 114 48 C 90 74 74 102 66 128 L 136 146 C 133 112 125 78 114 48 Z M 62 144 L 139 164 C 142 180 144 196 146 210 L 70 210 Q 58 210 58 198 C 59 178 60 160 62 144 Z"/>
+</svg>

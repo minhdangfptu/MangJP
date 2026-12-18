@@ -45,6 +45,7 @@
             <StackPanel x:Name="ModeButtonsPanel" Grid.Column="1" Orientation="Horizontal">
                 <Button x:Name="ModeFlashcardBtn" Content="🃏 Flashcard" Style="{StaticResource MiniActionButtonStyle}" Tag="Flashcard" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeMcBtn" Content="🔘 Trắc nghiệm" Style="{StaticResource MiniActionButtonStyle}" Tag="MultipleChoice" Click="OnModeSwitchClick" Margin="0,0,5,0" />
+                <Button x:Name="ModeListeningBtn" Content="🎧 Nghe hiểu" Style="{StaticResource MiniActionButtonStyle}" Tag="Listening" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeWrittenBtn" Content="✍ Điền từ" Style="{StaticResource MiniActionButtonStyle}" Tag="Written" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeCombinedBtn" Content="⚡ Kết hợp" Style="{StaticResource MiniActionButtonStyle}" Tag="Combined" Click="OnModeSwitchClick" Margin="0,0,5,0" />
                 <Button x:Name="ModeMatchBtn" Content="🎮 Ghép thẻ" Style="{StaticResource MiniActionButtonStyle}" Tag="Match" Click="OnModeSwitchClick" Margin="0,0,5,0" />
@@ -101,12 +102,17 @@
                                        Foreground="{DynamicResource TextSecondary}"
                                        Margin="0,4,0,0" />
                         </StackPanel>
-                        <Button x:Name="ReviewAllDueBtn"
-                                Grid.Column="1"
-                                Content="⚡ Ôn tất cả từ đến hạn"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                VerticalAlignment="Center"
-                                Click="OnReviewAllDueClick" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="QuickWeakStudyBtn"
+                                    Content="🎯 Ôn 15 từ yếu"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    Click="OnQuickWeakStudyClick" />
+                            <Button x:Name="ReviewAllDueBtn"
+                                    Content="⚡ Ôn tất cả từ đến hạn"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="OnReviewAllDueClick" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 
@@ -228,7 +234,10 @@
                             <Border Background="{DynamicResource AccentSoftBg}" CornerRadius="8" Padding="9,3" HorizontalAlignment="Left">
                                 <TextBlock x:Name="FcTypeBadge" Text="Từ vựng" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftFg}" />
                             </Border>
-                            <Button Content="🔊 Phát âm" Style="{StaticResource MiniActionButtonStyle}" HorizontalAlignment="Right" Click="OnSpeakCurrentClick" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="FcReadingToggleBtn" Content="あ Cách đọc (R)" Style="{StaticResource MiniActionButtonStyle}" Margin="0,0,6,0" Click="OnToggleFlashcardReadingClick" ToolTip="Ẩn/hiện cách đọc Hiragana (Phím R)" />
+                                <Button Content="🔊 Phát âm" Style="{StaticResource MiniActionButtonStyle}" Click="OnSpeakCurrentClick" />
+                            </StackPanel>
                         </Grid>
 
                         <!-- Front / Back Content -->
@@ -378,11 +387,23 @@
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0">
-                            <TextBlock x:Name="McStageLabel" Text="Chọn nghĩa đúng" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftFg}" />
-                            <Button Content="🔊 Nghe" Style="{StaticResource MiniActionButtonStyle}" HorizontalAlignment="Right" Click="OnSpeakCurrentClick" />
+                            <TextBlock x:Name="McStageLabel" Text="Chọn nghĩa đúng" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftFg}" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="McListeningHintBtn" Content="👁 Hiện chữ gợi ý" Style="{StaticResource MiniActionButtonStyle}" Visibility="Collapsed" Margin="0,0,6,0" Click="OnListeningHintClick" />
+                                <Button Content="🔊 Nghe" Style="{StaticResource MiniActionButtonStyle}" Click="OnSpeakCurrentClick" />
+                            </StackPanel>
                         </Grid>
 
                         <StackPanel Grid.Row="1" Margin="0,12,0,18" HorizontalAlignment="Center">
+                            <Button x:Name="McBigListenBtn"
+                                    Content="🎧 Bấm để nghe phát âm (Space)"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    FontSize="15"
+                                    Padding="24,14"
+                                    Visibility="Collapsed"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,0,8"
+                                    Click="OnSpeakCurrentClick" />
                             <TextBlock x:Name="McPromptText" Text="覚える" FontSize="36" FontWeight="Bold" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" />
                             <TextBlock x:Name="McSubPromptText" Text="おぼえる" FontSize="16" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                         </StackPanel>

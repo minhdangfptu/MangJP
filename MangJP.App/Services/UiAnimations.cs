@@ -16,6 +16,7 @@ public static class UiAnimations
 
         var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = EaseOut };
         var slide = new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(240)) { EasingFunction = EaseOut };
+        slide.Completed += (_, _) => element.RenderTransform = Transform.Identity;
 
         element.BeginAnimation(UIElement.OpacityProperty, fade);
         translate.BeginAnimation(TranslateTransform.YProperty, slide);

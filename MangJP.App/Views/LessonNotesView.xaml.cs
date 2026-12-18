@@ -9,13 +9,16 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MangJP.App.Services;
 using MangJP.Core.Models;
 using MangJP.Core.Services;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
+using ContextMenu = System.Windows.Controls.ContextMenu;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using MenuItem = System.Windows.Controls.MenuItem;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace MangJP.App.Views;
@@ -30,11 +33,40 @@ public partial class LessonNotesView : UserControl
     public Action<LessonNote>? OnSaveNoteRequested { get; set; }
     public Action<LessonNote>? OnDeleteNoteRequested { get; set; }
     public Action<string>? OnSendTextToAiRequested { get; set; }
+    public Action<string>? OnLookupDictionaryRequested { get; set; }
+    public Action<AiTokenUsage>? OnAiUsageRecorded { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
 
     public LessonNotesView()
     {
         InitializeComponent();
+        SetupRichEditorContextMenu();
+    }
+
+    private void SetupRichEditorContextMenu()
+    {
+        var menu = new ContextMenu();
+        var lookupItem = new MenuItem { Header = "📖 Tra từ đang chọn trong Từ điển" };
+        lookupItem.Click += (_, _) =>
+        {
+            string selected = NoteRichBox.Selection.Text.Trim();
+            if (string.IsNullOrWhiteSpace(selected))
+            {
+                ShowToast?.Invoke("Hãy bôi đen 1 từ tiếng Nhật trước khi tra.", false);
+                return;
+            }
+            OnLookupDictionaryRequested?.Invoke(selected);
+        };
+        var aiItem = new MenuItem { Header = "✨ Gửi đoạn đang chọn sang Nhập AI" };
+        aiItem.Click += (_, _) =>
+        {
+            string selected = NoteRichBox.Selection.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(selected))
+                OnSendTextToAiRequested?.Invoke(selected);
+        };
+        menu.Items.Add(lookupItem);
+        menu.Items.Add(aiItem);
+        NoteRichBox.ContextMenu = menu;
     }
 
     public void LoadNotes(List<LessonNote> notes)
@@ -255,7 +287,6 @@ public partial class LessonNotesView : UserControl
 
         OnSaveNoteRequested?.Invoke(_current);
         RenderList();
-        ShowToast?.Invoke("✅ Đã lưu ghi chép bài học!", true);
     }
 
     private void OnDeleteNoteClick(object sender, RoutedEventArgs e)
@@ -272,7 +303,6 @@ public partial class LessonNotesView : UserControl
         var toDelete = _current;
         _current = null;
         OnDeleteNoteRequested?.Invoke(toDelete);
-        ShowToast?.Invoke("Đã xóa ghi chép bài học.", true);
     }
 
     private void OnOpenYtClick(object sender, RoutedEventArgs e)
@@ -589,11 +619,15 @@ public partial class LessonNotesView : UserControl
 
         try
         {
-            var (ok, text, err) = await _gemini.ExtractNoteFromImageAsync(
+            var (optBytes, optMime) = ImageOptimizer.OptimizeForAi(bytes, mime);
+            var (ok, text, err, usage) = await _gemini.ExtractNoteFromImageAsync(
                 settings.GeminiApiKey,
                 settings.GeminiModel,
-                bytes,
-                mime);
+                optBytes,
+                optMime);
+
+            if (usage != null)
+                OnAiUsageRecorded?.Invoke(usage);
 
             if (!ok)
             {

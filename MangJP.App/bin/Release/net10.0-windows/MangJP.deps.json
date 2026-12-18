@@ -6,9 +6,9 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v10.0": {
-      "MangJP/1.4.2": {
+      "MangJP/1.9.21": {
         "dependencies": {
-          "MangJP.Core": "1.0.0"
+          "MangJP.Core": "1.9.21"
         },
         "runtime": {
           "MangJP.dll": {}
@@ -78,21 +78,21 @@
           }
         }
       },
-      "MangJP.Core/1.0.0": {
+      "MangJP.Core/1.9.21": {
         "dependencies": {
           "MongoDB.Driver": "3.14.1"
         },
         "runtime": {
           "MangJP.Core.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
+            "assemblyVersion": "1.9.21.0",
+            "fileVersion": "1.9.21.0"
           }
         }
       }
     }
   },
   "libraries": {
-    "MangJP/1.4.2": {
+    "MangJP/1.9.21": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
@@ -146,7 +146,7 @@
       "path": "zstdsharp.port/0.7.3",
       "hashPath": "zstdsharp.port.0.7.3.nupkg.sha512"
     },
-    "MangJP.Core/1.0.0": {
+    "MangJP.Core/1.9.21": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

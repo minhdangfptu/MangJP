@@ -11,12 +11,14 @@ using MangJP.Core.Models;
 using MangJP.Core.Services;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using MenuItem = System.Windows.Controls.MenuItem;
 
 namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.8.1";
+    private const string CurrentAppVersion = "MDJP_Ver_1.9.21";
     private readonly DatabaseStore _store;
     private readonly GoogleCalendarService _gcal = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
@@ -29,6 +31,7 @@ public partial class MainWindow : Window
     private bool _allowRealClose;
     private bool _isSidebarCollapsed;
     private bool _isLoadingSettings;
+    private bool _isSavingAction;
 
     public MainWindow(DatabaseStore store, MangJpDatabase? preloadedDb = null)
     {
@@ -45,6 +48,7 @@ public partial class MainWindow : Window
         ImportView.GetExistingItems = () => _db.Items;
         ImportView.ShowToast = ShowToast;
         ImportView.OnDeckSaved = HandleDeckSaved;
+        ImportView.OnAiUsageRecorded = HandleAiUsageRecorded;
 
         DictionaryView.GetSettings = () => _settings;
         DictionaryView.GetExistingItems = () => _db.Items;
@@ -61,12 +65,33 @@ public partial class MainWindow : Window
         NotesView.ShowToast = ShowToast;
         NotesView.OnSaveNoteRequested = HandleSaveLessonNote;
         NotesView.OnDeleteNoteRequested = HandleDeleteLessonNote;
+        NotesView.OnAiUsageRecorded = HandleAiUsageRecorded;
+        NotesView.OnLookupDictionaryRequested = LookupTermInDictionary;
         NotesView.OnSendTextToAiRequested = text =>
         {
             ImportView.LoadTextForAi(text);
             SwitchTab("Import");
             ShowToast("✨ Đã chuyển nội dung ghi chép sang Nhập AI!", true);
         };
+
+        DashboardView.OnSyncNowRequested = async () => await SyncNowAsync();
+        DashboardView.OnStartWeakStudyRequested = StartWeakItemsSession;
+
+        PortabilityView.ShowToast = ShowToast;
+        PortabilityView.OnImportRowsRequested = HandleImportRowsAsync;
+        PortabilityView.OnImportBackupRequested = HandleImportBackupAsync;
+
+        GuideView.OnNavigateToTab = tab =>
+        {
+            if (tab == "SmartReview") OpenSmartReview();
+            else SwitchTab(tab);
+        };
+
+        SupportView.ShowToast = ShowToast;
+        SupportView.OnReplayTourRequested = () => OnboardingView.StartTour(_settings.GeminiApiKey);
+        SupportView.OnOpenGuideRequested = () => SwitchTab("Guide");
+        SupportView.OnTestMongoRequested = () => _store.TestMongoConnectionAsync(_settings.MongoConnectionString, _settings.MongoDatabaseName);
+        SupportView.OnSubmitTicketRequested = (cat, title, desc, diag) => _store.SubmitSupportTicketAsync(_settings, cat, title, desc, diag);
 
         CalendarView.ShowToast = ShowToast;
         CalendarView.OnAddOrUpdateNoteRequested = HandleCalendarNoteUpsert;
@@ -143,6 +168,9 @@ public partial class MainWindow : Window
     {
         _db = preloadedDb ?? _store.LoadDatabase();
         _settings = _store.LoadSettings();
+        if (_settings.EnsureAiUsageDate())
+            _store.SaveSettings(_settings);
+        RefreshAiUsageCard();
 
         _isLoadingSettings = true;
         try
@@ -168,7 +196,8 @@ public partial class MainWindow : Window
             ResendApiKeyBox.Text = _settings.ResendApiKey;
             ResendFromBox.Text = _settings.ResendFromEmail;
             SettingsGoogleStatusText.Text = GoogleCalendarService.IsConnected(_settings) ? "✅ Đã kết nối Google Calendar" : "⚪ Chưa kết nối";
-            HeaderSyncText.Text = _store.IsCloudConnected ? "☁ MongoDB Atlas" : "💾 Cục bộ";
+            HeaderSyncText.Text = _store.IsCloudConnected ? "☁ Đã lưu trực tuyến" : "💾 Lưu trên máy";
+            UpdateSyncBadgeUi();
             UpdateAuthUi();
         }
         finally
@@ -206,19 +235,44 @@ public partial class MainWindow : Window
         if (summary.TotalDueCount > 0)
         {
             DueBanner.Visibility = Visibility.Visible;
-            DueBannerTitle.Text = $"🔔 Bạn có {summary.ForgottenCount} từ chưa nhớ & {summary.MemorizedDueCount} từ đến hạn ôn (SRS)!";
-            DueBannerSub.Text = "Hệ thống Spaced Repetition tự động ưu tiên các từ hay quên trước.";
+            DueBannerTitle.Text = $"🔔 Bạn có {summary.ForgottenCount} từ chưa nhớ & {summary.MemorizedDueCount} từ đến hạn ôn lại!";
+            DueBannerSub.Text = "Hệ thống ôn tập thông minh tự động ưu tiên các từ hay quên trước.";
         }
         else
         {
             DueBanner.Visibility = Visibility.Collapsed;
         }
 
+        UpdateSyncBadgeUi();
         UpdateFilterChips();
         RenderDecksList();
         RenderItemsList();
         NotesView.LoadNotes(_db.LessonNotes);
         CalendarView.LoadData(_db.LessonNotes, _settings);
+        DashboardView.LoadData(_db, _settings, _store.IsCloudConnected, _store.LastSyncMessage);
+        WritingView.LoadData(_db.Decks, _db.Items);
+        PortabilityView.LoadData(_db);
+        SupportView.LoadData(CurrentAppVersion, _db, _settings, _store.IsCloudConnected, _store.LastSyncMessage);
+    }
+
+    private void UpdateSyncBadgeUi()
+    {
+        bool loggedIn = !string.IsNullOrWhiteSpace(_settings.CurrentUsername);
+        if (!loggedIn)
+        {
+            HeaderSyncText.Text = "💾 Lưu trên máy (Khách)";
+            HeaderSyncText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+        }
+        else if (_store.IsCloudConnected)
+        {
+            HeaderSyncText.Text = "☁ Đã lưu trực tuyến";
+            HeaderSyncText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
+        }
+        else
+        {
+            HeaderSyncText.Text = "⚠ Chưa đồng bộ trực tuyến";
+            HeaderSyncText.SetResourceReference(TextBlock.ForegroundProperty, "WarningFg");
+        }
     }
 
     private void RenderDecksList()
@@ -341,7 +395,7 @@ public partial class MainWindow : Window
 
             string sub = $"🔴 {forgotten} chưa nhớ  ·  🟡 {due} đến hạn  ·  {deck.CreatedAt:dd/MM/yyyy}";
             if (deck.BestMatchSeconds is double best)
-                sub += $"  ·  🏆 Match: {best:F1}s";
+                sub += $"  ·  🏆 Ghép thẻ: {best:F1}s";
 
             stack.Children.Add(new TextBlock
             {
@@ -385,9 +439,11 @@ public partial class MainWindow : Window
             var actions = new WrapPanel();
             actions.Children.Add(CreateDeckActionBtn("🃏 Flashcard", () => StartDeckStudy(deck, StudyMode.Flashcard)));
             actions.Children.Add(CreateDeckActionBtn("🔘 Trắc nghiệm", () => StartDeckStudy(deck, StudyMode.MultipleChoice)));
+            actions.Children.Add(CreateDeckActionBtn("🎧 Nghe", () => StartDeckStudy(deck, StudyMode.Listening)));
             actions.Children.Add(CreateDeckActionBtn("✍ Điền từ", () => StartDeckStudy(deck, StudyMode.Written)));
             actions.Children.Add(CreateDeckActionBtn("⚡ Kết hợp", () => StartDeckStudy(deck, StudyMode.Combined)));
             actions.Children.Add(CreateDeckActionBtn("🎮 Ghép thẻ", () => StartDeckStudy(deck, StudyMode.Match)));
+            actions.Children.Add(CreateDeckActionBtn("🔀 Gộp", () => MergeDeck(deck)));
             actions.Children.Add(CreateDeckActionBtn("✏ Sửa", () => EditDeck(deck)));
             actions.Children.Add(CreateDeckActionBtn("🗑", () => DeleteDeck(deck)));
 
@@ -496,17 +552,40 @@ public partial class MainWindow : Window
             var right = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             right.Children.Add(CreateStatusBadge(item, now));
 
-            var speakBtn = new Button { Content = "🔊", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(6, 0, 4, 0) };
+            var speakBtn = new Button { Content = "🔊", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(6, 0, 4, 0), ToolTip = "Phát âm" };
             speakBtn.Click += (_, _) => JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(item.Reading) ? item.Term : item.Reading);
             right.Children.Add(speakBtn);
 
-            var editBtn = new Button { Content = "✏", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 4, 0) };
+            var dictBtn = new Button { Content = "📖", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 4, 0), ToolTip = "Tra từ điển Nhật - Việt" };
+            dictBtn.Click += (_, _) => LookupTermInDictionary(item.Term);
+            right.Children.Add(dictBtn);
+
+            var moveBtn = new Button { Content = "📦", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển / Sao chép sang bộ khác" };
+            moveBtn.Click += (_, _) => MoveOrCopyItem(item);
+            right.Children.Add(moveBtn);
+
+            var editBtn = new Button { Content = "✏", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 4, 0), ToolTip = "Sửa thẻ" };
             editBtn.Click += (_, _) => EditItem(item);
             right.Children.Add(editBtn);
 
-            var delBtn = new Button { Content = "✕", Style = (Style)FindResource("MiniActionButtonStyle") };
+            var delBtn = new Button { Content = "✕", Style = (Style)FindResource("MiniActionButtonStyle"), ToolTip = "Xóa thẻ" };
             delBtn.Click += (_, _) => DeleteItem(item);
             right.Children.Add(delBtn);
+
+            var ctx = new ContextMenu();
+            var mDict = new MenuItem { Header = "📖 Tra từ điển Nhật - Việt" };
+            mDict.Click += (_, _) => LookupTermInDictionary(item.Term);
+            var mMove = new MenuItem { Header = "📦 Chuyển / Sao chép sang bộ khác" };
+            mMove.Click += (_, _) => MoveOrCopyItem(item);
+            var mEdit = new MenuItem { Header = "✏ Sửa thẻ" };
+            mEdit.Click += (_, _) => EditItem(item);
+            var mDel = new MenuItem { Header = "🗑 Xóa thẻ" };
+            mDel.Click += (_, _) => DeleteItem(item);
+            ctx.Items.Add(mDict);
+            ctx.Items.Add(mMove);
+            ctx.Items.Add(mEdit);
+            ctx.Items.Add(mDel);
+            row.ContextMenu = ctx;
 
             Grid.SetColumn(right, 1);
             grid.Children.Add(right);
@@ -553,7 +632,35 @@ public partial class MainWindow : Window
         ArenaView.StartSession(deck.Title, deck, items, mode);
     }
 
-    private void HandleDeckSaved(string? existingDeckId, string title, DeckCategory category, List<StudyItem> items)
+    private void HandleAiUsageRecorded(AiTokenUsage usage)
+    {
+        _settings.RecordAiUsage(usage);
+        _store.SaveSettings(_settings);
+        RefreshAiUsageCard();
+    }
+
+    private void RefreshAiUsageCard()
+    {
+        _settings.EnsureAiUsageDate();
+        const double dailySoftBudget = 250000d;
+        AiUsageRequestsText.Text = $"{_settings.AiRequestsToday} lượt";
+        AiUsageTokensText.Text = _settings.AiTotalTokensToday > 0
+            ? $"Hôm nay: {FormatTokenCount(_settings.AiTotalTokensToday)} (Gửi {FormatTokenCount(_settings.AiPromptTokensToday)} · Trả về {FormatTokenCount(_settings.AiOutputTokensToday)})"
+            : "Hôm nay: 0 điểm AI";
+        AiUsageProgressBar.Maximum = dailySoftBudget;
+        AiUsageProgressBar.Value = Math.Min(dailySoftBudget, _settings.AiTotalTokensToday);
+        double pct = Math.Min(100, _settings.AiTotalTokensToday * 100.0 / dailySoftBudget);
+        AiUsageMetaText.Text = $"Tổng: {_settings.AiTotalRequestsAllTime} lượt · {FormatTokenCount(_settings.AiTotalTokensAllTime)} ({pct:0.#}%)";
+    }
+
+    private static string FormatTokenCount(long tokens) => tokens switch
+    {
+        >= 1_000_000 => $"{tokens / 1_000_000.0:0.##}M",
+        >= 1_000 => $"{tokens / 1_000.0:0.#}K",
+        _ => tokens.ToString()
+    };
+
+    private async void HandleDeckSaved(string? existingDeckId, string title, DeckCategory category, List<StudyItem> items)
     {
         var (uniqueItems, duplicateItems) = StudyItemDeduplicator.FilterDuplicates(items, _db.Items);
         if (uniqueItems.Count == 0)
@@ -562,33 +669,36 @@ public partial class MainWindow : Window
             return;
         }
 
-        StudyDeck? deck = existingDeckId != null ? _db.Decks.FirstOrDefault(d => d.Id == existingDeckId) : null;
-        bool isNew = deck == null;
-        if (deck == null)
+        await RunWithScreenProgressAsync("💾 Đang lưu bộ thẻ & đồng bộ...", async () =>
         {
-            deck = new StudyDeck { Title = title, Category = category, CreatedAt = DateTime.Now };
-            _db.Decks.Add(deck);
-        }
+            StudyDeck? deck = existingDeckId != null ? _db.Decks.FirstOrDefault(d => d.Id == existingDeckId) : null;
+            bool isNew = deck == null;
+            if (deck == null)
+            {
+                deck = new StudyDeck { Title = title, Category = category, CreatedAt = DateTime.Now };
+                _db.Decks.Add(deck);
+            }
 
-        foreach (var item in uniqueItems)
-        {
-            item.DeckId = deck.Id;
-            item.CreatedAt = DateTime.Now;
-            _db.Items.Add(item);
-        }
-        _store.SaveDatabase(_db);
+            foreach (var item in uniqueItems)
+            {
+                item.DeckId = deck.Id;
+                item.CreatedAt = DateTime.Now;
+                _db.Items.Add(item);
+            }
+            await _store.SaveDatabaseAsync(_db);
 
-        _selectedDeckId = deck.Id;
-        RefreshDashboard();
-        ImportView.SetExistingDecks(_db.Decks);
-        SwitchTab("Library");
-        string skippedNote = duplicateItems.Count > 0 ? $" (bỏ qua {duplicateItems.Count} từ trùng)" : "";
-        ShowToast(isNew
-            ? $"✅ Đã lưu bộ '{deck.Title}' với {uniqueItems.Count} thẻ{skippedNote}!"
-            : $"✅ Đã thêm {uniqueItems.Count} thẻ vào bộ '{deck.Title}'{skippedNote}!", true);
+            _selectedDeckId = deck.Id;
+            RefreshDashboard();
+            ImportView.SetExistingDecks(_db.Decks);
+            SwitchTab("Library");
+            string skippedNote = duplicateItems.Count > 0 ? $" (bỏ qua {duplicateItems.Count} từ trùng)" : "";
+            ShowToast(isNew
+                ? $"✅ Đã lưu bộ '{deck.Title}' với {uniqueItems.Count} thẻ{skippedNote}!"
+                : $"✅ Đã thêm {uniqueItems.Count} thẻ vào bộ '{deck.Title}'{skippedNote}!", true);
+        });
     }
 
-    private void HandleDictionaryWordSaved(StudyItem item, string? existingDeckId, string? newDeckTitle)
+    private async void HandleDictionaryWordSaved(StudyItem item, string? existingDeckId, string? newDeckTitle)
     {
         var (uniqueItems, _) = StudyItemDeduplicator.FilterDuplicates([item], _db.Items);
         if (uniqueItems.Count == 0)
@@ -597,56 +707,59 @@ public partial class MainWindow : Window
             return;
         }
 
-        StudyDeck? deck = existingDeckId != null ? _db.Decks.FirstOrDefault(d => d.Id == existingDeckId) : null;
-        if (deck == null && !string.IsNullOrWhiteSpace(newDeckTitle))
+        await RunWithScreenProgressAsync($"💾 Đang lưu \"{item.Term}\"...", async () =>
         {
-            deck = _db.Decks.FirstOrDefault(d => string.Equals(d.Title, newDeckTitle, StringComparison.OrdinalIgnoreCase));
+            StudyDeck? deck = existingDeckId != null ? _db.Decks.FirstOrDefault(d => d.Id == existingDeckId) : null;
+            if (deck == null && !string.IsNullOrWhiteSpace(newDeckTitle))
+            {
+                deck = _db.Decks.FirstOrDefault(d => string.Equals(d.Title, newDeckTitle, StringComparison.OrdinalIgnoreCase));
+                if (deck == null)
+                {
+                    deck = new StudyDeck { Title = newDeckTitle.Trim(), CreatedAt = DateTime.Now };
+                    _db.Decks.Add(deck);
+                }
+            }
             if (deck == null)
             {
-                deck = new StudyDeck { Title = newDeckTitle.Trim(), CreatedAt = DateTime.Now };
-                _db.Decks.Add(deck);
-            }
-        }
-        if (deck == null)
-        {
-            var todayNote = _db.LessonNotes.FirstOrDefault(n => n.StudyDate.Date == DateTime.Today);
-            string targetTitle = todayNote != null
-                ? $"Buổi học: {(string.IsNullOrWhiteSpace(todayNote.Title) ? DateTime.Today.ToString("dd/MM/yyyy") : todayNote.Title)}"
-                : "📖 Từ điển đã lưu";
+                var todayNote = _db.LessonNotes.FirstOrDefault(n => n.StudyDate.Date == DateTime.Today);
+                string targetTitle = todayNote != null
+                    ? $"Buổi học: {(string.IsNullOrWhiteSpace(todayNote.Title) ? DateTime.Today.ToString("dd/MM/yyyy") : todayNote.Title)}"
+                    : "📖 Từ điển đã lưu";
 
-            deck = _db.Decks.FirstOrDefault(d => string.Equals(d.Title, targetTitle, StringComparison.OrdinalIgnoreCase));
-            if (deck == null)
+                deck = _db.Decks.FirstOrDefault(d => string.Equals(d.Title, targetTitle, StringComparison.OrdinalIgnoreCase));
+                if (deck == null)
+                {
+                    deck = new StudyDeck { Title = targetTitle, CreatedAt = DateTime.Now };
+                    _db.Decks.Add(deck);
+                }
+            }
+
+            var copy = new StudyItem
             {
-                deck = new StudyDeck { Title = targetTitle, CreatedAt = DateTime.Now };
-                _db.Decks.Add(deck);
-            }
-        }
-
-        var copy = new StudyItem
-        {
-            DeckId = deck.Id,
-            Type = item.Type,
-            Term = item.Term,
-            Reading = item.Reading,
-            Meaning = item.Meaning,
-            ExampleJp = item.ExampleJp,
-            ExampleVi = item.ExampleVi,
-            Note = item.Note,
-            CreatedAt = DateTime.Now
-        };
-        _db.Items.Add(copy);
-        _store.SaveDatabase(_db);
-        _selectedDeckId = deck.Id;
-        RefreshDashboard();
-        ImportView.SetExistingDecks(_db.Decks);
-        ShowToast($"💾 Đã lưu '{copy.Term}' vào '{deck.Title}'!", true);
+                DeckId = deck.Id,
+                Type = item.Type,
+                Term = item.Term,
+                Reading = item.Reading,
+                Meaning = item.Meaning,
+                ExampleJp = item.ExampleJp,
+                ExampleVi = item.ExampleVi,
+                Note = item.Note,
+                CreatedAt = DateTime.Now
+            };
+            _db.Items.Add(copy);
+            await _store.SaveDatabaseAsync(_db);
+            _selectedDeckId = deck.Id;
+            RefreshDashboard();
+            ImportView.SetExistingDecks(_db.Decks);
+            ShowToast($"💾 Đã lưu '{copy.Term}' vào '{deck.Title}'!", true);
+        });
     }
 
     private void HandleItemReviewed(StudyItem item, ReviewRating rating)
     {
         var now = DateTime.Now;
         SpacedRepetitionEngine.ApplyReview(item, rating, now);
-        SpacedRepetitionEngine.RecordStudyActivity(_db, now);
+        SpacedRepetitionEngine.RecordStudyActivity(_db, now, rating != ReviewRating.Again);
         RefreshDashboard();
 
         // Save locally immediately and sync to MongoDB Atlas asynchronously so UI never lags
@@ -672,7 +785,48 @@ public partial class MainWindow : Window
         RefreshDashboard();
     }
 
-    private void DeleteDeck(StudyDeck deck)
+    private async Task RunWithScreenProgressAsync(string message, Func<Task> work)
+    {
+        if (_isSavingAction) return;
+        _isSavingAction = true;
+        ActionLoadingText.Text = message;
+        ActionLoadingOverlay.Visibility = Visibility.Visible;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            ActionLoadingOverlay.Visibility = Visibility.Collapsed;
+            _isSavingAction = false;
+        }
+    }
+
+    private StackPanel CreateModalProgressSection(string message)
+    {
+        var box = new StackPanel
+        {
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 14, 0, 0)
+        };
+        box.Children.Add(new TextBlock
+        {
+            Text = message,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextSecondary"),
+            Margin = new Thickness(0, 0, 0, 6)
+        });
+        box.Children.Add(new System.Windows.Controls.ProgressBar
+        {
+            Style = (Style)FindResource("ModernProgressBarStyle"),
+            IsIndeterminate = true,
+            Height = 5
+        });
+        return box;
+    }
+
+    private async void DeleteDeck(StudyDeck deck)
     {
         int count = _db.Items.Count(i => i.DeckId == deck.Id);
         if (!Views.ConfirmDialog.Show(this, "Xác nhận xóa bộ từ",
@@ -680,13 +834,17 @@ public partial class MainWindow : Window
                 "Xóa bộ"))
             return;
 
-        _db.Decks.RemoveAll(d => d.Id == deck.Id);
-        _db.Items.RemoveAll(i => i.DeckId == deck.Id);
-        _store.SaveDatabase(_db);
-        if (_selectedDeckId == deck.Id)
-            _selectedDeckId = _db.Decks.FirstOrDefault()?.Id;
-        RefreshDashboard();
-        ShowToast($"Đã xóa bộ '{deck.Title}'.", true);
+        await RunWithScreenProgressAsync($"🗑 Đang xóa bộ \"{deck.Title}\"...", async () =>
+        {
+            _db.Decks.RemoveAll(d => d.Id == deck.Id);
+            _db.Items.RemoveAll(i => i.DeckId == deck.Id);
+            await _store.SaveDatabaseAsync(_db);
+            if (_selectedDeckId == deck.Id)
+                _selectedDeckId = _db.Decks.FirstOrDefault()?.Id;
+            RefreshDashboard();
+            ImportView.SetExistingDecks(_db.Decks);
+            ShowToast($"Đã xóa bộ '{deck.Title}'.", true);
+        });
     }
 
     private void OnCreateDeckClick(object sender, RoutedEventArgs e) => ShowDeckDialog(null);
@@ -748,50 +906,99 @@ public partial class MainWindow : Window
         var cancel = new Button { Content = "Hủy", Style = (Style)FindResource("GhostButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
         cancel.Click += (_, _) => dlg.Close();
         var save = new Button { Content = isNew ? "Tạo bộ thẻ" : "Lưu thay đổi", Style = (Style)FindResource("PrimaryButtonStyle") };
-        save.Click += (_, _) =>
+        var savingBox = CreateModalProgressSection(isNew ? "⏳ Đang tạo & đồng bộ bộ thẻ..." : "⏳ Đang lưu thay đổi & đồng bộ...");
+
+        bool isSaving = false;
+        dlg.Closing += (_, args) =>
         {
-            if (string.IsNullOrWhiteSpace(titleBox.Text)) return;
-            var chosenCategory = catCombo.SelectedIndex is >= 0 and <= 3
-                ? (DeckCategory)catCombo.SelectedIndex
-                : DeckCategory.Vocabulary;
+            if (isSaving) args.Cancel = true;
+        };
 
-            if (existingDeck == null)
+        save.Click += async (_, _) =>
+        {
+            if (isSaving || string.IsNullOrWhiteSpace(titleBox.Text)) return;
+            isSaving = true;
+            save.IsEnabled = false;
+            cancel.IsEnabled = false;
+            titleBox.IsEnabled = false;
+            catCombo.IsEnabled = false;
+            descBox.IsEnabled = false;
+            savingBox.Visibility = Visibility.Visible;
+
+            try
             {
-                var fresh = new StudyDeck
+                var chosenCategory = catCombo.SelectedIndex is >= 0 and <= 3
+                    ? (DeckCategory)catCombo.SelectedIndex
+                    : DeckCategory.Vocabulary;
+
+                if (existingDeck == null)
                 {
-                    Title = titleBox.Text.Trim(),
-                    Description = descBox.Text.Trim(),
-                    Category = chosenCategory,
-                    CreatedAt = DateTime.Now
-                };
-                _db.Decks.Add(fresh);
-                _selectedDeckId = fresh.Id;
-            }
-            else
-            {
-                existingDeck.Title = titleBox.Text.Trim();
-                existingDeck.Description = descBox.Text.Trim();
-                existingDeck.Category = chosenCategory;
-            }
+                    var fresh = new StudyDeck
+                    {
+                        Title = titleBox.Text.Trim(),
+                        Description = descBox.Text.Trim(),
+                        Category = chosenCategory,
+                        CreatedAt = DateTime.Now
+                    };
+                    _db.Decks.Add(fresh);
+                    _selectedDeckId = fresh.Id;
+                }
+                else
+                {
+                    existingDeck.Title = titleBox.Text.Trim();
+                    existingDeck.Description = descBox.Text.Trim();
+                    existingDeck.Category = chosenCategory;
+                }
 
-            _store.SaveDatabase(_db);
-            RefreshDashboard();
-            ShowToast(isNew ? "✅ Đã tạo bộ thẻ mới!" : "✅ Đã cập nhật bộ thẻ!", true);
-            dlg.Close();
+                await _store.SaveDatabaseAsync(_db);
+                RefreshDashboard();
+                ImportView.SetExistingDecks(_db.Decks);
+                ShowToast(isNew ? "✅ Đã tạo bộ thẻ mới!" : "✅ Đã cập nhật bộ thẻ!", true);
+                isSaving = false;
+                dlg.Close();
+            }
+            catch (Exception ex)
+            {
+                isSaving = false;
+                savingBox.Visibility = Visibility.Collapsed;
+                save.IsEnabled = true;
+                cancel.IsEnabled = true;
+                titleBox.IsEnabled = true;
+                catCombo.IsEnabled = true;
+                descBox.IsEnabled = true;
+                ShowToast($"Lỗi lưu bộ thẻ: {ex.Message}", false);
+            }
         };
         btns.Children.Add(cancel);
         btns.Children.Add(save);
         panel.Children.Add(btns);
+        panel.Children.Add(savingBox);
         dlg.Content = panel;
         dlg.ShowDialog();
     }
 
-    private void EditItem(StudyItem item)
+    private void OnCreateItemClick(object sender, RoutedEventArgs e)
     {
+        if (_db.Decks.Count == 0)
+        {
+            ShowToast("Hãy tạo ít nhất 1 bộ thẻ trước khi thêm thẻ.", false);
+            return;
+        }
+        if (_selectedDeckId == null || _db.Decks.All(d => d.Id != _selectedDeckId))
+            _selectedDeckId = _db.Decks[0].Id;
+
+        ShowItemDialog(null);
+    }
+
+    private void EditItem(StudyItem item) => ShowItemDialog(item);
+
+    private void ShowItemDialog(StudyItem? existingItem)
+    {
+        bool isNew = existingItem == null;
         var dlg = new Window
         {
             Owner = this,
-            Title = "Sửa thẻ học",
+            Title = isNew ? "Thêm thẻ học mới" : "Sửa thẻ học",
             Width = 460,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -800,6 +1007,20 @@ public partial class MainWindow : Window
             Foreground = (Brush)FindResource("TextPrimary")
         };
         var panel = new StackPanel { Margin = new Thickness(20) };
+
+        panel.Children.Add(new TextBlock { Text = "Loại thẻ", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
+        var typeCombo = new System.Windows.Controls.ComboBox
+        {
+            Style = (Style)FindResource("ModernComboBoxStyle"),
+            Height = 36,
+            Margin = new Thickness(0, 5, 0, 10)
+        };
+        typeCombo.Items.Add("Từ vựng");
+        typeCombo.Items.Add("Ngữ pháp");
+        typeCombo.Items.Add("Ghi chú");
+        typeCombo.SelectedIndex = (int)(existingItem?.Type ?? StudyItemType.Vocabulary);
+        panel.Children.Add(typeCombo);
+
         System.Windows.Controls.TextBox AddField(string label, string value, int height = 36)
         {
             panel.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
@@ -807,74 +1028,392 @@ public partial class MainWindow : Window
             panel.Children.Add(tb);
             return tb;
         }
-        var termBox = AddField("Từ / Mẫu câu (JP)", item.Term);
-        var readingBox = AddField("Cách đọc (Kana)", item.Reading);
-        var meaningBox = AddField("Nghĩa tiếng Việt", item.Meaning);
-        var exJpBox = AddField("Ví dụ (JP)", item.ExampleJp);
-        var exViBox = AddField("Ví dụ (VI)", item.ExampleVi);
-        var noteBox = AddField("Ghi chú", item.Note, 56);
+        var termBox = AddField("Từ / Mẫu câu (JP)", existingItem?.Term ?? string.Empty);
+        var readingBox = AddField("Cách đọc (Kana)", existingItem?.Reading ?? string.Empty);
+        var meaningBox = AddField("Nghĩa tiếng Việt", existingItem?.Meaning ?? string.Empty);
+        var exJpBox = AddField("Ví dụ (JP)", existingItem?.ExampleJp ?? string.Empty);
+        var exViBox = AddField("Ví dụ (VI)", existingItem?.ExampleVi ?? string.Empty);
+        var noteBox = AddField("Ghi chú", existingItem?.Note ?? string.Empty, 56);
 
         var btns = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
         var cancel = new Button { Content = "Hủy", Style = (Style)FindResource("GhostButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
         cancel.Click += (_, _) => dlg.Close();
-        var save = new Button { Content = "Lưu thẻ", Style = (Style)FindResource("PrimaryButtonStyle") };
-        save.Click += (_, _) =>
+        var save = new Button { Content = isNew ? "Thêm thẻ" : "Lưu thẻ", Style = (Style)FindResource("PrimaryButtonStyle") };
+        var savingBox = CreateModalProgressSection(isNew ? "⏳ Đang thêm thẻ & đồng bộ..." : "⏳ Đang lưu thẻ & đồng bộ...");
+
+        bool isSaving = false;
+        dlg.Closing += (_, args) =>
         {
-            item.Term = termBox.Text.Trim();
-            item.Reading = readingBox.Text.Trim();
-            item.Meaning = meaningBox.Text.Trim();
-            item.ExampleJp = exJpBox.Text.Trim();
-            item.ExampleVi = exViBox.Text.Trim();
-            item.Note = noteBox.Text.Trim();
-            _store.SaveDatabase(_db);
-            RefreshDashboard();
-            ShowToast("Đã cập nhật thẻ!", true);
-            dlg.Close();
+            if (isSaving) args.Cancel = true;
+        };
+
+        save.Click += async (_, _) =>
+        {
+            if (isSaving) return;
+            if (string.IsNullOrWhiteSpace(termBox.Text) && string.IsNullOrWhiteSpace(meaningBox.Text))
+            {
+                ShowToast("Vui lòng nhập ít nhất Từ hoặc Nghĩa tiếng Việt.", false);
+                return;
+            }
+
+            isSaving = true;
+            save.IsEnabled = false;
+            cancel.IsEnabled = false;
+            typeCombo.IsEnabled = false;
+            termBox.IsEnabled = false;
+            readingBox.IsEnabled = false;
+            meaningBox.IsEnabled = false;
+            exJpBox.IsEnabled = false;
+            exViBox.IsEnabled = false;
+            noteBox.IsEnabled = false;
+            savingBox.Visibility = Visibility.Visible;
+
+            try
+            {
+                var chosenType = typeCombo.SelectedIndex is >= 0 and <= 2
+                    ? (StudyItemType)typeCombo.SelectedIndex
+                    : StudyItemType.Vocabulary;
+
+                if (existingItem == null)
+                {
+                    var fresh = new StudyItem
+                    {
+                        DeckId = _selectedDeckId ?? _db.Decks[0].Id,
+                        Type = chosenType,
+                        Term = termBox.Text.Trim(),
+                        Reading = readingBox.Text.Trim(),
+                        Meaning = meaningBox.Text.Trim(),
+                        ExampleJp = exJpBox.Text.Trim(),
+                        ExampleVi = exViBox.Text.Trim(),
+                        Note = noteBox.Text.Trim(),
+                        CreatedAt = DateTime.Now
+                    };
+                    _db.Items.Add(fresh);
+                }
+                else
+                {
+                    existingItem.Type = chosenType;
+                    existingItem.Term = termBox.Text.Trim();
+                    existingItem.Reading = readingBox.Text.Trim();
+                    existingItem.Meaning = meaningBox.Text.Trim();
+                    existingItem.ExampleJp = exJpBox.Text.Trim();
+                    existingItem.ExampleVi = exViBox.Text.Trim();
+                    existingItem.Note = noteBox.Text.Trim();
+                }
+
+                await _store.SaveDatabaseAsync(_db);
+                RefreshDashboard();
+                ShowToast(isNew ? "✅ Đã thêm thẻ mới!" : "Đã cập nhật thẻ!", true);
+                isSaving = false;
+                dlg.Close();
+            }
+            catch (Exception ex)
+            {
+                isSaving = false;
+                savingBox.Visibility = Visibility.Collapsed;
+                save.IsEnabled = true;
+                cancel.IsEnabled = true;
+                typeCombo.IsEnabled = true;
+                termBox.IsEnabled = true;
+                readingBox.IsEnabled = true;
+                meaningBox.IsEnabled = true;
+                exJpBox.IsEnabled = true;
+                exViBox.IsEnabled = true;
+                noteBox.IsEnabled = true;
+                ShowToast($"Lỗi lưu thẻ: {ex.Message}", false);
+            }
         };
         btns.Children.Add(cancel);
         btns.Children.Add(save);
         panel.Children.Add(btns);
+        panel.Children.Add(savingBox);
         dlg.Content = panel;
         dlg.ShowDialog();
     }
 
-    private void DeleteItem(StudyItem item)
+    private void MoveOrCopyItem(StudyItem item)
+    {
+        var targets = _db.Decks.Where(d => d.Id != item.DeckId).OrderByDescending(d => d.CreatedAt).ToList();
+        if (targets.Count == 0)
+        {
+            ShowToast("Cần ít nhất 2 bộ thẻ để chuyển hoặc sao chép.", false);
+            return;
+        }
+
+        var dlg = new Window
+        {
+            Owner = this,
+            Title = "Chuyển / Sao chép thẻ",
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            Background = (Brush)FindResource("BgCard"),
+            Foreground = (Brush)FindResource("TextPrimary")
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock { Text = $"Thẻ: {item.Term} — {item.Meaning}", FontWeight = FontWeights.Bold, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        panel.Children.Add(new TextBlock { Text = "Chọn bộ thẻ đích", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
+
+        var deckCombo = new System.Windows.Controls.ComboBox
+        {
+            Style = (Style)FindResource("ModernComboBoxStyle"),
+            Height = 36,
+            Margin = new Thickness(0, 6, 0, 12)
+        };
+        foreach (var d in targets)
+            deckCombo.Items.Add(new ComboBoxItem { Content = $"{d.Title} ({d.Category.ToDisplayName()})", Tag = d.Id });
+        deckCombo.SelectedIndex = 0;
+        panel.Children.Add(deckCombo);
+
+        var copyCheck = new System.Windows.Controls.CheckBox
+        {
+            Content = "Giữ lại bản gốc ở bộ hiện tại (Sao chép thay vì Di chuyển)",
+            IsChecked = false,
+            Foreground = (Brush)FindResource("TextPrimary"),
+            Margin = new Thickness(0, 0, 0, 16)
+        };
+        panel.Children.Add(copyCheck);
+
+        var btns = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        var cancel = new Button { Content = "Hủy", Style = (Style)FindResource("GhostButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
+        cancel.Click += (_, _) => dlg.Close();
+        var confirm = new Button { Content = "Thực hiện", Style = (Style)FindResource("PrimaryButtonStyle") };
+        var savingBox = CreateModalProgressSection("⏳ Đang cập nhật & đồng bộ...");
+
+        bool isSaving = false;
+        dlg.Closing += (_, args) => { if (isSaving) args.Cancel = true; };
+        confirm.Click += async (_, _) =>
+        {
+            if (isSaving || deckCombo.SelectedItem is not ComboBoxItem sel || sel.Tag is not string targetId) return;
+            isSaving = true;
+            confirm.IsEnabled = false;
+            cancel.IsEnabled = false;
+            deckCombo.IsEnabled = false;
+            copyCheck.IsEnabled = false;
+            savingBox.Visibility = Visibility.Visible;
+
+            try
+            {
+                bool isCopy = copyCheck.IsChecked == true;
+                if (isCopy)
+                {
+                    _db.Items.Add(new StudyItem
+                    {
+                        DeckId = targetId,
+                        Type = item.Type,
+                        Term = item.Term,
+                        Reading = item.Reading,
+                        Meaning = item.Meaning,
+                        ExampleJp = item.ExampleJp,
+                        ExampleVi = item.ExampleVi,
+                        Note = item.Note,
+                        CreatedAt = DateTime.Now
+                    });
+                }
+                else
+                {
+                    item.DeckId = targetId;
+                }
+
+                await _store.SaveDatabaseAsync(_db);
+                RefreshDashboard();
+                ShowToast(isCopy ? "✅ Đã sao chép thẻ sang bộ mới!" : "✅ Đã di chuyển thẻ sang bộ mới!", true);
+                isSaving = false;
+                dlg.Close();
+            }
+            catch (Exception ex)
+            {
+                isSaving = false;
+                savingBox.Visibility = Visibility.Collapsed;
+                confirm.IsEnabled = true;
+                cancel.IsEnabled = true;
+                deckCombo.IsEnabled = true;
+                copyCheck.IsEnabled = true;
+                ShowToast($"Lỗi: {ex.Message}", false);
+            }
+        };
+        btns.Children.Add(cancel);
+        btns.Children.Add(confirm);
+        panel.Children.Add(btns);
+        panel.Children.Add(savingBox);
+        dlg.Content = panel;
+        dlg.ShowDialog();
+    }
+
+    private void MergeDeck(StudyDeck sourceDeck)
+    {
+        var targets = _db.Decks.Where(d => d.Id != sourceDeck.Id).OrderByDescending(d => d.CreatedAt).ToList();
+        if (targets.Count == 0)
+        {
+            ShowToast("Cần ít nhất 2 bộ thẻ để gộp.", false);
+            return;
+        }
+
+        int sourceCount = _db.Items.Count(i => i.DeckId == sourceDeck.Id);
+        var dlg = new Window
+        {
+            Owner = this,
+            Title = "Gộp bộ thẻ",
+            Width = 430,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            Background = (Brush)FindResource("BgCard"),
+            Foreground = (Brush)FindResource("TextPrimary")
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock { Text = $"Gộp {sourceCount} thẻ từ \"{sourceDeck.Title}\" vào bộ khác", FontWeight = FontWeights.Bold, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        panel.Children.Add(new TextBlock { Text = "Chọn bộ thẻ nhận", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
+
+        var deckCombo = new System.Windows.Controls.ComboBox
+        {
+            Style = (Style)FindResource("ModernComboBoxStyle"),
+            Height = 36,
+            Margin = new Thickness(0, 6, 0, 12)
+        };
+        foreach (var d in targets)
+            deckCombo.Items.Add(new ComboBoxItem { Content = $"{d.Title} ({d.Category.ToDisplayName()})", Tag = d.Id });
+        deckCombo.SelectedIndex = 0;
+        panel.Children.Add(deckCombo);
+
+        var deleteSourceCheck = new System.Windows.Controls.CheckBox
+        {
+            Content = "Xóa bộ thẻ nguồn sau khi gộp xong",
+            IsChecked = true,
+            Foreground = (Brush)FindResource("TextPrimary"),
+            Margin = new Thickness(0, 0, 0, 16)
+        };
+        panel.Children.Add(deleteSourceCheck);
+
+        var btns = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        var cancel = new Button { Content = "Hủy", Style = (Style)FindResource("GhostButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
+        cancel.Click += (_, _) => dlg.Close();
+        var confirm = new Button { Content = "Gộp bộ thẻ", Style = (Style)FindResource("PrimaryButtonStyle") };
+        var savingBox = CreateModalProgressSection("⏳ Đang gộp bộ thẻ & đồng bộ...");
+
+        bool isSaving = false;
+        dlg.Closing += (_, args) => { if (isSaving) args.Cancel = true; };
+        confirm.Click += async (_, _) =>
+        {
+            if (isSaving || deckCombo.SelectedItem is not ComboBoxItem sel || sel.Tag is not string targetId) return;
+            isSaving = true;
+            confirm.IsEnabled = false;
+            cancel.IsEnabled = false;
+            deckCombo.IsEnabled = false;
+            deleteSourceCheck.IsEnabled = false;
+            savingBox.Visibility = Visibility.Visible;
+
+            try
+            {
+                var sourceItems = _db.Items.Where(i => i.DeckId == sourceDeck.Id).ToList();
+                var targetExisting = _db.Items.Where(i => i.DeckId == targetId).ToList();
+                var (uniqueToMove, _) = StudyItemDeduplicator.FilterDuplicates(sourceItems, targetExisting);
+
+                bool removeSource = deleteSourceCheck.IsChecked == true;
+                if (removeSource)
+                {
+                    foreach (var it in uniqueToMove)
+                        it.DeckId = targetId;
+                    _db.Items.RemoveAll(i => i.DeckId == sourceDeck.Id);
+                    _db.Decks.RemoveAll(d => d.Id == sourceDeck.Id);
+                }
+                else
+                {
+                    foreach (var it in uniqueToMove)
+                    {
+                        _db.Items.Add(new StudyItem
+                        {
+                            DeckId = targetId,
+                            Type = it.Type,
+                            Term = it.Term,
+                            Reading = it.Reading,
+                            Meaning = it.Meaning,
+                            ExampleJp = it.ExampleJp,
+                            ExampleVi = it.ExampleVi,
+                            Note = it.Note,
+                            CreatedAt = DateTime.Now
+                        });
+                    }
+                }
+
+                _selectedDeckId = targetId;
+                await _store.SaveDatabaseAsync(_db);
+                RefreshDashboard();
+                ShowToast($"✅ Đã gộp {uniqueToMove.Count} thẻ vào bộ đích!", true);
+                isSaving = false;
+                dlg.Close();
+            }
+            catch (Exception ex)
+            {
+                isSaving = false;
+                savingBox.Visibility = Visibility.Collapsed;
+                confirm.IsEnabled = true;
+                cancel.IsEnabled = true;
+                deckCombo.IsEnabled = true;
+                deleteSourceCheck.IsEnabled = true;
+                ShowToast($"Lỗi gộp bộ: {ex.Message}", false);
+            }
+        };
+        btns.Children.Add(cancel);
+        btns.Children.Add(confirm);
+        panel.Children.Add(btns);
+        panel.Children.Add(savingBox);
+        dlg.Content = panel;
+        dlg.ShowDialog();
+    }
+
+    private async void DeleteItem(StudyItem item)
     {
         if (!Views.ConfirmDialog.Show(this, "Xác nhận xóa thẻ",
                 $"Bạn có chắc muốn xóa thẻ \"{item.Term}\" ({item.Meaning})?",
                 "Xóa thẻ"))
             return;
 
-        _db.Items.RemoveAll(i => i.Id == item.Id);
-        _store.SaveDatabase(_db);
-        RefreshDashboard();
-        ShowToast("Đã xóa thẻ.", true);
+        await RunWithScreenProgressAsync($"🗑 Đang xóa thẻ \"{item.Term}\"...", async () =>
+        {
+            _db.Items.RemoveAll(i => i.Id == item.Id);
+            await _store.SaveDatabaseAsync(_db);
+            RefreshDashboard();
+            ShowToast("Đã xóa thẻ.", true);
+        });
     }
 
     private async void HandleSaveLessonNote(LessonNote note)
     {
-        UpsertLocalNote(note);
-
-        if (_settings.GoogleCalendarAutoSync && GoogleCalendarService.IsConnected(_settings))
+        string title = string.IsNullOrWhiteSpace(note.Title) ? "bài học" : note.Title;
+        await RunWithScreenProgressAsync($"💾 Đang lưu ghi chép \"{title}\"...", async () =>
         {
-            var res = await _gcal.UpsertLessonEventAsync(_settings, note);
-            if (res.Success && !string.IsNullOrWhiteSpace(res.EventId))
+            await UpsertLocalNoteAsync(note);
+
+            if (_settings.GoogleCalendarAutoSync && GoogleCalendarService.IsConnected(_settings))
             {
-                note.GoogleEventId = res.EventId;
-                UpsertLocalNote(note);
-                _store.SaveSettings(_settings);
-                ShowToast($"✅ Đã lưu & đồng bộ Google Calendar (nhắc trước {_settings.GoogleReminderMinutes}p)!", true);
+                var res = await _gcal.UpsertLessonEventAsync(_settings, note);
+                if (res.Success && !string.IsNullOrWhiteSpace(res.EventId))
+                {
+                    note.GoogleEventId = res.EventId;
+                    await UpsertLocalNoteAsync(note);
+                    _store.SaveSettings(_settings);
+                    ShowToast($"✅ Đã lưu & đồng bộ Google Calendar (nhắc trước {_settings.GoogleReminderMinutes}p)!", true);
+                    return;
+                }
             }
-        }
+
+            ShowToast("✅ Đã lưu ghi chép bài học!", true);
+        });
     }
 
-    private void HandleCalendarNoteUpsert(LessonNote note)
+    private async void HandleCalendarNoteUpsert(LessonNote note)
     {
-        UpsertLocalNote(note);
-        NotesView.LoadNotes(_db.LessonNotes);
+        string title = string.IsNullOrWhiteSpace(note.Title) ? "buổi học" : note.Title;
+        await RunWithScreenProgressAsync($"📅 Đang lưu lịch \"{title}\"...", async () =>
+        {
+            await UpsertLocalNoteAsync(note);
+            NotesView.LoadNotes(_db.LessonNotes);
+        });
     }
 
-    private void UpsertLocalNote(LessonNote note)
+    private async Task UpsertLocalNoteAsync(LessonNote note)
     {
         int idx = _db.LessonNotes.FindIndex(n => n.Id == note.Id);
         if (idx >= 0)
@@ -882,46 +1421,62 @@ public partial class MainWindow : Window
         else
             _db.LessonNotes.Add(note);
 
-        _store.SaveDatabase(_db);
+        await _store.SaveDatabaseAsync(_db);
         NavNotesCountText.Text = _db.LessonNotes.Count.ToString();
         CalendarView.LoadData(_db.LessonNotes, _settings);
     }
 
-    private void HandleDeleteLessonNote(LessonNote note)
+    private async void HandleDeleteLessonNote(LessonNote note)
     {
-        _db.LessonNotes.RemoveAll(n => n.Id == note.Id);
-        _store.SaveDatabase(_db);
-        NavNotesCountText.Text = _db.LessonNotes.Count.ToString();
-        NotesView.LoadNotes(_db.LessonNotes);
-        CalendarView.LoadData(_db.LessonNotes, _settings);
+        string title = string.IsNullOrWhiteSpace(note.Title) ? "(Chưa đặt tên)" : note.Title;
+        await RunWithScreenProgressAsync($"🗑 Đang xóa \"{title}\"...", async () =>
+        {
+            _db.LessonNotes.RemoveAll(n => n.Id == note.Id);
+            await _store.SaveDatabaseAsync(_db);
+            NavNotesCountText.Text = _db.LessonNotes.Count.ToString();
+            NotesView.LoadNotes(_db.LessonNotes);
+            CalendarView.LoadData(_db.LessonNotes, _settings);
+            ShowToast($"Đã xóa \"{title}\".", true);
+        });
     }
 
     private void SwitchTab(string tab)
     {
+        DashboardView.Visibility = tab == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
         LibraryView.Visibility = tab == "Library" ? Visibility.Visible : Visibility.Collapsed;
         ImportView.Visibility = tab == "Import" ? Visibility.Visible : Visibility.Collapsed;
+        WritingView.Visibility = tab == "Writing" ? Visibility.Visible : Visibility.Collapsed;
         ArenaView.Visibility = (tab == "Arena" || tab == "SmartReview") ? Visibility.Visible : Visibility.Collapsed;
         DictionaryView.Visibility = tab == "Dictionary" ? Visibility.Visible : Visibility.Collapsed;
         NotesView.Visibility = tab == "Notes" ? Visibility.Visible : Visibility.Collapsed;
         CalendarView.Visibility = tab == "Calendar" ? Visibility.Visible : Visibility.Collapsed;
+        PortabilityView.Visibility = tab == "Portability" ? Visibility.Visible : Visibility.Collapsed;
+        GuideView.Visibility = tab == "Guide" ? Visibility.Visible : Visibility.Collapsed;
+        SupportView.Visibility = tab == "Support" ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = tab == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
         UIElement activeView = tab switch
         {
+            "Dashboard" => DashboardView,
             "Import" => ImportView,
+            "Writing" => WritingView,
             "Arena" or "SmartReview" => ArenaView,
             "Dictionary" => DictionaryView,
             "Notes" => NotesView,
             "Calendar" => CalendarView,
+            "Portability" => PortabilityView,
+            "Guide" => GuideView,
+            "Support" => SupportView,
             "Settings" => SettingsView,
             _ => LibraryView
         };
         UiAnimations.AnimateViewEntrance(activeView);
 
-        Button[] navs = [NavLibraryBtn, NavSmartReviewBtn, NavImportBtn, NavArenaBtn, NavNotesBtn, NavCalendarBtn, NavSettingsBtn];
+        Button[] navs = [NavDashboardBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavNotesBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn];
         foreach (var btn in navs)
         {
-            bool active = btn.Tag?.ToString() == tab;
+            string? tag = btn.Tag?.ToString();
+            bool active = tag == tab || (tab == "Arena" && tag == "SmartReview");
             if (active)
             {
                 btn.SetResourceReference(BackgroundProperty, "AccentSoftBg");
@@ -930,7 +1485,7 @@ public partial class MainWindow : Window
             else
             {
                 btn.ClearValue(BackgroundProperty);
-                btn.SetResourceReference(ForegroundProperty, "TextSecondary");
+                btn.ClearValue(ForegroundProperty);
             }
             btn.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
         }
@@ -951,7 +1506,9 @@ public partial class MainWindow : Window
     private void OnToggleSidebarClick(object sender, RoutedEventArgs e)
     {
         _isSidebarCollapsed = !_isSidebarCollapsed;
-        SidebarColumn.Width = new GridLength(_isSidebarCollapsed ? 66 : 244);
+        SidebarColumn.Width = new GridLength(_isSidebarCollapsed ? 70 : 244);
+        SidebarHeaderPanel.Margin = _isSidebarCollapsed ? new Thickness(8, 0, 8, 18) : new Thickness(14, 0, 14, 18);
+        NavItemsStack.Margin = _isSidebarCollapsed ? new Thickness(6, 0, 4, 6) : new Thickness(14, 0, 8, 6);
 
         var vis = _isSidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
         BrandTextPanel.Visibility = vis;
@@ -959,6 +1516,7 @@ public partial class MainWindow : Window
         NavGroupStudyLabel.Visibility = vis;
         NavGroupSysLabel.Visibility = vis;
         StreakCardBorder.Visibility = vis;
+        AiUsageCardBorder.Visibility = vis;
 
         NavNotesBadge.Visibility = vis;
         NavLibraryBadge.Visibility = vis;
@@ -967,13 +1525,24 @@ public partial class MainWindow : Window
         else
             RefreshDashboard();
 
-        NavNotesLabel.Text = _isSidebarCollapsed ? "📓" : "📓  Ghi chép bài học";
-        NavLibraryLabel.Text = _isSidebarCollapsed ? "📚" : "📚  Thư viện & Bộ từ";
-        NavSmartLabel.Text = _isSidebarCollapsed ? "⚡" : "⚡  Ôn tập thông minh";
-        NavImportLabel.Text = _isSidebarCollapsed ? "✨" : "✨  Nhập AI (Ảnh / Chữ)";
-        NavArenaLabel.Text = _isSidebarCollapsed ? "🎯" : "🎯  Đấu trường Học";
-        NavCalendarLabel.Text = _isSidebarCollapsed ? "📅" : "📅  Lịch học";
-        NavSettingsLabel.Text = _isSidebarCollapsed ? "⚙" : "⚙  Cài đặt & Cloud";
+        Button[] navBtns = [NavDashboardBtn, NavNotesBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn];
+        foreach (var btn in navBtns)
+            btn.Padding = _isSidebarCollapsed ? new Thickness(0, 9, 0, 9) : new Thickness(12, 10, 12, 10);
+
+        StackPanel[] navContents = [NavDashboardContent, NavNotesContent, NavLibraryContent, NavSmartContent, NavWritingContent, NavImportContent, NavArenaContent, NavCalendarContent, NavPortabilityContent, NavSettingsContent, NavGuideContent, NavSupportContent];
+        foreach (var panel in navContents)
+            panel.HorizontalAlignment = _isSidebarCollapsed ? System.Windows.HorizontalAlignment.Center : System.Windows.HorizontalAlignment.Left;
+
+        TextBlock[] navIcons = [NavDashboardIcon, NavNotesIcon, NavLibraryIcon, NavSmartIcon, NavWritingIcon, NavImportIcon, NavArenaIcon, NavCalendarIcon, NavPortabilityIcon, NavSettingsIcon, NavGuideIcon, NavSupportIcon];
+        foreach (var icon in navIcons)
+        {
+            icon.FontSize = _isSidebarCollapsed ? 16 : 14.5;
+            icon.Width = _isSidebarCollapsed ? 24 : 22;
+        }
+
+        TextBlock[] navLabels = [NavDashboardLabel, NavNotesLabel, NavLibraryLabel, NavSmartLabel, NavWritingLabel, NavImportLabel, NavArenaLabel, NavCalendarLabel, NavPortabilityLabel, NavSettingsLabel, NavGuideLabel, NavSupportLabel];
+        foreach (var lbl in navLabels)
+            lbl.Visibility = vis;
 
         HamburgerBtn.HorizontalAlignment = _isSidebarCollapsed
             ? System.Windows.HorizontalAlignment.Center
@@ -989,6 +1558,157 @@ public partial class MainWindow : Window
     private void OnGoToImportClick(object sender, RoutedEventArgs e) => SwitchTab("Import");
 
     private void OnSmartReviewClick(object sender, RoutedEventArgs e) => OpenSmartReview();
+
+    private void OnQuickWeakStudyClick(object sender, RoutedEventArgs e)
+    {
+        var weak = StudyAnalyticsService.SelectWeakItems(_db.Items, 15);
+        StartWeakItemsSession(weak);
+    }
+
+    private void StartWeakItemsSession(List<StudyItem> weak)
+    {
+        if (weak.Count == 0)
+        {
+            ShowToast("Chưa có từ nào trong thư viện để ôn nhanh.", false);
+            return;
+        }
+        SwitchTab("Arena");
+        ArenaView.StartSession($"🎯 Ôn nhanh {weak.Count} từ yếu", null, weak, StudyMode.MultipleChoice, fromSmartReview: false);
+    }
+
+    private void LookupTermInDictionary(string term)
+    {
+        if (string.IsNullOrWhiteSpace(term)) return;
+        SwitchTab("Dictionary");
+        DictionaryView.LookupWord(term);
+    }
+
+    private async void OnSyncBadgeClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        await SyncNowAsync();
+    }
+
+    private async Task SyncNowAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.CurrentUsername))
+        {
+            ShowToast("🔒 Bạn đang ở chế độ Khách. Hãy đăng nhập trong Cài đặt để đồng bộ trực tuyến!", false);
+            return;
+        }
+
+        await RunWithScreenProgressAsync("🔄 Đang đồng bộ dữ liệu trực tuyến...", async () =>
+        {
+            await _store.SaveDatabaseAsync(_db);
+            RefreshDashboard();
+            ShowToast(_store.LastSyncMessage, _store.IsCloudConnected);
+        });
+    }
+
+    private async Task HandleImportRowsAsync(List<ImportedCardRow> rows, string? existingDeckId, string? newDeckTitle, DeckCategory category)
+    {
+        await RunWithScreenProgressAsync($"📥 Đang nhập {rows.Count} thẻ vào thư viện...", async () =>
+        {
+            int added = 0;
+            int skipped = 0;
+
+            if (!string.IsNullOrWhiteSpace(existingDeckId))
+            {
+                var target = _db.Decks.FirstOrDefault(d => d.Id == existingDeckId);
+                if (target != null)
+                {
+                    var (unique, dups) = StudyItemDeduplicator.FilterDuplicates(rows.Select(r => r.Item), _db.Items);
+                    foreach (var it in unique)
+                    {
+                        it.DeckId = target.Id;
+                        it.CreatedAt = DateTime.Now;
+                        _db.Items.Add(it);
+                    }
+                    added = unique.Count;
+                    skipped = dups.Count;
+                    _selectedDeckId = target.Id;
+                }
+            }
+            else
+            {
+                foreach (var grp in rows.GroupBy(r => string.IsNullOrWhiteSpace(newDeckTitle) ? (r.DeckTitle ?? $"Nhập dữ liệu {DateTime.Now:dd/MM}") : newDeckTitle.Trim()))
+                {
+                    var deck = _db.Decks.FirstOrDefault(d => string.Equals(d.Title, grp.Key, StringComparison.OrdinalIgnoreCase));
+                    if (deck == null)
+                    {
+                        var firstCat = grp.First().Category;
+                        deck = new StudyDeck
+                        {
+                            Title = grp.Key,
+                            Category = string.IsNullOrWhiteSpace(newDeckTitle) ? firstCat : category,
+                            CreatedAt = DateTime.Now
+                        };
+                        _db.Decks.Add(deck);
+                    }
+                    var (unique, dups) = StudyItemDeduplicator.FilterDuplicates(grp.Select(g => g.Item), _db.Items);
+                    foreach (var it in unique)
+                    {
+                        it.DeckId = deck.Id;
+                        it.CreatedAt = DateTime.Now;
+                        _db.Items.Add(it);
+                    }
+                    added += unique.Count;
+                    skipped += dups.Count;
+                    _selectedDeckId = deck.Id;
+                }
+            }
+
+            await _store.SaveDatabaseAsync(_db);
+            RefreshDashboard();
+            SwitchTab("Library");
+            ShowToast(skipped > 0 ? $"✅ Đã nhập {added} thẻ (bỏ qua {skipped} từ trùng)!" : $"✅ Đã nhập {added} thẻ thành công!", true);
+        });
+    }
+
+    private async Task HandleImportBackupAsync(MangJpDatabase backup, bool replaceAll)
+    {
+        await RunWithScreenProgressAsync("📦 Đang nhập bản sao lưu & đồng bộ...", async () =>
+        {
+            if (replaceAll)
+            {
+                _db.Decks = backup.Decks.ToList();
+                _db.Items = backup.Items.ToList();
+                _db.LessonNotes = backup.LessonNotes.ToList();
+            }
+            else
+            {
+                var deckIdMap = new Dictionary<string, string>();
+                foreach (var d in backup.Decks)
+                {
+                    var existing = _db.Decks.FirstOrDefault(x => x.Id == d.Id || string.Equals(x.Title, d.Title, StringComparison.OrdinalIgnoreCase));
+                    if (existing != null)
+                        deckIdMap[d.Id] = existing.Id;
+                    else
+                    {
+                        _db.Decks.Add(d);
+                        deckIdMap[d.Id] = d.Id;
+                    }
+                }
+                var (uniqueItems, _) = StudyItemDeduplicator.FilterDuplicates(backup.Items, _db.Items);
+                foreach (var it in uniqueItems)
+                {
+                    if (deckIdMap.TryGetValue(it.DeckId, out var mappedId))
+                        it.DeckId = mappedId;
+                    _db.Items.Add(it);
+                }
+                foreach (var note in backup.LessonNotes)
+                {
+                    if (_db.LessonNotes.All(n => n.Id != note.Id))
+                        _db.LessonNotes.Add(note);
+                }
+            }
+
+            await _store.SaveDatabaseAsync(_db);
+            _selectedDeckId = _db.Decks.FirstOrDefault()?.Id;
+            RefreshDashboard();
+            SwitchTab("Library");
+            ShowToast(replaceAll ? "✅ Đã khôi phục bản sao lưu thành công!" : "✅ Đã gộp bản sao lưu vào thư viện!", true);
+        });
+    }
 
     private void OnFilterClick(object sender, RoutedEventArgs e)
     {
@@ -1557,8 +2277,8 @@ public partial class MainWindow : Window
 
         bool confirm = ConfirmDialog.Show(
             this,
-            "☁ Cập nhật dữ liệu MongoDB",
-            "Đăng nhập thành công! Bạn có muốn cập nhật dữ liệu với MongoDB không?",
+            "☁ Cập nhật dữ liệu trực tuyến",
+            "Đăng nhập thành công! Bạn có muốn tải dữ liệu mới nhất từ tài khoản trực tuyến không?",
             "Cập nhật ngay");
 
         if (!confirm)
@@ -1568,8 +2288,8 @@ public partial class MainWindow : Window
         ReloadAll(freshDb);
         ShowToast(
             _store.IsCloudConnected
-                ? $"☁ Đã cập nhật dữ liệu với MongoDB ({_store.LastSyncMessage})"
-                : $"⚠ Không thể kết nối MongoDB: {_store.LastSyncMessage}",
+                ? $"☁ Đã cập nhật dữ liệu trực tuyến ({_store.LastSyncMessage})"
+                : $"⚠ Không thể kết nối đồng bộ trực tuyến: {_store.LastSyncMessage}",
             _store.IsCloudConnected);
     }
 }

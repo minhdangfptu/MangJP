@@ -9,6 +9,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>MangJP-Setup</AssemblyName>
     <RootNamespace>MangJP.Installer</RootNamespace>
+    <AssemblyTitle>Trình cài đặt MăngJP</AssemblyTitle>
+    <Description>Bộ cài đặt phần mềm học tiếng Nhật MăngJP</Description>
     <ApplicationIcon>..\MangJP.App\Assets\MangJP.ico</ApplicationIcon>
   </PropertyGroup>
 

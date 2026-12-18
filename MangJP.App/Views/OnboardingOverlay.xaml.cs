@@ -26,7 +26,7 @@ public partial class OnboardingOverlay : UserControl
             [
                 "• Quản lý bộ từ vựng, Kanji, mẫu ngữ pháp và ghi chú khoa học.",
                 "• Tìm kiếm tiếng Việt không dấu cực nhanh trên toàn bộ kho từ.",
-                "• Tự động đồng bộ đám mây MongoDB Atlas (khi cấu hình tài khoản)."
+                "• Tự động đồng bộ lưu trữ trực tuyến (khi đăng nhập tài khoản)."
             ]),
         new(
             "✨",
@@ -34,7 +34,7 @@ public partial class OnboardingOverlay : UserControl
             "Vào tab '✨ Nhập AI (Ảnh / Chữ)' để đưa kiến thức mới vào mỗi ngày chỉ trong vài giây.",
             [
                 "• Dán văn bản thô hoặc kéo thả / Ctrl+V ảnh chụp sách, màn hình.",
-                "• Gemini Free API tự động tách thành Từ vựng, Kanji, Ngữ pháp, Ví dụ.",
+                "• Trợ lý AI miễn phí tự động tách thành Từ vựng, Kanji, Ngữ pháp, Ví dụ.",
                 "• Nhập tay hỗ trợ chuyển nhanh Romaji ↔ Hiragana / Katakana / Kanji."
             ],
             ShowApiKeyInput: true),
@@ -45,12 +45,12 @@ public partial class OnboardingOverlay : UserControl
             [
                 "• 🃏 Flashcard: Bấm Space để lật thẻ, phím 1–4 để tự chấm mức độ nhớ.",
                 "• 🔘 Trắc nghiệm & ✍ Điền từ: Luyện phản xạ nhận mặt chữ và gõ tiếng Nhật.",
-                "• ⚡ Kết hợp (Learn Mode) & 🎮 Ghép thẻ tốc độ: Thi đấu bấm giờ, phá kỷ lục."
+                "• ⚡ Kết hợp & 🎮 Ghép thẻ tốc độ: Luyện tập tổng hợp và thi đấu bấm giờ."
             ]),
         new(
             "🔔",
-            "Spaced Repetition & Nhắc ôn ở System Tray",
-            "Bạn sẽ không bao giờ quên từ cũ nhờ lịch ôn tập lặp lại ngắt quãng (SM-2) và thông báo Windows.",
+            "Ôn tập thông minh & Nhắc học dưới khay hệ thống",
+            "Bạn sẽ không bao giờ quên từ cũ nhờ lịch ôn tập lặp lại thông minh và thông báo Windows.",
             [
                 "• Từ Chưa nhớ: Tự động đưa lên đầu hàng đợi và nhắc lại sau 10 phút.",
                 "• Từ Đã nhớ: Giãn dần chu kỳ ôn (1 → 3 → 6 → 14+ ngày).",

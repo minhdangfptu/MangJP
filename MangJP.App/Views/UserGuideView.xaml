@@ -1,0 +1,51 @@
+<UserControl x:Class="MangJP.App.Views.UserGuideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="24,20,24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header + Search + Quick Jump Section Strip -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource BgCard}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0.75"
+                CornerRadius="16"
+                Padding="20,16"
+                Margin="0,0,0,14">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="280" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="📘 Hướng dẫn sử dụng MăngJP"
+                                   FontSize="19" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Cẩm nang chi tiết từng phân hệ, mẹo học hiệu quả, phím tắt và cấu hình hệ thống."
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,3,0,0" />
+                    </StackPanel>
+                    <TextBox x:Name="GuideSearchBox"
+                             Grid.Column="1"
+                             Style="{StaticResource ModernTextBoxStyle}"
+                             Height="36"
+                             VerticalContentAlignment="Center"
+                             Tag="🔍 Tìm hướng dẫn (VD: Flashcard, AI, OTP)..."
+                             TextChanged="OnSearchChanged" />
+                </Grid>
+
+                <WrapPanel x:Name="GuideNavPillsPanel" Margin="0,12,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- Sections Content -->
+        <ScrollViewer x:Name="GuideScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="GuideSectionsPanel" Margin="0,0,4,12" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>
