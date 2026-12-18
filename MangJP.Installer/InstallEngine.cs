@@ -101,7 +101,18 @@ public static class InstallEngine
         }
 
         reportStatus("Đang đăng ký thông tin ứng dụng trên Windows...");
-        RegisterUninstallEntry(options.InstallDir, exePath);
+        string uninstallExe = Path.Combine(options.InstallDir, "Uninstall.exe");
+        try
+        {
+            string? selfExe = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(selfExe) && File.Exists(selfExe) &&
+                !string.Equals(Path.GetFullPath(selfExe), Path.GetFullPath(uninstallExe), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(selfExe, uninstallExe, overwrite: true);
+            }
+        }
+        catch { }
+        RegisterUninstallEntry(options.InstallDir, exePath, uninstallExe);
 
         if (options.LaunchAfterInstall)
         {
@@ -136,20 +147,98 @@ public static class InstallEngine
         }
     }
 
-    private static void RegisterUninstallEntry(string installDir, string exePath)
+    private static void RegisterUninstallEntry(string installDir, string exePath, string uninstallExePath)
     {
         try
         {
+            var asmVer = Assembly.GetExecutingAssembly().GetName().Version;
+            string displayVer = asmVer != null ? $"{asmVer.Major}.{asmVer.Minor}.{asmVer.Build}" : "1.9.29";
+
+            long totalBytes = 0;
+            try
+            {
+                foreach (var f in Directory.GetFiles(installDir, "*", SearchOption.AllDirectories))
+                    totalBytes += new FileInfo(f).Length;
+            }
+            catch { }
+            int sizeKb = Math.Max(1024, (int)(totalBytes / 1024));
+
             using var key = Registry.CurrentUser.CreateSubKey(UninstallRegKey);
-            key.SetValue("DisplayName", "MăngJP — Học tiếng Nhật thông minh");
-            key.SetValue("DisplayVersion", "1.0.0");
-            key.SetValue("Publisher", "Măng Ecosystem");
+            key.SetValue("DisplayName", AppDisplayName);
+            key.SetValue("DisplayVersion", displayVer);
+            key.SetValue("Publisher", "Măng Định Ecosystems");
             key.SetValue("InstallLocation", installDir);
-            key.SetValue("DisplayIcon", exePath);
+            key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+            key.SetValue("DisplayIcon", $"{exePath},0");
+            key.SetValue("EstimatedSize", sizeKb, RegistryValueKind.DWord);
+            key.SetValue("UninstallString", $"\"{uninstallExePath}\" --uninstall");
+            key.SetValue("QuietUninstallString", $"\"{uninstallExePath}\" --uninstall --silent");
             key.SetValue("NoModify", 1, RegistryValueKind.DWord);
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
         catch { }
+    }
+
+    public static void Uninstall()
+    {
+        StopRunningInstances();
+
+        string? installDir = null;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(UninstallRegKey, writable: false);
+            installDir = key?.GetValue("InstallLocation")?.ToString();
+        }
+        catch { }
+        if (string.IsNullOrWhiteSpace(installDir))
+            installDir = DefaultInstallDir;
+
+        try
+        {
+            string desktopLink = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                $"{AppDisplayName}.lnk");
+            if (File.Exists(desktopLink)) File.Delete(desktopLink);
+        }
+        catch { }
+
+        try
+        {
+            string startMenuDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+                AppDisplayName);
+            if (Directory.Exists(startMenuDir)) Directory.Delete(startMenuDir, recursive: true);
+        }
+        catch { }
+
+        try
+        {
+            using var runKey = Registry.CurrentUser.OpenSubKey(StartupRegKey, writable: true);
+            runKey?.DeleteValue(StartupValueName, throwOnMissingValue: false);
+        }
+        catch { }
+
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(UninstallRegKey, throwOnMissingSubKey: false);
+        }
+        catch { }
+
+        if (Directory.Exists(installDir))
+        {
+            try
+            {
+                string escapedDir = installDir.Replace("\"", "");
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = $"/c ping 127.0.0.1 -n 2 > nul & rmdir /s /q \"{escapedDir}\"",
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                });
+            }
+            catch { }
+        }
     }
 
     private static void CreateShortcut(string shortcutPath, string targetPath, string workingDir, string description)

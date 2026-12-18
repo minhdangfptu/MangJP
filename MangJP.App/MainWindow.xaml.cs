@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.9.21";
+    private const string CurrentAppVersion = "MDJP_Ver_1.10.3";
     private readonly DatabaseStore _store;
     private readonly GoogleCalendarService _gcal = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private bool _isSidebarCollapsed;
     private bool _isLoadingSettings;
     private bool _isSavingAction;
+    private string? _toastFilePath;
 
     public MainWindow(DatabaseStore store, MangJpDatabase? preloadedDb = null)
     {
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
         DashboardView.OnStartWeakStudyRequested = StartWeakItemsSession;
 
         PortabilityView.ShowToast = ShowToast;
+        PortabilityView.ShowExportToast = ShowExportToast;
         PortabilityView.OnImportRowsRequested = HandleImportRowsAsync;
         PortabilityView.OnImportBackupRequested = HandleImportBackupAsync;
 
@@ -88,10 +90,30 @@ public partial class MainWindow : Window
         };
 
         SupportView.ShowToast = ShowToast;
-        SupportView.OnReplayTourRequested = () => OnboardingView.StartTour(_settings.GeminiApiKey);
+        SupportView.OnReplayTourRequested = () => OnboardingView.StartTour(_settings.GeminiApiKey, _settings.MongoConnectionString, _settings.MongoDatabaseName);
         SupportView.OnOpenGuideRequested = () => SwitchTab("Guide");
         SupportView.OnTestMongoRequested = () => _store.TestMongoConnectionAsync(_settings.MongoConnectionString, _settings.MongoDatabaseName);
         SupportView.OnSubmitTicketRequested = (cat, title, desc, diag) => _store.SubmitSupportTicketAsync(_settings, cat, title, desc, diag);
+
+        AdminView.ShowToast = ShowToast;
+        AdminView.OnTestMongoRequested = () => _store.TestMongoConnectionAsync(_settings.MongoConnectionString, _settings.MongoDatabaseName);
+        AdminView.OnOpenSettingsRequested = () => SwitchTab("Settings");
+        AdminView.OnSystemGeminiSaved = (apiKey, model) =>
+        {
+            _settings.GeminiApiKey = apiKey;
+            _settings.GeminiModel = model;
+            _isLoadingSettings = true;
+            try
+            {
+                ApiKeyBox.Text = FormatMaskedApiKey(apiKey);
+                ModelComboBox.Text = model;
+            }
+            finally
+            {
+                _isLoadingSettings = false;
+            }
+            UpdateSaveSettingsButtonVisibility();
+        };
 
         CalendarView.ShowToast = ShowToast;
         CalendarView.OnAddOrUpdateNoteRequested = HandleCalendarNoteUpsert;
@@ -103,7 +125,7 @@ public partial class MainWindow : Window
         };
         CalendarView.OnOpenSettingsRequested = () => SwitchTab("Settings");
 
-        OnboardingView.OnCompleted = enteredApiKey =>
+        OnboardingView.OnCompleted = (enteredApiKey, enteredMongoUri, enteredMongoDb) =>
         {
             _settings.HasCompletedOnboarding = true;
             if (!string.IsNullOrWhiteSpace(enteredApiKey))
@@ -111,28 +133,111 @@ public partial class MainWindow : Window
                 _settings.GeminiApiKey = enteredApiKey;
                 ApiKeyBox.Text = enteredApiKey;
             }
+            if (!string.IsNullOrWhiteSpace(enteredMongoUri))
+            {
+                _settings.MongoConnectionString = enteredMongoUri;
+                MongoUriBox.Text = enteredMongoUri;
+            }
+            if (!string.IsNullOrWhiteSpace(enteredMongoDb))
+            {
+                _settings.MongoDatabaseName = enteredMongoDb;
+                MongoDbNameBox.Text = enteredMongoDb;
+            }
             _store.SaveSettings(_settings);
+            UpdateSaveSettingsButtonVisibility();
+            if (!string.IsNullOrWhiteSpace(enteredMongoUri) && !string.IsNullOrWhiteSpace(_settings.CurrentUsername))
+                _ = SyncNowAsync();
             ShowToast("🌸 Chào mừng bạn đến với MăngJP! Chúc bạn học tốt!", true);
         };
 
         WireSettingsDirtyTracking();
         ReloadAll(preloadedDb);
         SwitchTab("Notes");
-        SwitchSettingsSubTab("Ai");
+        SwitchSettingsSubTab(IsAdminSession() ? "Ai" : "Cloud");
 
         if (!_settings.HasCompletedOnboarding)
         {
-            OnboardingView.StartTour(_settings.GeminiApiKey);
+            OnboardingView.StartTour(_settings.GeminiApiKey, _settings.MongoConnectionString, _settings.MongoDatabaseName);
         }
 
         Loaded += (_, _) =>
         {
-            if (!string.IsNullOrWhiteSpace(_settings.CurrentUsername) && _settings.HasCompletedOnboarding)
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
             {
-                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
-                    await PromptMongoSyncAfterInstallIfNeededAsync());
-            }
+                await AutoConnectDefaultMongoOnStartupAsync();
+                if (!string.IsNullOrWhiteSpace(_settings.CurrentUsername) && _settings.HasCompletedOnboarding)
+                {
+                    await PromptMongoSyncAfterInstallIfNeededAsync();
+                }
+            });
         };
+    }
+
+    private async Task AutoConnectDefaultMongoOnStartupAsync()
+    {
+        if (!DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString))
+        {
+            _settings.MongoConnectionString = AppSettings.DefaultMongoConnectionString;
+            _store.SaveSettings(_settings);
+            MongoUriBox.Text = _settings.MongoConnectionString;
+            RefreshAuthMongoUi();
+        }
+
+        var (ok, msg) = await _store.TestMongoConnectionAsync(_settings.MongoConnectionString, _settings.MongoDatabaseName);
+        if (ok)
+        {
+            await SyncSystemGeminiFromDbAsync();
+            if (AuthMongoPanel.Visibility == Visibility.Visible)
+            {
+                AuthMongoHeaderText.Text = "☁ Đã kết nối CSDL Cloud (MongoDB)";
+                AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
+                AuthMongoStatusText.Text = "✅ Kết nối thành công";
+                AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
+                AuthMongoStatusText.Visibility = Visibility.Visible;
+            }
+            return;
+        }
+
+        string err = "❌ Không thể kết nối đến server, vui lòng kiểm tra lại";
+        if (AuthOverlay.Visibility == Visibility.Visible)
+        {
+            RefreshAuthMongoUi(forceExpand: true);
+            AuthMongoHeaderText.Text = "❌ Không thể kết nối đến server, vui lòng kiểm tra lại";
+            AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, "AccentPrimary");
+            AuthMongoStatusText.Text = msg;
+            AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "AccentPrimary");
+            AuthMongoStatusText.Visibility = Visibility.Visible;
+            AuthErrorText.Text = err;
+            AuthErrorText.Visibility = Visibility.Visible;
+        }
+        ShowToast(err, false);
+    }
+
+    private async Task SyncSystemGeminiFromDbAsync()
+    {
+        var (synced, _, _) = await _store.SyncSystemGeminiConfigAsync(_settings);
+        if (!synced) return;
+        _isLoadingSettings = true;
+        try
+        {
+            ApiKeyBox.Text = FormatMaskedApiKey(_settings.GeminiApiKey);
+            ModelComboBox.Text = _settings.GeminiModel;
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
+        UpdateSaveSettingsButtonVisibility();
+    }
+
+    private static string FormatMaskedApiKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return string.Empty;
+        string trimmed = key.Trim();
+        if (trimmed.Length <= 10)
+            return "✅ Đã được Admin cấu hình từ DB";
+        return $"{trimmed[..6]}••••••••{trimmed[^4..]} (Admin DB)";
     }
 
     public void ShowAndActivate(bool skipReload = false)
@@ -176,7 +281,7 @@ public partial class MainWindow : Window
         try
         {
             UpdateThemeButtons();
-            ApiKeyBox.Text = _settings.GeminiApiKey;
+            ApiKeyBox.Text = FormatMaskedApiKey(_settings.GeminiApiKey);
             ModelComboBox.Text = _settings.GeminiModel;
             MongoUriBox.Text = _settings.MongoConnectionString;
             MongoDbNameBox.Text = _settings.MongoDatabaseName;
@@ -191,10 +296,6 @@ public partial class MainWindow : Window
             StudyReminderEnabledCheckBox.IsChecked = _settings.StudyTimeReminderEnabled;
             StudyLeadMinutesBox.Text = _settings.StudyTimeReminderLeadMinutes.ToString();
             StudyReminderTemplateBox.Text = _settings.StudyTimeReminderTemplate;
-            SmtpEmailBox.Text = _settings.SmtpEmail;
-            SmtpAppPasswordBox.Text = _settings.SmtpAppPassword;
-            ResendApiKeyBox.Text = _settings.ResendApiKey;
-            ResendFromBox.Text = _settings.ResendFromEmail;
             SettingsGoogleStatusText.Text = GoogleCalendarService.IsConnected(_settings) ? "✅ Đã kết nối Google Calendar" : "⚪ Chưa kết nối";
             HeaderSyncText.Text = _store.IsCloudConnected ? "☁ Đã lưu trực tuyến" : "💾 Lưu trên máy";
             UpdateSyncBadgeUi();
@@ -253,7 +354,19 @@ public partial class MainWindow : Window
         WritingView.LoadData(_db.Decks, _db.Items);
         PortabilityView.LoadData(_db);
         SupportView.LoadData(CurrentAppVersion, _db, _settings, _store.IsCloudConnected, _store.LastSyncMessage);
+        bool isAdmin = IsAdminSession();
+        NavAdminBtn.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        SetTabAiBtn.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        MongoConfigFieldsPanel.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        AdminView.Initialize(_store, _settings, CurrentAppVersion);
+        if (!isAdmin && SettingsPanelAi.Visibility == Visibility.Visible)
+            SwitchSettingsSubTab("Cloud");
+        if (!isAdmin && AdminView.Visibility == Visibility.Visible)
+            SwitchTab("Notes");
     }
+
+    private bool IsAdminSession() =>
+        string.Equals(_settings.CurrentUsername, AuthService.BuiltInAdminUsername, StringComparison.OrdinalIgnoreCase);
 
     private void UpdateSyncBadgeUi()
     {
@@ -1442,6 +1555,9 @@ public partial class MainWindow : Window
 
     private void SwitchTab(string tab)
     {
+        if (tab == "Admin" && !IsAdminSession())
+            tab = "Notes";
+
         DashboardView.Visibility = tab == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
         LibraryView.Visibility = tab == "Library" ? Visibility.Visible : Visibility.Collapsed;
         ImportView.Visibility = tab == "Import" ? Visibility.Visible : Visibility.Collapsed;
@@ -1453,6 +1569,7 @@ public partial class MainWindow : Window
         PortabilityView.Visibility = tab == "Portability" ? Visibility.Visible : Visibility.Collapsed;
         GuideView.Visibility = tab == "Guide" ? Visibility.Visible : Visibility.Collapsed;
         SupportView.Visibility = tab == "Support" ? Visibility.Visible : Visibility.Collapsed;
+        AdminView.Visibility = tab == "Admin" ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = tab == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
         UIElement activeView = tab switch
@@ -1467,12 +1584,13 @@ public partial class MainWindow : Window
             "Portability" => PortabilityView,
             "Guide" => GuideView,
             "Support" => SupportView,
+            "Admin" => AdminView,
             "Settings" => SettingsView,
             _ => LibraryView
         };
         UiAnimations.AnimateViewEntrance(activeView);
 
-        Button[] navs = [NavDashboardBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavNotesBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn];
+        Button[] navs = [NavDashboardBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavNotesBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn, NavAdminBtn];
         foreach (var btn in navs)
         {
             string? tag = btn.Tag?.ToString();
@@ -1525,22 +1643,22 @@ public partial class MainWindow : Window
         else
             RefreshDashboard();
 
-        Button[] navBtns = [NavDashboardBtn, NavNotesBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn];
+        Button[] navBtns = [NavDashboardBtn, NavNotesBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn, NavAdminBtn];
         foreach (var btn in navBtns)
             btn.Padding = _isSidebarCollapsed ? new Thickness(0, 9, 0, 9) : new Thickness(12, 10, 12, 10);
 
-        StackPanel[] navContents = [NavDashboardContent, NavNotesContent, NavLibraryContent, NavSmartContent, NavWritingContent, NavImportContent, NavArenaContent, NavCalendarContent, NavPortabilityContent, NavSettingsContent, NavGuideContent, NavSupportContent];
+        StackPanel[] navContents = [NavDashboardContent, NavNotesContent, NavLibraryContent, NavSmartContent, NavWritingContent, NavImportContent, NavArenaContent, NavCalendarContent, NavPortabilityContent, NavSettingsContent, NavGuideContent, NavSupportContent, NavAdminContent];
         foreach (var panel in navContents)
             panel.HorizontalAlignment = _isSidebarCollapsed ? System.Windows.HorizontalAlignment.Center : System.Windows.HorizontalAlignment.Left;
 
-        TextBlock[] navIcons = [NavDashboardIcon, NavNotesIcon, NavLibraryIcon, NavSmartIcon, NavWritingIcon, NavImportIcon, NavArenaIcon, NavCalendarIcon, NavPortabilityIcon, NavSettingsIcon, NavGuideIcon, NavSupportIcon];
+        TextBlock[] navIcons = [NavDashboardIcon, NavNotesIcon, NavLibraryIcon, NavSmartIcon, NavWritingIcon, NavImportIcon, NavArenaIcon, NavCalendarIcon, NavPortabilityIcon, NavSettingsIcon, NavGuideIcon, NavSupportIcon, NavAdminIcon];
         foreach (var icon in navIcons)
         {
             icon.FontSize = _isSidebarCollapsed ? 16 : 14.5;
             icon.Width = _isSidebarCollapsed ? 24 : 22;
         }
 
-        TextBlock[] navLabels = [NavDashboardLabel, NavNotesLabel, NavLibraryLabel, NavSmartLabel, NavWritingLabel, NavImportLabel, NavArenaLabel, NavCalendarLabel, NavPortabilityLabel, NavSettingsLabel, NavGuideLabel, NavSupportLabel];
+        TextBlock[] navLabels = [NavDashboardLabel, NavNotesLabel, NavLibraryLabel, NavSmartLabel, NavWritingLabel, NavImportLabel, NavArenaLabel, NavCalendarLabel, NavPortabilityLabel, NavSettingsLabel, NavGuideLabel, NavSupportLabel, NavAdminLabel];
         foreach (var lbl in navLabels)
             lbl.Visibility = vis;
 
@@ -1786,7 +1904,7 @@ public partial class MainWindow : Window
 
     private void OnReplayOnboardingClick(object sender, RoutedEventArgs e)
     {
-        OnboardingView.StartTour(_settings.GeminiApiKey);
+        OnboardingView.StartTour(_settings.GeminiApiKey, _settings.MongoConnectionString, _settings.MongoDatabaseName);
     }
 
     private void OnTestNotificationClick(object sender, RoutedEventArgs e)
@@ -1803,6 +1921,9 @@ public partial class MainWindow : Window
 
     private void SwitchSettingsSubTab(string subTab)
     {
+        if (!IsAdminSession() && subTab == "Ai")
+            subTab = "Cloud";
+
         SettingsPanelAi.Visibility = subTab == "Ai" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanelCloud.Visibility = subTab == "Cloud" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanelNotify.Visibility = subTab == "Notify" ? Visibility.Visible : Visibility.Collapsed;
@@ -1927,7 +2048,6 @@ public partial class MainWindow : Window
 
     private void OnSaveSettingsClick(object sender, RoutedEventArgs e)
     {
-        _settings.GeminiApiKey = ApiKeyBox.Text.Trim();
         _settings.GeminiModel = string.IsNullOrWhiteSpace(ModelComboBox.Text) ? "gemini-3.5-flash-lite" : ModelComboBox.Text.Trim();
         _settings.MongoConnectionString = MongoUriBox.Text.Trim();
         _settings.MongoDatabaseName = string.IsNullOrWhiteSpace(MongoDbNameBox.Text) ? "HocNhatCungMangJP" : MongoDbNameBox.Text.Trim();
@@ -1944,10 +2064,6 @@ public partial class MainWindow : Window
         _settings.StudyTimeReminderTemplate = string.IsNullOrWhiteSpace(StudyReminderTemplateBox.Text)
             ? "Sắp đến giờ học \"{title}\" lúc {time} (còn {minutes} phút)! Chuẩn bị: {prep}"
             : StudyReminderTemplateBox.Text.Trim();
-        _settings.SmtpEmail = SmtpEmailBox.Text.Trim();
-        _settings.SmtpAppPassword = SmtpAppPasswordBox.Text.Trim();
-        _settings.ResendApiKey = ResendApiKeyBox.Text.Trim();
-        _settings.ResendFromEmail = string.IsNullOrWhiteSpace(ResendFromBox.Text) ? "MangJP <onboarding@resend.dev>" : ResendFromBox.Text.Trim();
 
         _store.SaveSettings(_settings);
         StartupManager.SetStartup(_settings.StartWithWindows);
@@ -1960,10 +2076,9 @@ public partial class MainWindow : Window
     {
         System.Windows.Controls.TextBox[] textBoxes =
         [
-            ApiKeyBox, MongoUriBox, MongoDbNameBox, ReminderIntervalBox,
+            MongoUriBox, MongoDbNameBox, ReminderIntervalBox,
             GoogleClientIdBox, GoogleClientSecretBox, GoogleCalendarIdBox, GoogleReminderBox,
-            StudyLeadMinutesBox, StudyReminderTemplateBox,
-            SmtpEmailBox, SmtpAppPasswordBox, ResendApiKeyBox, ResendFromBox
+            StudyLeadMinutesBox, StudyReminderTemplateBox
         ];
         foreach (var tb in textBoxes)
             tb.TextChanged += (_, _) => UpdateSaveSettingsButtonVisibility();
@@ -1992,8 +2107,7 @@ public partial class MainWindow : Window
 
     private bool HasUnsavedSettingsChanges()
     {
-        return ApiKeyBox.Text.Trim() != (_settings.GeminiApiKey ?? "")
-            || (string.IsNullOrWhiteSpace(ModelComboBox.Text) ? "gemini-3.5-flash-lite" : ModelComboBox.Text.Trim()) != _settings.GeminiModel
+        return (string.IsNullOrWhiteSpace(ModelComboBox.Text) ? "gemini-3.5-flash-lite" : ModelComboBox.Text.Trim()) != _settings.GeminiModel
             || MongoUriBox.Text.Trim() != (_settings.MongoConnectionString ?? "")
             || (string.IsNullOrWhiteSpace(MongoDbNameBox.Text) ? "HocNhatCungMangJP" : MongoDbNameBox.Text.Trim()) != _settings.MongoDatabaseName
             || (NotificationsCheckBox.IsChecked == true) != _settings.NotificationsEnabled
@@ -2006,11 +2120,7 @@ public partial class MainWindow : Window
             || (GoogleAutoSyncCheckBox.IsChecked == true) != _settings.GoogleCalendarAutoSync
             || (StudyReminderEnabledCheckBox.IsChecked == true) != _settings.StudyTimeReminderEnabled
             || StudyLeadMinutesBox.Text.Trim() != _settings.StudyTimeReminderLeadMinutes.ToString()
-            || StudyReminderTemplateBox.Text.Trim() != (_settings.StudyTimeReminderTemplate ?? "").Trim()
-            || SmtpEmailBox.Text.Trim() != (_settings.SmtpEmail ?? "")
-            || SmtpAppPasswordBox.Text.Trim() != (_settings.SmtpAppPassword ?? "")
-            || ResendApiKeyBox.Text.Trim() != (_settings.ResendApiKey ?? "")
-            || (string.IsNullOrWhiteSpace(ResendFromBox.Text) ? "MangJP <onboarding@resend.dev>" : ResendFromBox.Text.Trim()) != _settings.ResendFromEmail;
+            || StudyReminderTemplateBox.Text.Trim() != (_settings.StudyTimeReminderTemplate ?? "").Trim();
     }
 
     private bool _isAuthRegisterMode;
@@ -2026,6 +2136,74 @@ public partial class MainWindow : Window
             : "Chưa đăng nhập tài khoản MăngJP";
         AccountActionBtn.Content = loggedIn ? "Đăng xuất" : "Đăng nhập / Đăng ký";
         AuthOverlay.Visibility = !loggedIn && !_settings.AuthSkippedAsGuest ? Visibility.Visible : Visibility.Collapsed;
+        RefreshAuthMongoUi();
+    }
+
+    private void RefreshAuthMongoUi(bool forceExpand = false)
+    {
+        bool hasValidMongo = DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString);
+        AuthMongoUriBox.Text = _settings.MongoConnectionString ?? string.Empty;
+        if (!hasValidMongo || forceExpand)
+        {
+            AuthMongoPanel.Visibility = Visibility.Visible;
+            AuthMongoToggleBtn.Visibility = Visibility.Collapsed;
+            AuthMongoHeaderText.Text = hasValidMongo
+                ? "☁ CSDL Cloud (MongoDB) đã sẵn sàng"
+                : "☁ Chưa kết nối CSDL Cloud (MongoDB)";
+            AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, hasValidMongo ? "SuccessFg" : "AccentPrimary");
+        }
+        else
+        {
+            AuthMongoPanel.Visibility = Visibility.Collapsed;
+            AuthMongoToggleBtn.Visibility = Visibility.Visible;
+        }
+        AuthMongoStatusText.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnToggleAuthMongoClick(object sender, RoutedEventArgs e)
+    {
+        RefreshAuthMongoUi(forceExpand: true);
+    }
+
+    private async void OnAuthSaveMongoClick(object sender, RoutedEventArgs e)
+    {
+        string uri = AuthMongoUriBox.Text.Trim();
+        if (!DatabaseStore.IsValidMongoUri(uri))
+        {
+            AuthMongoStatusText.Text = "URI không hợp lệ.";
+            AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "AccentPrimary");
+            AuthMongoStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        AuthMongoSaveBtn.IsEnabled = false;
+        AuthMongoStatusText.Text = "Đang kết nối...";
+        AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+        AuthMongoStatusText.Visibility = Visibility.Visible;
+        try
+        {
+            var (ok, msg) = await _store.TestMongoConnectionAsync(uri, _settings.MongoDatabaseName);
+            if (ok)
+            {
+                _settings.MongoConnectionString = uri;
+                _store.SaveSettings(_settings);
+                MongoUriBox.Text = uri;
+                AuthMongoHeaderText.Text = "☁ CSDL Cloud (MongoDB) đã kết nối";
+                AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
+                AuthMongoStatusText.Text = "✅ Đã lưu DB";
+                AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
+                AuthErrorText.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                AuthMongoStatusText.Text = msg;
+                AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "AccentPrimary");
+            }
+        }
+        finally
+        {
+            AuthMongoSaveBtn.IsEnabled = true;
+        }
     }
 
     private async void OnAccountActionClick(object sender, RoutedEventArgs e)
@@ -2041,6 +2219,7 @@ public partial class MainWindow : Window
         else
         {
             AuthErrorText.Visibility = Visibility.Collapsed;
+            RefreshAuthMongoUi();
             AuthOverlay.Visibility = Visibility.Visible;
         }
     }
@@ -2127,6 +2306,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        string typedMongoUri = AuthMongoUriBox.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(typedMongoUri) && typedMongoUri != (_settings.MongoConnectionString ?? string.Empty))
+        {
+            if (!DatabaseStore.IsValidMongoUri(typedMongoUri))
+            {
+                AuthErrorText.Text = "MongoDB Connection String không hợp lệ (cần bắt đầu bằng mongodb:// hoặc mongodb+srv://).";
+                AuthErrorText.Visibility = Visibility.Visible;
+                return;
+            }
+            _settings.MongoConnectionString = typedMongoUri;
+            _store.SaveSettings(_settings);
+            MongoUriBox.Text = typedMongoUri;
+        }
+
         AuthSubmitBtn.IsEnabled = false;
         AuthProgressBar.Visibility = Visibility.Visible;
         try
@@ -2145,6 +2338,7 @@ public partial class MainWindow : Window
                 AuthConfirmPasswordBox.Password = string.Empty;
                 AuthConfirmPasswordPlainBox.Text = string.Empty;
                 AuthOverlay.Visibility = Visibility.Collapsed;
+                await SyncSystemGeminiFromDbAsync();
                 var syncedDb = await Task.Run(() => _store.LoadDatabase());
                 ReloadAll(syncedDb);
                 ShowToast($"{res.Message} ({_store.LastSyncMessage})", true);
@@ -2152,7 +2346,15 @@ public partial class MainWindow : Window
             }
             else
             {
-                AuthErrorText.Text = res.Message;
+                if (!DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString) && res.Message == "Tài khoản không tồn tại.")
+                {
+                    AuthErrorText.Text = "Tài khoản không tồn tại (chưa kết nối MongoDB Cloud — vui lòng nhập MongoDB URI bên dưới để tra cứu tài khoản trên DB).";
+                    RefreshAuthMongoUi(forceExpand: true);
+                }
+                else
+                {
+                    AuthErrorText.Text = res.Message;
+                }
                 AuthErrorText.Visibility = Visibility.Visible;
             }
         }
@@ -2177,6 +2379,8 @@ public partial class MainWindow : Window
         AuthGuestBtn.Visibility = Visibility.Collapsed;
         AuthErrorText.Visibility = Visibility.Collapsed;
         ForgotStatusText.Visibility = Visibility.Collapsed;
+        AuthMongoPanel.Visibility = Visibility.Collapsed;
+        AuthMongoToggleBtn.Visibility = Visibility.Collapsed;
         AuthForgotPanel.Visibility = Visibility.Visible;
     }
 
@@ -2191,39 +2395,20 @@ public partial class MainWindow : Window
         AuthSubmitBtn.Visibility = Visibility.Visible;
         AuthForgotLinkBtn.Visibility = Visibility.Visible;
         AuthGuestBtn.Visibility = Visibility.Visible;
+        RefreshAuthMongoUi();
         OnAuthTabLoginClick(sender, e);
     }
 
-    private async void OnSendResetOtpClick(object sender, RoutedEventArgs e)
+    private void OnCopyAdminPhoneClick(object sender, RoutedEventArgs e)
     {
-        SendOtpBtn.IsEnabled = false;
-        ForgotStatusText.Visibility = Visibility.Collapsed;
-        string email = ForgotEmailBox.Text;
-        var res = await new AuthService(_store).RequestPasswordResetAsync(email);
-        SendOtpBtn.IsEnabled = true;
-        ForgotStatusText.Text = res.Message;
-        ForgotStatusText.Foreground = (Brush)FindResource(res.Success ? "ToastSuccessFg" : "AccentPrimary");
-        ForgotStatusText.Visibility = Visibility.Visible;
-    }
-
-    private async void OnResetPasswordConfirmClick(object sender, RoutedEventArgs e)
-    {
-        ResetPwdConfirmBtn.IsEnabled = false;
-        string email = ForgotEmailBox.Text;
-        string otp = ForgotOtpBox.Text;
-        string newPass = ForgotNewPwdBox.Text;
-        var res = await Task.Run(() => new AuthService(_store).ResetPasswordWithOtp(email, otp, newPass));
-        ResetPwdConfirmBtn.IsEnabled = true;
-        ForgotStatusText.Text = res.Message;
-        ForgotStatusText.Foreground = (Brush)FindResource(res.Success ? "ToastSuccessFg" : "AccentPrimary");
-        ForgotStatusText.Visibility = Visibility.Visible;
-        if (res.Success)
+        try
         {
-            ForgotOtpBox.Text = string.Empty;
-            ForgotNewPwdBox.Text = string.Empty;
-            OnBackToLoginClick(sender, e);
-            ShowToast(res.Message, true);
+            System.Windows.Clipboard.SetText("0398826650");
+            ForgotStatusText.Text = "✅ Đã sao chép SĐT/Zalo Admin: 0398826650";
+            ForgotStatusText.Foreground = (Brush)FindResource("SuccessFg");
+            ForgotStatusText.Visibility = Visibility.Visible;
         }
+        catch { }
     }
 
     private void OnAuthGuestClick(object sender, RoutedEventArgs e)
@@ -2237,13 +2422,53 @@ public partial class MainWindow : Window
 
     private void ShowToast(string message, bool isSuccess)
     {
+        _toastFilePath = null;
+        ToastActionsPanel.Visibility = Visibility.Collapsed;
         ToastText.Text = message;
         ToastBanner.Background = (Brush)FindResource(isSuccess ? "ToastSuccessBg" : "ToastErrorBg");
         ToastText.Foreground = (Brush)FindResource(isSuccess ? "ToastSuccessFg" : "ToastErrorFg");
         ToastBanner.Visibility = Visibility.Visible;
         UiAnimations.AnimateToastIn(ToastBanner);
         _toastTimer.Stop();
+        _toastTimer.Interval = TimeSpan.FromSeconds(3.2);
         _toastTimer.Start();
+    }
+
+    private void ShowExportToast(string message, string filePath)
+    {
+        _toastFilePath = filePath;
+        ToastActionsPanel.Visibility = Visibility.Visible;
+        ToastText.Text = message;
+        ToastBanner.Background = (Brush)FindResource("ToastSuccessBg");
+        ToastText.Foreground = (Brush)FindResource("ToastSuccessFg");
+        ToastBanner.Visibility = Visibility.Visible;
+        UiAnimations.AnimateToastIn(ToastBanner);
+        _toastTimer.Stop();
+        _toastTimer.Interval = TimeSpan.FromSeconds(8.0);
+        _toastTimer.Start();
+    }
+
+    private void OnToastOpenFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_toastFilePath)) return;
+        try
+        {
+            if (System.IO.File.Exists(_toastFilePath))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{_toastFilePath}\"") { UseShellExecute = true });
+            else if (System.IO.Path.GetDirectoryName(_toastFilePath) is string dir && System.IO.Directory.Exists(dir))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private void OnToastOpenFileClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_toastFilePath) || !System.IO.File.Exists(_toastFilePath)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_toastFilePath) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private static string JustInstalledMarkerPath => System.IO.Path.Combine(

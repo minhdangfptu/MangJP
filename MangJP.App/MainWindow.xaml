@@ -54,7 +54,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.9.21"
+                                <TextBlock Text="MDJP_Ver_1.10.3"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -212,11 +212,20 @@
                             </Grid>
                         </Button>
 
-                        <Button x:Name="NavSupportBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Support" Click="OnNavClick" ToolTip="Hỗ trợ &amp; Góp ý">
+                        <Button x:Name="NavSupportBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Support" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Hỗ trợ &amp; Góp ý">
                             <Grid>
                                 <StackPanel x:Name="NavSupportContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
                                     <TextBlock x:Name="NavSupportIcon" Text="💬" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="NavSupportLabel" Text="Hỗ trợ &amp; Góp ý" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button x:Name="NavAdminBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Admin" Click="OnNavClick" Visibility="Collapsed" ToolTip="Quản trị hệ thống (Admin)">
+                            <Grid>
+                                <StackPanel x:Name="NavAdminContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavAdminIcon" Text="🛡" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavAdminLabel" Text="Quản trị (Admin)" Margin="8,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -528,6 +537,9 @@
             <!-- 3.10 SUPPORT VIEW -->
             <views:SupportView x:Name="SupportView" Visibility="Collapsed" />
 
+            <!-- 3.11 ADMIN VIEW -->
+            <views:AdminView x:Name="AdminView" Visibility="Collapsed" />
+
             <!-- 4. SETTINGS VIEW (Segmented Sub-Tabs) -->
             <ScrollViewer x:Name="SettingsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="28,22">
@@ -558,13 +570,13 @@
                     <StackPanel x:Name="SettingsPanelAi">
                         <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
                             <StackPanel>
-                                <TextBlock Text="✨ Gemini Free API" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
-                                <TextBlock Text="Phân tích ảnh chụp và văn bản từ vựng/ngữ pháp mỗi ngày." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
+                                <TextBlock Text="✨ Gemini Free API (Cấu hình bởi Admin)" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Gemini API Key được Quản trị viên (Admin) cấu hình tập trung trong CSDL và tự động đồng bộ cho mọi tài khoản." FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
 
                                 <UniformGrid Columns="2">
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Gemini API Key (Google AI Studio)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox x:Name="ApiKeyBox" Style="{StaticResource ModernTextBoxStyle}" Tag="Dán Gemini API Key (AIza...)..." Margin="0,6,0,0" />
+                                        <TextBlock Text="Gemini API Key (Chỉ Admin cấu hình)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="ApiKeyBox" IsReadOnly="True" Opacity="0.85" Style="{StaticResource ModernTextBoxStyle}" Tag="Chưa được Admin cấu hình trong DB" Margin="0,6,0,0" />
                                     </StackPanel>
 
                                     <StackPanel>
@@ -588,25 +600,21 @@
                     <StackPanel x:Name="SettingsPanelCloud" Visibility="Collapsed">
                         <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
                             <StackPanel>
-                                <TextBlock Text="☁ MongoDB Atlas Cloud" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
+                                <TextBlock Text="☁ Server Cơ sở dữ liệu" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
                                 <TextBlock Text="Đồng bộ bộ từ, ghi chép bài học, tiến độ SRS và lịch học lên đám mây." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
 
-                                <TextBlock Text="Connection String (thay &lt;db_username&gt; bằng username)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                <TextBox x:Name="MongoUriBox" Style="{StaticResource ModernTextBoxStyle}" Margin="0,6,0,14" />
+                                <StackPanel x:Name="MongoConfigFieldsPanel" Margin="0,0,0,12">
+                                    <TextBlock Text="Connection String (thay &lt;db_username&gt; bằng username)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox x:Name="MongoUriBox" Style="{StaticResource ModernTextBoxStyle}" Tag="mongodb+srv://&lt;username&gt;:&lt;password&gt;@&lt;cluster&gt;.mongodb.net/" Margin="0,6,0,14" />
 
-                                <TextBlock Text="Tên Database" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                <Grid Margin="0,6,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="10" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="MongoDbNameBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Padding="10,7" />
-                                    <Button x:Name="TestMongoBtn" Grid.Column="2" Content="🔌 Kiểm tra kết nối" Style="{StaticResource GhostButtonStyle}" Click="OnTestMongoClick" />
-                                    <Button x:Name="ReloadMongoBtn" Grid.Column="4" Content="🔄 Tải lại từ MongoDB" Style="{StaticResource GhostButtonStyle}" Click="OnReloadMongoClick" />
-                                </Grid>
+                                    <TextBlock Text="Tên Database" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox x:Name="MongoDbNameBox" Style="{StaticResource ModernTextBoxStyle}" Padding="10,7" Margin="0,6,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="TestMongoBtn" Content="🔌 Kiểm tra kết nối" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Click="OnTestMongoClick" />
+                                    <Button x:Name="ReloadMongoBtn" Content="🔄 Tải lại từ Server Cơ sở dữ liệu" Style="{StaticResource GhostButtonStyle}" Click="OnReloadMongoClick" />
+                                </StackPanel>
                                 <ProgressBar x:Name="MongoProgressBar"
                                              Style="{StaticResource ModernProgressBarStyle}"
                                              IsIndeterminate="True"
@@ -747,36 +755,6 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Password Reset Email (Gmail SMTP or Resend) -->
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
-                            <StackPanel>
-                                <TextBlock Text="📧 Gửi OTP Quên mật khẩu" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
-                                <TextBlock Text="Không cần tên miền riêng: dùng Gmail App Password (khuyên dùng cho nhóm nhỏ) hoặc Resend API Key." FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,14" />
-
-                                <UniformGrid Columns="2" Margin="0,0,0,12">
-                                    <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="Gmail gửi OTP (không cần domain)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox x:Name="SmtpEmailBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="yourname@gmail.com" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="Gmail App Password (16 ký tự)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox x:Name="SmtpAppPasswordBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="xxxx xxxx xxxx xxxx" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                </UniformGrid>
-
-                                <UniformGrid Columns="2">
-                                    <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="Hoặc Resend API Key (tuỳ chọn)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox x:Name="ResendApiKeyBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="re_xxxxxxxx..." Margin="0,6,0,0" />
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="Resend From Email" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox x:Name="ResendFromBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="MangJP &lt;onboarding@resend.dev&gt;" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                </UniformGrid>
-                            </StackPanel>
-                        </Border>
-
                         <!-- Coffee Donate & Author Card -->
                         <Border Background="{DynamicResource AccentSoftBg}" BorderBrush="{DynamicResource AccentPrimary}" BorderThickness="0.75" CornerRadius="14" Padding="18">
                             <Grid>
@@ -809,12 +787,29 @@
                     VerticalAlignment="Bottom"
                     Margin="24"
                     CornerRadius="12"
-                    Padding="16,11"
+                    Padding="16,10"
                     Background="{DynamicResource ToastSuccessBg}"
                     Effect="{StaticResource CardShadow}">
-                <TextBlock x:Name="ToastText"
-                           FontSize="13" FontWeight="SemiBold"
-                           Foreground="{DynamicResource ToastSuccessFg}" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="ToastText"
+                               VerticalAlignment="Center"
+                               FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource ToastSuccessFg}" />
+                    <StackPanel x:Name="ToastActionsPanel"
+                                Orientation="Horizontal"
+                                Visibility="Collapsed"
+                                Margin="12,0,0,0">
+                        <Button Content="📂 Xem thư mục"
+                                Style="{StaticResource MiniActionButtonStyle}"
+                                Padding="9,4"
+                                Margin="0,0,6,0"
+                                Click="OnToastOpenFolderClick" />
+                        <Button Content="📄 Mở file"
+                                Style="{StaticResource MiniActionButtonStyle}"
+                                Padding="9,4"
+                                Click="OnToastOpenFileClick" />
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </Grid>
 
@@ -858,16 +853,18 @@
               Panel.ZIndex="50"
               Visibility="Collapsed"
               Background="{DynamicResource BgPrimary}">
-            <Border Width="420"
+            <Border Width="430"
+                    MaxHeight="680"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Background="{DynamicResource BgCard}"
                     BorderBrush="{DynamicResource BorderDivider}"
                     BorderThickness="0.75"
                     CornerRadius="18"
-                    Padding="28"
+                    Padding="24"
                     Effect="{StaticResource CardShadow}">
-                <StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
                     <Image Source="pack://application:,,,/Assets/MangJP.png"
                            Width="52" Height="52"
                            HorizontalAlignment="Center"
@@ -989,33 +986,109 @@
                         </Button.Template>
                     </Button>
 
-                    <!-- FORGOT PASSWORD PANEL -->
+                    <!-- FORGOT PASSWORD PANEL (Contact Admin only) -->
                     <StackPanel x:Name="AuthForgotPanel" Visibility="Collapsed">
-                        <TextBlock Text="Email tài khoản" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                        <Grid Margin="0,5,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="ForgotEmailBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="name@example.com" />
-                            <Button x:Name="SendOtpBtn" Grid.Column="2" Content="Gửi OTP" Style="{StaticResource GhostButtonStyle}" Height="36" Click="OnSendResetOtpClick" />
-                        </Grid>
+                        <Border Background="{DynamicResource BgSubCard}"
+                                BorderBrush="{DynamicResource BorderDivider}"
+                                BorderThickness="0.75"
+                                CornerRadius="12"
+                                Padding="16"
+                                Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="🛡 Liên hệ Admin cấp lại mật khẩu"
+                                           FontSize="13.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="Quản trị viên: Minh Đặng VNR · SĐT / Zalo: 0398826650"
+                                           FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,6,0,0" />
+                                <TextBlock Text="Hãy nhắn tên đăng nhập hoặc email tài khoản của bạn qua Zalo/SĐT để Admin kiểm tra và cấp lại mật khẩu mới trực tiếp trong hệ thống."
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextMuted}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,12" />
+                                <Button Content="📋 Copy SĐT/Zalo: 0398826650"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        HorizontalAlignment="Left"
+                                        Click="OnCopyAdminPhoneClick" />
+                            </StackPanel>
+                        </Border>
 
-                        <TextBlock Text="Mã OTP (6 số)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                        <TextBox x:Name="ForgotOtpBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="Nhập 6 số từ email" Margin="0,5,0,10" />
+                        <TextBlock x:Name="ForgotStatusText" Visibility="Collapsed" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SuccessFg}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
-                        <TextBlock Text="Mật khẩu mới" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                        <TextBox x:Name="ForgotNewPwdBox" Style="{StaticResource ModernTextBoxStyle}" Height="36" VerticalContentAlignment="Center" Tag="Từ 6 ký tự trở lên" Margin="0,5,0,10" />
-
-                        <TextBlock x:Name="ForgotStatusText" Visibility="Collapsed" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimary}" TextWrapping="Wrap" Margin="0,0,0,10" />
-
-                        <Button x:Name="ResetPwdConfirmBtn" Content="Đặt lại mật khẩu" Style="{StaticResource PrimaryButtonStyle}" Height="38" Click="OnResetPasswordConfirmClick" />
-                        <Button Content="← Quay lại đăng nhập" Style="{StaticResource GhostButtonStyle}" Height="36" BorderThickness="0" Margin="0,8,0,0" Click="OnBackToLoginClick" />
+                        <Button Content="← Quay lại đăng nhập" Style="{StaticResource GhostButtonStyle}" Height="36" BorderThickness="0" Click="OnBackToLoginClick" />
                     </StackPanel>
 
-                    <Button x:Name="AuthGuestBtn" Content="Tiếp tục với tư cách khách →" Style="{StaticResource GhostButtonStyle}" Height="38" BorderThickness="0" Margin="0,8,0,0" Click="OnAuthGuestClick" />
+                    <!-- QUICK MONGODB CLOUD CONFIG ON LOGIN -->
+                    <Border x:Name="AuthMongoPanel"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="10"
+                            Padding="12"
+                            Margin="0,10,0,4">
+                        <StackPanel>
+                            <TextBlock x:Name="AuthMongoHeaderText"
+                                       Text="☁ Chưa kết nối CSDL Cloud (MongoDB)"
+                                       FontSize="12" FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentPrimary}" />
+                            <TextBlock Text="Nhập MongoDB Connection String để đăng nhập tài khoản từ DB:"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMuted}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,6" />
+                            <TextBox x:Name="AuthMongoUriBox"
+                                     Style="{StaticResource ModernTextBoxStyle}"
+                                     Height="34"
+                                     VerticalContentAlignment="Center"
+                                     Tag="mongodb+srv://user:pass@cluster.mongodb.net/..."
+                                     Margin="0,0,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="AuthMongoSaveBtn"
+                                        Grid.Column="0"
+                                        Content="Kiểm tra &amp; Lưu DB"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Height="30"
+                                        Padding="10,0"
+                                        FontSize="11.5"
+                                        Click="OnAuthSaveMongoClick" />
+                                <TextBlock x:Name="AuthMongoStatusText"
+                                           Grid.Column="1"
+                                           FontSize="11.5"
+                                           VerticalAlignment="Center"
+                                           Margin="8,0,0,0"
+                                           TextTrimming="CharacterEllipsis"
+                                           Visibility="Collapsed" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="AuthMongoToggleBtn"
+                            Content="☁ Cấu hình CSDL Cloud (MongoDB)"
+                            Foreground="{DynamicResource TextMuted}"
+                            FontSize="11.5"
+                            HorizontalAlignment="Center"
+                            Margin="0,8,0,0"
+                            Cursor="Hand"
+                            Visibility="Collapsed"
+                            Click="OnToggleAuthMongoClick">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="Transparent" Padding="4,2">
+                                    <ContentPresenter />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <Button x:Name="AuthGuestBtn" Content="Tiếp tục với tư cách khách →" Style="{StaticResource GhostButtonStyle}" Height="38" BorderThickness="0" Margin="0,6,0,0" Click="OnAuthGuestClick" />
                 </StackPanel>
+                </ScrollViewer>
             </Border>
         </Grid>
 

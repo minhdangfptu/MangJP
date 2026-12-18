@@ -107,11 +107,22 @@ public sealed class StudyDeck
     public double? BestMatchSeconds { get; set; }
 }
 
+public sealed class SystemAppConfig
+{
+    public string Id { get; set; } = "global";
+    public string GeminiApiKey { get; set; } = string.Empty;
+    public string GeminiModel { get; set; } = "gemini-3-flash-preview";
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+    public string UpdatedBy { get; set; } = "admin";
+}
+
 public sealed class AppSettings
 {
-    public string GeminiApiKey { get; set; } = "AQ.Ab8RN6J5hGNEoTI7JmB-4GB_rNoA8sk5QjGMTFsNnPH6YVK_yQ";
+    public const string DefaultMongoConnectionString = "mongodb+srv://minhdangdinh261004_db_user:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/";
+
+    public string GeminiApiKey { get; set; } = string.Empty;
     public string GeminiModel { get; set; } = "gemini-3-flash-preview";
-    public string MongoConnectionString { get; set; } = "mongodb+srv://<db_username>:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/";
+    public string MongoConnectionString { get; set; } = DefaultMongoConnectionString;
     public string MongoDatabaseName { get; set; } = "HocNhatCungMangJP";
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
     public int ReminderIntervalMinutes { get; set; } = 30;
@@ -201,9 +212,25 @@ public sealed class UserAccount
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
+    public string Role { get; set; } = "User";
     public string ResetOtpHash { get; set; } = string.Empty;
     public DateTime? ResetOtpExpiryUtc { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class SupportTicketItem
+{
+    [BsonId]
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string UserId { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Diagnostics { get; set; } = string.Empty;
+    public string Status { get; set; } = "Mới";
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class LessonNote

@@ -21,6 +21,7 @@ public partial class ImportExportView : UserControl
     public Func<List<ImportedCardRow>, string?, string?, DeckCategory, Task>? OnImportRowsRequested { get; set; }
     public Func<MangJpDatabase, bool, Task>? OnImportBackupRequested { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
+    public Action<string, string>? ShowExportToast { get; set; }
 
     public ImportExportView()
     {
@@ -113,7 +114,10 @@ public partial class ImportExportView : UserControl
         if (dlg.ShowDialog() != true) return;
 
         File.WriteAllText(dlg.FileName, content, new UTF8Encoding(fmt == "csv"));
-        ShowToast?.Invoke($"✅ Đã xuất {targetItems.Count} thẻ ra file thành công!", true);
+        if (ShowExportToast != null)
+            ShowExportToast.Invoke($"✅ Đã xuất {targetItems.Count} thẻ thành công!", dlg.FileName);
+        else
+            ShowToast?.Invoke($"✅ Đã xuất {targetItems.Count} thẻ ra file thành công!", true);
     }
 
     private void OnPickImportFileClick(object sender, RoutedEventArgs e)

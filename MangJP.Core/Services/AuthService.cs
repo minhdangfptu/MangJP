@@ -13,6 +13,9 @@ public sealed record AuthResult(bool Success, string Message, UserAccount? User 
 
 public sealed class AuthService
 {
+    public const string BuiltInAdminUsername = "admin";
+    private const string BuiltInAdminPassword = "Support@jpmd";
+
     private readonly DatabaseStore _store;
     private readonly string _usersPath;
 
@@ -38,6 +41,8 @@ public sealed class AuthService
         string cleanName = fullName.Trim();
         string cleanEmail = email.Trim().ToLowerInvariant();
 
+        if (cleanUser == BuiltInAdminUsername)
+            return new AuthResult(false, "Tên đăng nhập 'admin' được dành riêng cho tài khoản quản trị hệ thống.");
         if (cleanUser.Length < 3 || cleanUser.Contains(' '))
             return new AuthResult(false, "Tên đăng nhập phải từ 3 ký tự trở lên và không chứa khoảng trắng.");
         if (string.IsNullOrWhiteSpace(cleanName))
@@ -96,6 +101,17 @@ public sealed class AuthService
             return new AuthResult(false, "Vui lòng nhập tên đăng nhập/email và mật khẩu.");
 
         var settings = _store.LoadSettings();
+
+        if (string.Equals(key, BuiltInAdminUsername, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!VerifyBuiltInAdmin(key, password))
+                return new AuthResult(false, "Mật khẩu quản trị không chính xác.");
+
+            var adminAcc = CreateBuiltInAdminAccount();
+            ApplySession(settings, adminAcc);
+            return new AuthResult(true, "Đăng nhập Quản trị viên thành công!", adminAcc);
+        }
+
         UserAccount? found = null;
 
         try
@@ -308,6 +324,24 @@ public sealed class AuthService
         byte[] hash = SHA256.HashData([.. salt, .. Encoding.UTF8.GetBytes(password)]);
         return $"{Convert.ToHexString(salt)}:{Convert.ToHexString(hash)}";
     }
+
+    public static bool VerifyBuiltInAdmin(string username, string password)
+    {
+        if (!string.Equals(username?.Trim(), BuiltInAdminUsername, StringComparison.OrdinalIgnoreCase))
+            return false;
+        byte[] actual = Encoding.UTF8.GetBytes(password ?? string.Empty);
+        byte[] expected = Encoding.UTF8.GetBytes(BuiltInAdminPassword);
+        return actual.Length == expected.Length && CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
+    public static UserAccount CreateBuiltInAdminAccount() => new()
+    {
+        Id = "admin-system",
+        Username = BuiltInAdminUsername,
+        FullName = "Quản trị viên Hệ thống",
+        Email = "admin@mangjp.local",
+        Role = "Admin"
+    };
 
     public static bool VerifyPassword(string password, string stored)
     {

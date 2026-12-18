@@ -1,0 +1,42 @@
+# ===== .NET / WPF / Visual Studio =====
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+_ci_staging/
+_ci_installer/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.pdb
+*.nupkg
+
+# ===== MangJP Packaging & Outputs =====
+MangJP-Portable/
+MangJP.Installer/Payload/
+MangJP.Installer/out/
+MangJP-Installer.exe
+MangJP-Setup.exe
+
+# ===== Android / Gradle =====
+MangJP.Android/.gradle/
+MangJP.Android/build/
+MangJP.Android/**/build/
+MangJP.Android/.cxx/
+MangJP.Android/.idea/
+MangJP.Android/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.iml
+
+# ===== OS / Editors / Logs =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+__pycache__/

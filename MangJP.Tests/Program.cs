@@ -77,8 +77,8 @@ Assert(offline.Success && offline.Items.Count == 2, "Offline parser splits 2 lin
 Assert(VietnameseSearchHelper.MatchesQuery("loi hua", "lời hứa"), "Vietnamese search matches without diacritics");
 
 // 6. MongoDB URI validation
-Assert(!DatabaseStore.IsValidMongoUri("mongodb+srv://<db_username>:pass@mangjp.ctmojcq.mongodb.net/"), "Mongo URI rejects <db_username> placeholder");
-Assert(DatabaseStore.IsValidMongoUri("mongodb+srv://myuser:pass@mangjp.ctmojcq.mongodb.net/"), "Mongo URI accepts valid mongodb+srv string");
+Assert(!DatabaseStore.IsValidMongoUri("mongodb+srv://<db_username>:pass@example.mongodb.net/"), "Mongo URI rejects <db_username> placeholder");
+Assert(DatabaseStore.IsValidMongoUri("mongodb+srv://myuser:pass@example.mongodb.net/"), "Mongo URI accepts valid mongodb+srv string");
 
 // 7. JapaneseKanaConverter (Romaji <-> Hiragana <-> Katakana)
 Assert(JapaneseKanaConverter.ToHiragana("nihongo") == "にほんご", "Romaji 'nihongo' -> 'にほんご'");
@@ -178,5 +178,12 @@ Assert(forecast.Count == 7 && forecast[0].DueCount == 1 && forecast[2].DueCount 
     "Due forecast counts today due + upcoming scheduled reviews");
 var weakSelected = StudyAnalyticsService.SelectWeakItems(analyticsDb.Items, 5);
 Assert(weakSelected.First().Term == "weak1", "Weak item selector prioritizes forgotten/high-wrong items");
+
+// 11. Built-in Admin authentication
+Assert(AuthService.VerifyBuiltInAdmin("admin", "Support@jpmd"), "Built-in admin credentials verify accurately");
+Assert(!AuthService.VerifyBuiltInAdmin("admin", "wrongpass"), "Built-in admin rejects invalid password");
+var tempAuth = new AuthService(new DatabaseStore());
+var regAdmin = tempAuth.Register("admin", "Fake Admin", "fake@example.com", "123456");
+Assert(!regAdmin.Success, "Register blocks reserved 'admin' username");
 
 Console.WriteLine($"\nAll {passed} tests passed!");

@@ -499,8 +499,8 @@ class DatabaseStore(private val context: Context) {
     private fun createStarterDatabase(): MangJpDatabase {
         val now = System.currentTimeMillis()
         val deck = StudyDeck(
-            title = "Bộ mẫu — Giao tiếp & Ngữ pháp cơ bản",
-            description = "Bộ từ vựng mẫu để bạn trải nghiệm ngay Flashcard, Quiz, Match & SRS.",
+            title = "[Dữ liệu mẫu] Bộ từ vựng — Giao tiếp & Ngữ pháp cơ bản",
+            description = "Dữ liệu mẫu để bạn trải nghiệm ngay Flashcard, Trắc nghiệm, Ghép thẻ & Ôn tập.",
             createdAtMillis = now
         )
         val items = listOf(
@@ -513,9 +513,9 @@ class DatabaseStore(private val context: Context) {
         val note = LessonNote(
             studyDateMillis = now,
             studyTime = "20:00 - 21:30",
-            title = "Buổi 1 — Ôn trợ từ は/が & Mẫu 〜てしまう",
+            title = "[Dữ liệu mẫu] Buổi 1 — Ôn trợ từ は/が & Mẫu 〜てしまう",
             preparationMaterials = "Giáo trình Minna N4",
-            contentPlainText = "Trọng tâm buổi học:\n• Phân biệt は (chủ đề) và が (chủ ngữ mới)\n• Mẫu 〜てしまう diễn tả lỡ làm gì",
+            contentPlainText = "Dữ liệu mẫu buổi học:\n• Phân biệt は (chủ đề) và が (chủ ngữ mới)\n• Mẫu 〜てしまう diễn tả lỡ làm gì",
             homework = "Đặt 5 câu với 〜てしまう và ôn lại bộ từ mẫu.",
             nextSessionPlan = "Học ngữ pháp 〜ておく và luyện nghe N4."
         )

@@ -66,8 +66,8 @@ class MangJpCoreTest {
 
     @Test
     fun databaseStore_validatesMongoUri() {
-        assertTrue(DatabaseStore.isValidMongoUri("mongodb+srv://user:pass@mangjp.ctmojcq.mongodb.net/"))
-        assertFalse(DatabaseStore.isValidMongoUri("mongodb+srv://<db_username>:pass@mangjp.ctmojcq.mongodb.net/"))
+        assertTrue(DatabaseStore.isValidMongoUri("mongodb+srv://user:pass@example.mongodb.net/"))
+        assertFalse(DatabaseStore.isValidMongoUri("mongodb+srv://<db_username>:pass@example.mongodb.net/"))
         assertFalse(DatabaseStore.isValidMongoUri("https://example.com"))
     }
 }

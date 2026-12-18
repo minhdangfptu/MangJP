@@ -1,2 +1,0 @@
-d:\Projects\MăngJP\MangJP.Installer\bin\publish\MangJP-Setup.pdb
-d:\Projects\MăngJP\MangJP.Installer\bin\publish\MangJP-Setup.exe

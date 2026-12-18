@@ -25,7 +25,8 @@ public static class DeckPortabilityService
         var deckMap = decks.ToDictionary(d => d.Id, d => d);
         var sb = new StringBuilder();
         sb.Append('\uFEFF'); // UTF-8 BOM for clean Excel opening
-        sb.AppendLine("DeckTitle,Category,Type,Term,Reading,Meaning,ExampleJp,ExampleVi,Note");
+        sb.AppendLine(EscapeCsvField($"MăngJP — Bảng dữ liệu học tập (Xuất ngày {DateTime.Now:dd/MM/yyyy HH:mm})"));
+        sb.AppendLine("Bộ thẻ,Phân loại bộ,Loại thẻ,Từ / Ngữ pháp,Cách đọc (Kana),Nghĩa tiếng Việt,Ví dụ tiếng Nhật,Nghĩa ví dụ,Ghi chú");
 
         foreach (var item in items)
         {
@@ -33,8 +34,8 @@ public static class DeckPortabilityService
             string[] cols =
             [
                 deck?.Title ?? "Thư viện",
-                (deck?.Category ?? DeckCategory.Vocabulary).ToString(),
-                item.Type.ToString(),
+                (deck?.Category ?? DeckCategory.Vocabulary).ToDisplayName(),
+                ItemTypeToVietnamese(item.Type),
                 item.Term,
                 item.Reading,
                 item.Meaning,
@@ -47,6 +48,13 @@ public static class DeckPortabilityService
 
         return sb.ToString();
     }
+
+    private static string ItemTypeToVietnamese(StudyItemType type) => type switch
+    {
+        StudyItemType.Grammar => "Ngữ pháp",
+        StudyItemType.Note => "Ghi chú",
+        _ => "Từ vựng"
+    };
 
     public static string ExportAnkiTsv(IEnumerable<StudyDeck> decks, IEnumerable<StudyItem> items)
     {
@@ -108,11 +116,15 @@ public static class DeckPortabilityService
                 ? records[idx].Split('\t').Select(f => f.Trim()).ToList()
                 : ParseCsvLine(records[idx]);
 
+            // Skip optional spreadsheet title banner row (single-column title)
+            if (idx == 0 && fields.Count == 1 && fields[0].Contains("MăngJP", StringComparison.OrdinalIgnoreCase))
+                continue;
+
             if (fields.Count < 2)
                 continue;
 
-            // Skip header row
-            if (idx == 0 && IsHeaderRow(fields))
+            // Skip header row (English or Vietnamese)
+            if (idx <= 1 && IsHeaderRow(fields))
                 continue;
 
             if (fields.Count >= 6 && (fields.Count >= 9 || IsCategoryLike(fields[1]) || IsTypeLike(fields[2])))
@@ -265,7 +277,7 @@ public static class DeckPortabilityService
     private static bool IsHeaderRow(List<string> fields)
     {
         string first = fields[0].Trim().ToLowerInvariant();
-        return first is "decktitle" or "term" or "từ" or "từ vựng" or "bộ thẻ";
+        return first is "decktitle" or "term" or "từ" or "từ vựng" or "từ / ngữ pháp" or "bộ thẻ";
     }
 
     private static bool IsCategoryLike(string? s) =>

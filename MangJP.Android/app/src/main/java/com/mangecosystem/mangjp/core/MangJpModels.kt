@@ -76,9 +76,9 @@ data class LessonNote(
 
 @Serializable
 data class AppSettings(
-    val geminiApiKey: String = "AQ.Ab8RN6J5hGNEoTI7JmB-4GB_rNoA8sk5QjGMTFsNnPH6YVK_yQ",
+    val geminiApiKey: String = "",
     val geminiModel: String = "gemini-3.5-flash-lite",
-    val mongoConnectionString: String = "mongodb+srv://<db_username>:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/",
+    val mongoConnectionString: String = "",
     val mongoDatabaseName: String = "HocNhatCungMangJP",
     val themeMode: AppThemeMode = AppThemeMode.System,
     val reminderIntervalMinutes: Int = 30,

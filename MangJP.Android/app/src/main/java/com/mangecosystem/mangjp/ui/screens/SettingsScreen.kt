@@ -188,7 +188,7 @@ fun SettingsScreen(
                             value = mongoUri,
                             onValueChange = { mongoUri = it },
                             label = "Connection String",
-                            placeholder = "mongodb+srv://<db_username>:...@mangjp.ctmojcq.mongodb.net/"
+                            placeholder = "mongodb+srv://<username>:<password>@<cluster>.mongodb.net/"
                         )
                         MangTextField(
                             value = mongoDb,

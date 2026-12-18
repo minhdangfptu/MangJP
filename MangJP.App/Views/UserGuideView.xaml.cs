@@ -229,9 +229,10 @@ public partial class UserGuideView : UserControl
             "Mở Cài đặt →",
             [
                 new("Đăng nhập, Đăng ký & Chế độ Khách", [
+                    "Mặc định khi mới cài đặt, phần mềm để trống API Key và chuỗi kết nối CSDL để đảm bảo bảo mật riêng tư. Bạn có thể cấu hình nhanh ở cửa sổ Onboarding ban đầu hoặc xem mục 11 bên dưới.",
                     "Đăng nhập hoặc Tạo tài khoản mới ngay lần đầu mở app (có nút con mắt ẩn/hiện mật khẩu và chức năng Quên mật khẩu nhận OTP qua email).",
-                    "Tài khoản đã đăng nhập tự động phân tách dữ liệu riêng theo từng người dùng và đồng bộ trực tuyến.",
-                    "Nếu chọn 'Tiếp tục với tư cách khách': dữ liệu chỉ lưu trên máy này, không đồng bộ lên mạng. Bạn có thể đăng nhập bất kỳ lúc nào trong Cài đặt & Cloud → Hệ thống."
+                    "Tài khoản đã đăng nhập tự động phân tách dữ liệu riêng theo từng người dùng và đồng bộ trực tuyến (sau khi đã điền MongoDB Connection String).",
+                    "Nếu chọn 'Tiếp tục với tư cách khách': dữ liệu lưu hoàn toàn trên máy này, dùng ngay mà không cần kết nối MongoDB."
                 ]),
                 new("Thanh bên (Sidebar) & Hai thẻ theo dõi", [
                     "Bấm nút ☰ ở góc trên bên trái để thu gọn hoặc mở rộng thanh bên cho thoáng màn hình học.",
@@ -424,6 +425,40 @@ public partial class UserGuideView : UserControl
                     "R (Flashcard): Ẩn hoặc hiện cách đọc Kana.",
                     "Phím 1–4 (Flashcard / Trắc nghiệm / Nghe hiểu): Chấm mức độ nhớ hoặc chọn đáp án.",
                     "Phím ← / → (Ôn tập): Chuyển nhanh sang thẻ trước / thẻ tiếp theo."
+                ])
+            ]),
+
+        new(
+            "setup",
+            "11. Cấu hình DB & AI",
+            "🔑 11. Hướng dẫn Cấu hình ban đầu (Database, Gemini AI, Google & OTP)",
+            "Thiết lập đầy đủ từng bước cho lần đầu sử dụng: kết nối MongoDB Atlas, lấy Gemini API Key miễn phí, Google Calendar và Email OTP.",
+            "Settings",
+            "Mở Cài đặt →",
+            [
+                new("1. Cấu hình Cơ sở dữ liệu MongoDB Atlas (Miễn phí · Đồng bộ đám mây)", [
+                    "Truy cập mongodb.com/atlas, đăng ký tài khoản miễn phí và tạo Cluster gói Free (M0 Sandbox).",
+                    "Trong menu Database Access: tạo Database User (tên đăng nhập & mật khẩu, nên đặt quyền Read and write to any database).",
+                    "Trong menu Network Access: bấm Add IP Address → Allow Access from Anywhere (0.0.0.0/0) để máy tính & điện thoại kết nối được.",
+                    "Bấm Connect → Drivers → copy Connection String (dạng mongodb+srv://<username>:<password>@<cluster>.mongodb.net/).",
+                    "Thay thế đúng <username> và <password> vừa tạo (xóa bỏ dấu ngoặc nhọn < >), dán vào Cài đặt & Cloud → Cloud & Google Calendar → Connection String.",
+                    "Giữ nguyên Tên Database mặc định là HocNhatCungMangJP (hoặc đặt tên riêng của bạn), bấm '🔌 Kiểm tra kết nối' → khi báo thành công thì bấm '💾 Lưu toàn bộ cài đặt'."
+                ], "Nếu chưa muốn cấu hình MongoDB ngay, bạn có thể để trống: ứng dụng vẫn lưu toàn bộ từ vựng, ghi chép và lịch học bằng tệp cục bộ trên máy."),
+                new("2. Lấy & gắn Gemini API Key miễn phí (Google AI Studio)", [
+                    "Truy cập aistudio.google.com/apikey và đăng nhập tài khoản Google.",
+                    "Bấm 'Create API Key' → chọn dự án bất kỳ (hoặc tạo dự án mới) → copy chuỗi API Key (thường bắt đầu bằng AIza...).",
+                    "Dán vào Cài đặt & Cloud → AI & Nhập liệu → Gemini API Key (hoặc dán ngay ở Bước 3 của hướng dẫn Onboarding ban đầu).",
+                    "Chọn Model AI: khuyên dùng gemini-3-flash-preview hoặc gemini-flash-lite-latest (tốc độ nhanh, có cơ chế tự chuyển model dự phòng nếu phản hồi chậm >28 giây)."
+                ], "Nếu chưa gắn Gemini API Key, bạn vẫn dùng được nút '⚡ Tách nhanh (Không cần AI)' cho danh sách dạng 'Từ - Cách đọc - Nghĩa' và đầy đủ 6 chế độ học."),
+                new("3. Kết nối Google Calendar (OAuth 2.0 Desktop App)", [
+                    "Mở Google Cloud Console (console.cloud.google.com) → tạo project → vào APIs & Services → Library và bật 'Google Calendar API'.",
+                    "Vào Credentials → Create Credentials → OAuth client ID → chọn Application type là 'Desktop app'.",
+                    "Copy Client ID (và Client Secret nếu có) dán vào Cài đặt & Cloud → Kết nối Google Calendar.",
+                    "Bấm nút kết nối trên ứng dụng, đăng nhập tài khoản Google trên trình duyệt để cấp quyền; từ đó mỗi lần lưu buổi học sẽ tự đẩy sang Lịch Google."
+                ]),
+                new("4. Quên mật khẩu & Cấp lại bởi Quản trị viên", [
+                    "Khi quên mật khẩu, bấm 'Quên mật khẩu?' ở màn hình đăng nhập để xem thông tin liên hệ Admin (Minh Đặng VNR · SĐT / Zalo: 0398826650).",
+                    "Nhắn tên đăng nhập hoặc email cho Admin để được đặt lại mật khẩu mới trực tiếp qua module Quản trị."
                 ])
             ])
     ];

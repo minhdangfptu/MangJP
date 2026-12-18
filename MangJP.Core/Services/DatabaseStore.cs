@@ -166,7 +166,7 @@ public sealed class DatabaseStore
         string description,
         string diagnostics)
     {
-        var ticket = new SupportTicketDoc
+        var ticket = new SupportTicketItem
         {
             UserId = ResolveUserId(settings),
             Username = string.IsNullOrWhiteSpace(settings.CurrentUsername) ? "guest" : settings.CurrentUsername,
@@ -175,6 +175,7 @@ public sealed class DatabaseStore
             Title = title,
             Description = description,
             Diagnostics = diagnostics,
+            Status = "Mới",
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -182,12 +183,12 @@ public sealed class DatabaseStore
         {
             Directory.CreateDirectory(_baseDir);
             string localTicketsPath = Path.Combine(_baseDir, "support_tickets.json");
-            List<SupportTicketDoc> existing = [];
+            List<SupportTicketItem> existing = [];
             if (File.Exists(localTicketsPath))
             {
                 try
                 {
-                    existing = JsonSerializer.Deserialize<List<SupportTicketDoc>>(File.ReadAllText(localTicketsPath), JsonOptions) ?? [];
+                    existing = JsonSerializer.Deserialize<List<SupportTicketItem>>(File.ReadAllText(localTicketsPath), JsonOptions) ?? [];
                 }
                 catch { existing = []; }
             }
@@ -200,7 +201,7 @@ public sealed class DatabaseStore
                 var db = client.GetDatabase(string.IsNullOrWhiteSpace(settings.MongoDatabaseName)
                     ? "HocNhatCungMangJP"
                     : settings.MongoDatabaseName.Trim());
-                await db.GetCollection<SupportTicketDoc>("support_tickets").InsertOneAsync(ticket);
+                await db.GetCollection<SupportTicketItem>("support_tickets").InsertOneAsync(ticket);
                 return (true, "✅ Đã gửi phản hồi lên hệ thống hỗ trợ trực tuyến MăngJP!");
             }
 
@@ -210,20 +211,6 @@ public sealed class DatabaseStore
         {
             return (false, $"Đã lưu trên máy, chưa gửi được trực tuyến: {ex.Message}");
         }
-    }
-
-    private sealed class SupportTicketDoc
-    {
-        [BsonId]
-        public string Id { get; set; } = Guid.NewGuid().ToString("N");
-        public string UserId { get; set; } = string.Empty;
-        public string Username { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string Category { get; set; } = string.Empty;
-        public string Title { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public string Diagnostics { get; set; } = string.Empty;
-        public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     }
 
     public async Task<(bool Success, string Message)> TestMongoConnectionAsync(string connectionString, string databaseName)
@@ -258,6 +245,12 @@ public sealed class DatabaseStore
         {
             string json = File.ReadAllText(_settingsPath);
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            bool needsSave = false;
+            if (string.IsNullOrWhiteSpace(loaded.MongoConnectionString))
+            {
+                loaded.MongoConnectionString = AppSettings.DefaultMongoConnectionString;
+                needsSave = true;
+            }
             if (string.IsNullOrWhiteSpace(loaded.GeminiApiKey))
             {
                 loaded.GeminiApiKey = new AppSettings().GeminiApiKey;
@@ -270,11 +263,15 @@ public sealed class DatabaseStore
             {
                 loaded.GeminiModel = "gemini-3-flash-preview";
                 loaded.MigratedFrom38Flash = true;
-                SaveSettings(loaded);
+                needsSave = true;
             }
             else if (!loaded.MigratedFrom38Flash)
             {
                 loaded.MigratedFrom38Flash = true;
+            }
+            if (needsSave)
+            {
+                SaveSettings(loaded);
             }
             return loaded;
         }
@@ -331,6 +328,82 @@ public sealed class DatabaseStore
         return client.GetDatabase(string.IsNullOrWhiteSpace(settings.MongoDatabaseName)
             ? "HocNhatCungMangJP"
             : settings.MongoDatabaseName.Trim());
+    }
+
+    public async Task<SystemAppConfig?> GetSystemAppConfigAsync(AppSettings settings)
+    {
+        var db = TryGetMongoDatabase(settings);
+        if (db == null) return null;
+        var col = db.GetCollection<SystemAppConfig>("app_config");
+        return await col.Find(c => c.Id == "global").FirstOrDefaultAsync();
+    }
+
+    public async Task<(bool Synced, SystemAppConfig? Config, string Message)> SyncSystemGeminiConfigAsync(AppSettings settings)
+    {
+        try
+        {
+            var cfg = await GetSystemAppConfigAsync(settings);
+            if (cfg == null)
+                return (false, null, "Chưa có cấu hình Gemini API trên DB.");
+
+            bool changed = false;
+            if (!string.IsNullOrWhiteSpace(cfg.GeminiApiKey) && settings.GeminiApiKey != cfg.GeminiApiKey.Trim())
+            {
+                settings.GeminiApiKey = cfg.GeminiApiKey.Trim();
+                changed = true;
+            }
+            if (!string.IsNullOrWhiteSpace(cfg.GeminiModel) && settings.GeminiModel != cfg.GeminiModel.Trim())
+            {
+                settings.GeminiModel = cfg.GeminiModel.Trim();
+                changed = true;
+            }
+            if (changed)
+                SaveSettings(settings);
+
+            return (true, cfg, "✅ Đã đồng bộ Gemini API từ DB.");
+        }
+        catch (Exception ex)
+        {
+            return (false, null, $"Lỗi đọc cấu hình Gemini từ DB: {ex.Message}");
+        }
+    }
+
+    public async Task<(bool Success, string Message)> SaveSystemAppConfigAsync(
+        AppSettings settings,
+        string geminiApiKey,
+        string geminiModel,
+        string updatedBy = "admin")
+    {
+        string cleanKey = geminiApiKey.Trim();
+        string cleanModel = string.IsNullOrWhiteSpace(geminiModel) ? "gemini-3-flash-preview" : geminiModel.Trim();
+
+        try
+        {
+            var db = TryGetMongoDatabase(settings);
+            if (db == null)
+                return (false, "Chưa kết nối được MongoDB để lưu cấu hình Gemini API.");
+
+            var col = db.GetCollection<SystemAppConfig>("app_config");
+            var cfg = new SystemAppConfig
+            {
+                Id = "global",
+                GeminiApiKey = cleanKey,
+                GeminiModel = cleanModel,
+                UpdatedAtUtc = DateTime.UtcNow,
+                UpdatedBy = updatedBy
+            };
+            await col.ReplaceOneAsync(c => c.Id == "global", cfg, new ReplaceOptions { IsUpsert = true });
+
+            settings.GeminiApiKey = cleanKey;
+            settings.GeminiModel = cleanModel;
+            SaveSettings(settings);
+
+            return (true, "✅ Đã lưu Gemini API lên DB và áp dụng cho toàn hệ thống!");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"❌ Lỗi lưu Gemini API lên DB: {ex.Message}");
+        }
     }
 
     private static MongoClient CreateMongoClient(string connectionString)
@@ -499,8 +572,8 @@ public sealed class DatabaseStore
         var now = DateTime.Now;
         var deck = new StudyDeck
         {
-            Title = "Bộ mẫu — Giao tiếp & Ngữ pháp cơ bản",
-            Description = "Bộ từ vựng mẫu để bạn trải nghiệm ngay Flashcard, Quiz, Match & SRS.",
+            Title = "[Dữ liệu mẫu] Bộ từ vựng — Giao tiếp & Ngữ pháp cơ bản",
+            Description = "Dữ liệu mẫu để bạn trải nghiệm ngay Flashcard, Trắc nghiệm, Ghép thẻ & Ôn tập.",
             CreatedAt = now
         };
 
@@ -568,9 +641,9 @@ public sealed class DatabaseStore
         {
             StudyDate = now.Date,
             StudyTime = "20:00 - 21:30",
-            Title = "Buổi 1 — Ôn trợ từ は/が & Mẫu 〜てしまう",
+            Title = "[Dữ liệu mẫu] Buổi 1 — Ôn trợ từ は/が & Mẫu 〜てしまう",
             YoutubeLink1 = "https://www.youtube.com/",
-            ContentPlainText = "Trọng tâm buổi học:\n• Phân biệt は (chủ đề) và が (chủ ngữ mới)\n• Mẫu 〜てしまう diễn tả lỡ làm gì hoặc hoàn thành trọn vẹn",
+            ContentPlainText = "Dữ liệu mẫu buổi học:\n• Phân biệt は (chủ đề) và が (chủ ngữ mới)\n• Mẫu 〜てしまう diễn tả lỡ làm gì hoặc hoàn thành trọn vẹn",
             Homework = "Đặt 5 câu với 〜てしまう và ôn lại bộ từ mẫu.",
             NextSessionPlan = "Học ngữ pháp 〜ておく và luyện nghe N4.",
             UpdatedAt = now
