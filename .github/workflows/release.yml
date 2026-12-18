@@ -1,0 +1,126 @@
+name: Build & Release MăngJP
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Phiên bản tùy chọn (vd: 1.9.22). Bỏ trống để đọc từ Directory.Build.props'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Test, Auto-Tag & Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version & check tag status
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/")) {
+            $tag = "${{ github.ref_name }}"
+            if ($tag -match '^v?(\d+\.\d+\.\d+)$') {
+              $ver = $Matches[1]
+              $verProp = "-p:AppVersion=$ver"
+            } else {
+              $ver = $tag
+              $verProp = ""
+            }
+            $shouldRelease = "true"
+          }
+          elseif ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.version }}" -ne "") {
+            $raw = "${{ inputs.version }}".Trim()
+            $ver = $raw -replace '^v', ''
+            $tag = "v$ver"
+            $verProp = "-p:AppVersion=$ver"
+            $shouldRelease = "true"
+          }
+          else {
+            [xml]$props = Get-Content "Directory.Build.props"
+            $ver = $props.SelectSingleNode("//AppVersion").InnerText.Trim()
+            $tag = "v$ver"
+            $verProp = ""
+
+            git fetch --tags --force
+            $existing = git tag -l $tag
+            if ($existing) {
+              Write-Host "Tag $tag da ton tai — bo qua tao Release moi (chi chay test)."
+              $shouldRelease = "false"
+            } else {
+              Write-Host "Phat hien phien ban moi $tag — se tu dong build & tao Release!"
+              $shouldRelease = "true"
+            }
+          }
+
+          "TAG_NAME=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_VER=$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VERSION_PROP=$verProp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SHOULD_RELEASE=$shouldRelease" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Clean stale obj/bin & Run MangJP.Tests
+        run: |
+          Get-ChildItem -Path MangJP.Core, MangJP.App, MangJP.Tests, MangJP.Installer -Include bin, obj -Directory -Recurse -ErrorAction SilentlyContinue |
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+          dotnet restore MangJP.Tests/MangJP.Tests.csproj
+          dotnet run --project MangJP.Tests/MangJP.Tests.csproj -c Release --no-restore
+
+      - name: Publish MangJP.App & Package app.zip
+        if: env.SHOULD_RELEASE == 'true'
+        run: |
+          $staging = "_ci_staging"
+          Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path "MangJP.Installer/Payload" -Force | Out-Null
+
+          $pubArgs = @()
+          if ($env:VERSION_PROP) { $pubArgs += $env:VERSION_PROP }
+
+          dotnet restore MangJP.App/MangJP.App.csproj
+          dotnet publish MangJP.App/MangJP.App.csproj -c Release -o $staging --no-restore --nologo @pubArgs
+
+          Compress-Archive -Path "$staging\*" -DestinationPath "MangJP.Installer/Payload/app.zip" -Force
+
+      - name: Publish MangJP-Installer.exe
+        if: env.SHOULD_RELEASE == 'true'
+        run: |
+          $pub = "_ci_installer"
+          Remove-Item $pub -Recurse -Force -ErrorAction SilentlyContinue
+          $pubArgs = @()
+          if ($env:VERSION_PROP) { $pubArgs += $env:VERSION_PROP }
+
+          dotnet restore MangJP.Installer/MangJP.Installer.csproj -r win-x64
+          dotnet publish MangJP.Installer/MangJP.Installer.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $pub --no-restore --nologo @pubArgs
+
+          Copy-Item "$pub\MangJP-Setup.exe" "MangJP-Installer.exe" -Force
+          Get-Item "MangJP-Installer.exe" | Select-Object Name, Length
+
+      - name: Auto-Create Tag, GitHub Release & Upload Installer
+        if: env.SHOULD_RELEASE == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          target_commitish: ${{ github.sha }}
+          name: "MăngJP ${{ env.TAG_NAME }}"
+          generate_release_notes: true
+          files: |
+            MangJP-Installer.exe
