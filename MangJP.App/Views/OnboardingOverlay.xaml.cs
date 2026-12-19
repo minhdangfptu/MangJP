@@ -28,18 +28,18 @@ public partial class OnboardingOverlay : UserControl
             [
                 "• Quản lý bộ từ vựng, Kanji, mẫu ngữ pháp và ghi chép bài học khoa học.",
                 "• Tìm kiếm tiếng Việt không dấu cực nhanh trên toàn bộ kho từ.",
-                "• Mặc định bảo mật không gắn sẵn key/CSDL chung — bạn có thể dùng offline ngay hoặc tự kết nối Cloud & AI ở 2 bước kế tiếp."
+                "• Tự động kết nối Server Cơ sở dữ liệu và đồng bộ Trợ lý AI được cấu hình sẵn bởi Admin."
             ]),
         new(
             "☁",
-            "Thiết lập Cơ sở dữ liệu (MongoDB Atlas — Tùy chọn)",
-            "Nếu chỉ học trên 1 máy, bạn có thể bỏ qua bước này (dữ liệu tự lưu cục bộ). Để đồng bộ nhiều thiết bị và tài khoản đăng nhập:",
+            "Server Cơ sở dữ liệu & Đồng bộ tự động",
+            "Ứng dụng đã tích hợp sẵn kết nối Server Cơ sở dữ liệu để bạn đăng nhập và đồng bộ dữ liệu học tập ngay lập tức:",
             [
-                "• Bước 1: Tạo cụm miễn phí (M0 Sandbox) tại mongodb.com/atlas.",
-                "• Bước 2: Vào Database Access tạo Username/Password, và Network Access mở IP (0.0.0.0/0).",
-                "• Bước 3: Copy Connection String dạng mongodb+srv://... rồi thay <username> & <password> thật vào ô dưới (hoặc cài sau trong Cài đặt & Cloud)."
+                "• Mọi tài khoản, bộ từ vựng và ghi chép đều tự động lưu và đồng bộ khi có internet.",
+                "• Nếu mất kết nối đến server, ứng dụng sẽ thông báo rõ ràng và giữ dữ liệu an toàn trên máy.",
+                "• Bạn có thể kiểm tra kết nối hoặc tải lại dữ liệu bất kỳ lúc nào trong Cài đặt & Cloud."
             ],
-            ShowMongoInput: true),
+            ShowMongoInput: false),
         new(
             "✨",
             "Trợ lý AI Gemini tích hợp sẵn (Cấu hình bởi Admin)",

@@ -26,6 +26,28 @@ public enum StudyMode
 
 public partial class StudyArenaView : UserControl
 {
+    private sealed class ModeSessionState
+    {
+        public List<StudyItem> Queue { get; set; } = [];
+        public List<StudyItem> WrongItems { get; set; } = [];
+        public Dictionary<string, bool> Results { get; set; } = new();
+        public Dictionary<string, int> CombinedStages { get; set; } = new();
+        public int CurrentIndex { get; set; }
+        public int CorrectInSession { get; set; }
+        public int TotalAttempts { get; set; }
+    }
+
+    private sealed class StripSquareRef
+    {
+        public required Border Border { get; init; }
+        public required TextBlock Label { get; init; }
+        public required StudyItem Item { get; init; }
+    }
+
+    private string _activeSessionKey = string.Empty;
+    private readonly Dictionary<StudyMode, ModeSessionState> _modeSessions = new();
+    private readonly List<StripSquareRef> _stripRefs = [];
+
     private List<StudyItem> _originalDeckItems = [];
     private List<StudyItem> _allDeckItems = [];
     private List<StudyItem> _sessionQueue = [];
@@ -49,7 +71,7 @@ public partial class StudyArenaView : UserControl
     // Match game state
     private readonly Stopwatch _matchStopwatch = new();
     private readonly DispatcherTimer _matchUiTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
-    private readonly DispatcherTimer _autoNextTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _autoNextTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Button? _firstMatchBtn;
     private int _matchPairsRemaining;
     private int _matchCombo;
@@ -77,6 +99,7 @@ public partial class StudyArenaView : UserControl
     {
         if (_allDeckItems.Count <= 1) return;
         _allDeckItems = _allDeckItems.OrderBy(_ => Random.Shared.Next()).ToList();
+        _modeSessions.Clear();
         RestartCurrentMode();
     }
 
@@ -84,12 +107,21 @@ public partial class StudyArenaView : UserControl
     {
         if (_originalDeckItems.Count == 0) return;
         _allDeckItems = _originalDeckItems.ToList();
+        _modeSessions.Clear();
         RestartCurrentMode();
         ShowToast?.Invoke("↩ Đã đưa thẻ về thứ tự mặc định!", true);
     }
 
     public void StartSession(string title, StudyDeck? deck, List<StudyItem> items, StudyMode mode, bool fromSmartReview = false)
     {
+        string sessionKey = $"{deck?.Id ?? title}|{items.Count}";
+        bool isNewDeck = _activeSessionKey != sessionKey;
+        if (isNewDeck)
+        {
+            _activeSessionKey = sessionKey;
+            _modeSessions.Clear();
+        }
+
         _currentDeck = deck;
         _originalDeckItems = items.ToList();
         _allDeckItems = items.ToList();
@@ -103,7 +135,10 @@ public partial class StudyArenaView : UserControl
         ProgressBadgeBorder.Visibility = Visibility.Visible;
         QuestionStripScroll.Visibility = Visibility.Visible;
 
-        RestartCurrentMode();
+        if (!isNewDeck && _modeSessions.ContainsKey(mode))
+            RestoreOrStartMode(mode);
+        else
+            RestartCurrentMode();
         Focus();
     }
 
@@ -721,7 +756,7 @@ public partial class StudyArenaView : UserControl
         }
 
         McFeedbackBox.Visibility = Visibility.Visible;
-        McFeedbackTitle.Text = isCorrect ? "✅ Chính xác! (tự chuyển sau 2s)" : $"❌ Chưa đúng — Đáp án: {_currentMc.Options[_currentMc.CorrectIndex]}";
+        McFeedbackTitle.Text = isCorrect ? "✅ Chính xác! (tự chuyển sau 1s)" : $"❌ Chưa đúng — Đáp án: {_currentMc.Options[_currentMc.CorrectIndex]}";
         McFeedbackTitle.SetResourceReference(TextBlock.ForegroundProperty, isCorrect ? "ToastSuccessFg" : "DangerFg");
         McFeedbackDetail.Text = string.IsNullOrWhiteSpace(_currentMc.Item.ExampleJp)
             ? _currentMc.Item.Note
@@ -811,7 +846,7 @@ public partial class StudyArenaView : UserControl
         string expected = string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term
             ? item.Term
             : $"{item.Term} ({item.Reading})";
-        WrittenFeedbackTitle.Text = isCorrect ? $"✅ Chuẩn xác! {expected} (tự chuyển sau 2s)" : $"❌ Đáp án đúng: {expected}";
+        WrittenFeedbackTitle.Text = isCorrect ? $"✅ Chuẩn xác! {expected} (tự chuyển sau 1s)" : $"❌ Đáp án đúng: {expected}";
         WrittenFeedbackTitle.Foreground = (Brush)FindResource(isCorrect ? "SuccessFg" : "DangerFg");
         WrittenFeedbackDetail.Text = item.ExampleJp;
 
@@ -971,12 +1006,65 @@ public partial class StudyArenaView : UserControl
 
     private void OnBackToLibraryClick(object sender, RoutedEventArgs e) => OnRequestBackToLibrary?.Invoke();
 
+    private void SaveCurrentModeSession()
+    {
+        if (_mode == StudyMode.Match || _sessionQueue.Count == 0) return;
+        _modeSessions[_mode] = new ModeSessionState
+        {
+            Queue = _sessionQueue.ToList(),
+            WrongItems = _wrongItems.ToList(),
+            Results = new Dictionary<string, bool>(_sessionResults),
+            CombinedStages = new Dictionary<string, int>(_combinedStages),
+            CurrentIndex = _currentIndex,
+            CorrectInSession = _correctInSession,
+            TotalAttempts = _totalAttempts
+        };
+    }
+
+    private void RestoreOrStartMode(StudyMode targetMode)
+    {
+        _autoNextTimer.Stop();
+        _matchStopwatch.Stop();
+        _matchUiTimer.Stop();
+
+        _mode = targetMode;
+        UpdateModeButtons();
+
+        if (targetMode == StudyMode.Match)
+        {
+            QuestionStripScroll.Visibility = Visibility.Collapsed;
+            StartMatchGame();
+            return;
+        }
+
+        if (_modeSessions.TryGetValue(targetMode, out var saved) && saved.Queue.Count > 0)
+        {
+            QuestionStripScroll.Visibility = Visibility.Visible;
+            _sessionQueue = saved.Queue.ToList();
+            _wrongItems = saved.WrongItems.ToList();
+            _sessionResults.Clear();
+            foreach (var kv in saved.Results) _sessionResults[kv.Key] = kv.Value;
+            _combinedStages.Clear();
+            foreach (var kv in saved.CombinedStages) _combinedStages[kv.Key] = kv.Value;
+            _currentIndex = Math.Clamp(saved.CurrentIndex, 0, _sessionQueue.Count);
+            _correctInSession = saved.CorrectInSession;
+            _totalAttempts = saved.TotalAttempts;
+
+            RebuildQuestionStrip();
+            LoadCurrentCard();
+            return;
+        }
+
+        RestartCurrentMode();
+    }
+
     private void OnModeSwitchClick(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is string tag && Enum.TryParse<StudyMode>(tag, out var newMode))
         {
-            _mode = newMode;
-            RestartCurrentMode();
+            if (newMode == _mode) return;
+            SaveCurrentModeSession();
+            RestoreOrStartMode(newMode);
         }
     }
 
@@ -1007,16 +1095,58 @@ public partial class StudyArenaView : UserControl
         MoveSessionItem(1);
     }
 
-    private void RenderQuestionStrip()
+    private void RebuildQuestionStrip()
     {
         QuestionNumbersStrip.Children.Clear();
+        _stripRefs.Clear();
+
         for (int i = 0; i < _sessionQueue.Count; i++)
         {
             int idx = i;
             var item = _sessionQueue[i];
+
+            var label = new TextBlock
+            {
+                Text = (i + 1).ToString(),
+                FontSize = 11.5,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var bd = new Border
+            {
+                Width = 28,
+                Height = 28,
+                Margin = new Thickness(0, 0, 5, 5),
+                CornerRadius = new CornerRadius(7),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Child = label,
+                ToolTip = $"{i + 1}. {item.Term}" + (string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term ? "" : $" ({item.Reading})")
+            };
+
+            bd.MouseLeftButtonUp += (_, ev) =>
+            {
+                ev.Handled = true;
+                _currentIndex = idx;
+                LoadCurrentCard();
+                Focus();
+            };
+
+            _stripRefs.Add(new StripSquareRef { Border = bd, Label = label, Item = item });
+            QuestionNumbersStrip.Children.Add(bd);
+        }
+
+        UpdateQuestionStripStyles();
+    }
+
+    private void UpdateQuestionStripStyles()
+    {
+        for (int i = 0; i < _stripRefs.Count; i++)
+        {
+            var r = _stripRefs[i];
             bool isCurrent = i == _currentIndex;
-            bool isDoneCombined = _mode == StudyMode.Combined && _combinedStages.GetValueOrDefault(item.Id) >= 2;
-            bool hasResult = _sessionResults.TryGetValue(item.Id, out bool isCorrectResult);
+            bool isDoneCombined = _mode == StudyMode.Combined && _combinedStages.GetValueOrDefault(r.Item.Id) >= 2;
+            bool hasResult = _sessionResults.TryGetValue(r.Item.Id, out bool isCorrectResult);
             bool isGreen = isDoneCombined || (hasResult && isCorrectResult);
             bool isRed = !isDoneCombined && hasResult && !isCorrectResult;
 
@@ -1024,49 +1154,30 @@ public partial class StudyArenaView : UserControl
             string fgKey = isGreen ? "SuccessFg" : (isRed ? "DangerFg" : "TextPrimary");
             string borderKey = isCurrent ? "TextPrimary" : (isGreen ? "SuccessFg" : (isRed ? "DangerFg" : "BorderDivider"));
 
-            var btn = new Button
-            {
-                Width = 28,
-                Height = 28,
-                Margin = new Thickness(0, 0, 5, 5),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = $"{i + 1}. {item.Term}" + (string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term ? "" : $" ({item.Reading})")
-            };
-
-            var template = new ControlTemplate(typeof(Button));
-            var borderFactory = new FrameworkElementFactory(typeof(Border), "Bd");
-            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
-            borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(isCurrent ? 2 : 0.75));
-            borderFactory.SetResourceReference(Border.BackgroundProperty, bgKey);
-            borderFactory.SetResourceReference(Border.BorderBrushProperty, borderKey);
-
-            var textFactory = new FrameworkElementFactory(typeof(TextBlock));
-            textFactory.SetValue(TextBlock.TextProperty, (i + 1).ToString());
-            textFactory.SetValue(TextBlock.FontSizeProperty, 11.5);
-            textFactory.SetValue(TextBlock.FontWeightProperty, isCurrent ? FontWeights.Bold : FontWeights.SemiBold);
-            textFactory.SetValue(TextBlock.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
-            textFactory.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
-            textFactory.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
-
-            borderFactory.AppendChild(textFactory);
-            template.VisualTree = borderFactory;
-
-            if (!isCurrent)
-            {
-                var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-                hover.Setters.Add(new Setter(Border.BorderBrushProperty, FindResource("AccentPrimary")) { TargetName = "Bd" });
-                template.Triggers.Add(hover);
-            }
-            btn.Template = template;
-
-            btn.Click += (_, _) =>
-            {
-                _currentIndex = idx;
-                LoadCurrentCard();
-                Focus();
-            };
-            QuestionNumbersStrip.Children.Add(btn);
+            r.Border.BorderThickness = new Thickness(isCurrent ? 2 : 0.75);
+            r.Border.SetResourceReference(Border.BackgroundProperty, bgKey);
+            r.Border.SetResourceReference(Border.BorderBrushProperty, borderKey);
+            r.Label.FontWeight = isCurrent ? FontWeights.Bold : FontWeights.SemiBold;
+            r.Label.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
         }
+    }
+
+    private void RenderQuestionStrip()
+    {
+        if (_stripRefs.Count != _sessionQueue.Count)
+        {
+            RebuildQuestionStrip();
+            return;
+        }
+        for (int i = 0; i < _stripRefs.Count; i++)
+        {
+            if (!ReferenceEquals(_stripRefs[i].Item, _sessionQueue[i]))
+            {
+                RebuildQuestionStrip();
+                return;
+            }
+        }
+        UpdateQuestionStripStyles();
     }
 
     private void OnFlashcardPrevClick(object sender, RoutedEventArgs e)

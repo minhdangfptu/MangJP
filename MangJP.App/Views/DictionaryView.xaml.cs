@@ -36,6 +36,7 @@ public partial class DictionaryView : System.Windows.Controls.UserControl
     public Func<IEnumerable<StudyItem>>? GetExistingItems { get; set; }
     public Func<IEnumerable<StudyDeck>>? GetExistingDecks { get; set; }
     public Action<StudyItem, string?, string?>? OnSaveWord { get; set; }
+    public Action<string>? OnAnalyzeKanjiRequested { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
 
     public DictionaryView()
@@ -515,6 +516,19 @@ public partial class DictionaryView : System.Windows.Controls.UserControl
                 Orientation = Orientation.Horizontal,
                 VerticalAlignment = VerticalAlignment.Center
             };
+
+            if (GeminiParserService.ExtractUniqueKanji(item.Term).Count > 0)
+            {
+                var kanjiBtn = new Button
+                {
+                    Content = "🔍 Kanji",
+                    Style = (Style)FindResource("MiniActionButtonStyle"),
+                    ToolTip = "Phân tích bộ thủ, âm On/Kun, mẹo nhớ và từ ghép Kanji",
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+                kanjiBtn.Click += (_, _) => OnAnalyzeKanjiRequested?.Invoke(item.Term);
+                actions.Children.Add(kanjiBtn);
+            }
 
             var speakBtn = new Button { Content = "🔊", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 6, 0) };
             speakBtn.Click += (_, _) => JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(item.Reading) ? item.Term : item.Reading);

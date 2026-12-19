@@ -105,7 +105,8 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Content="◀ Trước" Style="{StaticResource MiniActionButtonStyle}" Click="OnPrevCharClick" Margin="0,0,6,0" />
                         <Button Content="🔀 Ngẫu nhiên" Style="{StaticResource MiniActionButtonStyle}" Click="OnRandomCharClick" Margin="0,0,6,0" />
-                        <Button Content="Tiếp ▶" Style="{StaticResource MiniActionButtonStyle}" Click="OnNextCharClick" Margin="0,0,8,0" />
+                        <Button Content="Tiếp ▶" Style="{StaticResource MiniActionButtonStyle}" Click="OnNextCharClick" Margin="0,0,6,0" />
+                        <Button x:Name="AnalyzeKanjiBtn" Content="🔍 Phân tích" Style="{StaticResource MiniActionButtonStyle}" ToolTip="Phân tích bộ thủ, âm On/Kun, mẹo nhớ và từ ghép Kanji" Click="OnAnalyzeKanjiClick" Margin="0,0,6,0" />
                         <Button Content="🔊 Phát âm" Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" Click="OnSpeakCharClick" />
                     </StackPanel>
                 </Grid>

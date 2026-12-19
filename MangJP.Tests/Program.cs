@@ -186,4 +186,28 @@ var tempAuth = new AuthService(new DatabaseStore());
 var regAdmin = tempAuth.Register("admin", "Fake Admin", "fake@example.com", "123456");
 Assert(!regAdmin.Success, "Register blocks reserved 'admin' username");
 
+// 12. Kanji analysis extraction & JSON parser
+var extractedKanji = GeminiParserService.ExtractUniqueKanji("駐車場です (ちゅうしゃじょう) 場");
+Assert(extractedKanji.Count == 3 && extractedKanji[0] == "駐" && extractedKanji[1] == "車" && extractedKanji[2] == "場",
+    "Extracts unique Kanji characters ignoring kana/latin");
+var kanjiJson = """
+```json
+{"hv":"TRƯỜNG","m":"nơi chốn, bãi","on":"ジョウ","kun":"ば","rad":"土 (thổ - đất)","st":"12 nét · N4","mn":"Đất (土) mở rộng dưới mặt trời (易) thành bãi.","ex":[{"w":"駐車場","r":"ちゅうしゃじょう","m":"bãi đỗ xe"}]}
+```
+""";
+var parsedKanji = GeminiParserService.ParseKanjiAnalysisJson("場", kanjiJson);
+Assert(parsedKanji != null && parsedKanji.SinoVietnamese == "TRƯỜNG" && parsedKanji.OnYomi == "ジョウ" && parsedKanji.Compounds.Count == 1,
+    "Parses Kanji analysis JSON schema accurately");
+
+// 13. Pomodoro session tracking & rollover
+var pomoSettings = new AppSettings();
+var day1 = new DateTime(2026, 12, 19);
+pomoSettings.RecordPomodoroSession(day1);
+pomoSettings.RecordPomodoroSession(day1);
+Assert(pomoSettings.PomodoroSessionsToday == 2 && pomoSettings.PomodoroTotalSessionsAllTime == 2,
+    "Records daily and total Pomodoro sessions");
+pomoSettings.EnsurePomodoroDate(day1.AddDays(1));
+Assert(pomoSettings.PomodoroSessionsToday == 0 && pomoSettings.PomodoroTotalSessionsAllTime == 2,
+    "Rolls over daily Pomodoro count on new day while keeping lifetime total");
+
 Console.WriteLine($"\nAll {passed} tests passed!");

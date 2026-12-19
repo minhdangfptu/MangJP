@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MangJP.App.Services;
 using MangJP.Core.Models;
+using MangJP.Core.Services;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
@@ -24,6 +25,8 @@ public partial class WritingPracticeView : UserControl
     private int _currentIdx;
     private readonly Dictionary<string, (int Count, int BestScore, int LastScore)> _practiceStats = new();
     private double _brushSize = 10;
+
+    public Action<string>? OnAnalyzeKanjiRequested { get; set; }
 
     public WritingPracticeView()
     {
@@ -251,6 +254,15 @@ public partial class WritingPracticeView : UserControl
             TargetMetaText.Text = $"Đã luyện: {stat.Count} lần · Điểm cao nhất: {stat.BestScore}%";
         else
             TargetMetaText.Text = "Tô theo nét hoặc tự viết rồi bấm Chấm điểm";
+
+        bool hasKanji = GeminiParserService.ExtractUniqueKanji(ch).Count > 0;
+        AnalyzeKanjiBtn.Visibility = hasKanji ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnAnalyzeKanjiClick(object sender, RoutedEventArgs e)
+    {
+        if (_entries.Count == 0) return;
+        OnAnalyzeKanjiRequested?.Invoke(_entries[_currentIdx].Character);
     }
 
     private void OnPrevCharClick(object sender, RoutedEventArgs e)

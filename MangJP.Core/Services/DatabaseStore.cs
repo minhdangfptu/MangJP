@@ -406,6 +406,87 @@ public sealed class DatabaseStore
         }
     }
 
+    private string KanjiCachePath => Path.Combine(_baseDir, "kanji_cache.json");
+
+    public async Task<KanjiAnalysis?> GetKanjiAnalysisAsync(AppSettings settings, string kanji)
+    {
+        string key = kanji.Trim();
+        if (string.IsNullOrWhiteSpace(key)) return null;
+
+        var localList = LoadKanjiCacheLocal();
+        var local = localList.FirstOrDefault(k => k.Kanji == key);
+        if (local != null) return local;
+
+        try
+        {
+            var db = TryGetMongoDatabase(settings);
+            if (db != null)
+            {
+                var col = db.GetCollection<KanjiAnalysis>("kanji_analysis");
+                var remote = await col.Find(k => k.Id == key || k.Kanji == key).FirstOrDefaultAsync();
+                if (remote != null)
+                {
+                    remote.Id = key;
+                    remote.Kanji = key;
+                    UpsertKanjiCacheLocal(localList, remote);
+                    return remote;
+                }
+            }
+        }
+        catch { /* offline fallback */ }
+
+        return null;
+    }
+
+    public async Task SaveKanjiAnalysisAsync(AppSettings settings, KanjiAnalysis analysis)
+    {
+        string key = analysis.Kanji.Trim();
+        if (string.IsNullOrWhiteSpace(key)) return;
+
+        analysis.Id = key;
+        analysis.Kanji = key;
+        analysis.UpdatedAtUtc = DateTime.UtcNow;
+
+        var localList = LoadKanjiCacheLocal();
+        UpsertKanjiCacheLocal(localList, analysis);
+
+        try
+        {
+            var db = TryGetMongoDatabase(settings);
+            if (db != null)
+            {
+                var col = db.GetCollection<KanjiAnalysis>("kanji_analysis");
+                await col.ReplaceOneAsync(k => k.Id == key, analysis, new ReplaceOptions { IsUpsert = true });
+            }
+        }
+        catch { /* keep local cache */ }
+    }
+
+    private List<KanjiAnalysis> LoadKanjiCacheLocal()
+    {
+        try
+        {
+            if (!File.Exists(KanjiCachePath)) return [];
+            return JsonSerializer.Deserialize<List<KanjiAnalysis>>(File.ReadAllText(KanjiCachePath), JsonOptions) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private void UpsertKanjiCacheLocal(List<KanjiAnalysis> list, KanjiAnalysis item)
+    {
+        try
+        {
+            Directory.CreateDirectory(_baseDir);
+            list.RemoveAll(k => k.Kanji == item.Kanji);
+            list.Add(item);
+            File.WriteAllText(KanjiCachePath, JsonSerializer.Serialize(list, JsonOptions));
+        }
+        catch { }
+    }
+
     private static MongoClient CreateMongoClient(string connectionString)
     {
         string normalized = connectionString.Trim();

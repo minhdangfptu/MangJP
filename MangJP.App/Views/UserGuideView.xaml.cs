@@ -412,10 +412,10 @@ public partial class UserGuideView : UserControl
                     "Xuất tệp Anki (.txt): dùng để nhập trực tiếp sang Anki trên máy tính hoặc điện thoại.",
                     "Xuất / Nhập tệp sao lưu (.json): sao lưu toàn bộ bộ thẻ, thẻ từ và ghi chép bài học; khi nhập tệp sao lưu có thể chọn gộp thêm (tự bỏ qua trùng) hoặc khôi phục thay thế toàn bộ."
                 ]),
-                new("Cài đặt AI, Cloud & Gửi OTP Quên mật khẩu", [
-                    "Cài đặt & Cloud → AI & Nhập liệu: cấu hình Gemini API Key và chọn model (khuyên dùng gemini-3-flash-preview hoặc gemini-flash-lite-latest cho tốc độ cao; hệ thống tự fallback nếu model chính bị chậm >28s).",
+                new("Cài đặt & Đồng bộ Server Cơ sở dữ liệu", [
+                    "Trong Cài đặt & Cloud → Server Cơ sở dữ liệu: bấm '🔌 Kiểm tra kết nối' hoặc '🔄 Tải lại từ Server Cơ sở dữ liệu' để đồng bộ dữ liệu.",
                     "Nút '💾 Lưu toàn bộ cài đặt' chỉ hiện lên khi bạn thay đổi thông số trong Cài đặt.",
-                    "Gửi OTP Quên mật khẩu: hỗ trợ Gmail App Password (16 ký tự, không cần tên miền riêng) hoặc Resend API Key."
+                    "Cấu hình Gemini API và thông số Server được Quản trị viên (Admin) quản lý tập trung; tài khoản người dùng tự động đồng bộ khi đăng nhập."
                 ]),
                 new("Tổng hợp phím tắt nhanh", [
                     "Ctrl + V (tại Nhập AI): Dán ảnh chụp màn hình vào danh sách phân tích.",
@@ -430,26 +430,22 @@ public partial class UserGuideView : UserControl
 
         new(
             "setup",
-            "11. Cấu hình DB & AI",
-            "🔑 11. Hướng dẫn Cấu hình ban đầu (Database, Gemini AI, Google & OTP)",
-            "Thiết lập đầy đủ từng bước cho lần đầu sử dụng: kết nối MongoDB Atlas, lấy Gemini API Key miễn phí, Google Calendar và Email OTP.",
+            "11. Server, AI & Tài khoản",
+            "🔑 11. Kết nối Server, AI, Google Calendar & Hỗ trợ tài khoản",
+            "Thông tin về kết nối Server Cơ sở dữ liệu tự động, Trợ lý AI tích hợp sẵn, Google Calendar và cấp lại mật khẩu.",
             "Settings",
             "Mở Cài đặt →",
             [
-                new("1. Cấu hình Cơ sở dữ liệu MongoDB Atlas (Miễn phí · Đồng bộ đám mây)", [
-                    "Truy cập mongodb.com/atlas, đăng ký tài khoản miễn phí và tạo Cluster gói Free (M0 Sandbox).",
-                    "Trong menu Database Access: tạo Database User (tên đăng nhập & mật khẩu, nên đặt quyền Read and write to any database).",
-                    "Trong menu Network Access: bấm Add IP Address → Allow Access from Anywhere (0.0.0.0/0) để máy tính & điện thoại kết nối được.",
-                    "Bấm Connect → Drivers → copy Connection String (dạng mongodb+srv://<username>:<password>@<cluster>.mongodb.net/).",
-                    "Thay thế đúng <username> và <password> vừa tạo (xóa bỏ dấu ngoặc nhọn < >), dán vào Cài đặt & Cloud → Cloud & Google Calendar → Connection String.",
-                    "Giữ nguyên Tên Database mặc định là HocNhatCungMangJP (hoặc đặt tên riêng của bạn), bấm '🔌 Kiểm tra kết nối' → khi báo thành công thì bấm '💾 Lưu toàn bộ cài đặt'."
-                ], "Nếu chưa muốn cấu hình MongoDB ngay, bạn có thể để trống: ứng dụng vẫn lưu toàn bộ từ vựng, ghi chép và lịch học bằng tệp cục bộ trên máy."),
-                new("2. Lấy & gắn Gemini API Key miễn phí (Google AI Studio)", [
-                    "Truy cập aistudio.google.com/apikey và đăng nhập tài khoản Google.",
-                    "Bấm 'Create API Key' → chọn dự án bất kỳ (hoặc tạo dự án mới) → copy chuỗi API Key (thường bắt đầu bằng AIza...).",
-                    "Dán vào Cài đặt & Cloud → AI & Nhập liệu → Gemini API Key (hoặc dán ngay ở Bước 3 của hướng dẫn Onboarding ban đầu).",
-                    "Chọn Model AI: khuyên dùng gemini-3-flash-preview hoặc gemini-flash-lite-latest (tốc độ nhanh, có cơ chế tự chuyển model dự phòng nếu phản hồi chậm >28 giây)."
-                ], "Nếu chưa gắn Gemini API Key, bạn vẫn dùng được nút '⚡ Tách nhanh (Không cần AI)' cho danh sách dạng 'Từ - Cách đọc - Nghĩa' và đầy đủ 6 chế độ học."),
+                new("1. Server Cơ sở dữ liệu (Tự động kết nối)", [
+                    "Ứng dụng đã được cấu hình sẵn Server Cơ sở dữ liệu mặc định và tự động kết nối ngay khi mở phần mềm.",
+                    "Khi có kết nối internet, tài khoản và dữ liệu học tập của bạn tự động đồng bộ lên Server.",
+                    "Nếu muốn kiểm tra lại hoặc kéo dữ liệu mới nhất, vào Cài đặt & Cloud → bấm '🔌 Kiểm tra kết nối' hoặc '🔄 Tải lại từ Server Cơ sở dữ liệu'."
+                ], "Nếu mất mạng hoặc chưa kết nối được server, app vẫn cho phép học trên dữ liệu cục bộ và sẽ báo lỗi kết nối rõ ràng."),
+                new("2. Trợ lý AI Gemini (Tích hợp sẵn · Admin cấu hình)", [
+                    "Gemini API Key được Quản trị viên (Admin) cấu hình tập trung trong Server Cơ sở dữ liệu.",
+                    "Mọi tài khoản khi đăng nhập sẽ tự động nhận cấu hình AI từ Server để dùng chức năng Nhập AI (Ảnh / Chữ), Từ điển AI và Trích xuất ảnh trong Ghi chép.",
+                    "Ngoài ra, bạn vẫn có thể dùng nút '⚡ Tách nhanh (Không cần AI)' cho danh sách dạng 'Từ - Cách đọc - Nghĩa'."
+                ]),
                 new("3. Kết nối Google Calendar (OAuth 2.0 Desktop App)", [
                     "Mở Google Cloud Console (console.cloud.google.com) → tạo project → vào APIs & Services → Library và bật 'Google Calendar API'.",
                     "Vào Credentials → Create Credentials → OAuth client ID → chọn Application type là 'Desktop app'.",

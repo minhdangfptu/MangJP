@@ -18,10 +18,15 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.10.3";
+    private const string CurrentAppVersion = "MDJP_Ver_1.11.1";
+    private bool _dashboardDirty;
     private readonly DatabaseStore _store;
     private readonly GoogleCalendarService _gcal = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
+    private readonly DispatcherTimer _pomodoroTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private string _pomodoroMode = "focus"; // focus | short | long
+    private int _pomodoroRemainingSeconds = 25 * 60;
+    private bool _pomodoroRunning;
     private CancellationTokenSource? _cloudSaveCts;
 
     private MangJpDatabase _db = new();
@@ -55,7 +60,12 @@ public partial class MainWindow : Window
         DictionaryView.GetExistingItems = () => _db.Items;
         DictionaryView.GetExistingDecks = () => _db.Decks;
         DictionaryView.OnSaveWord = HandleDictionaryWordSaved;
+        DictionaryView.OnAnalyzeKanjiRequested = OpenKanjiAnalysis;
         DictionaryView.ShowToast = ShowToast;
+
+        WritingView.OnAnalyzeKanjiRequested = OpenKanjiAnalysis;
+
+        _pomodoroTimer.Tick += OnPomodoroTick;
 
         ArenaView.ShowToast = ShowToast;
         ArenaView.OnItemReviewed = HandleItemReviewed;
@@ -361,6 +371,8 @@ public partial class MainWindow : Window
         AdminView.Initialize(_store, _settings, CurrentAppVersion);
         if (!isAdmin && SettingsPanelAi.Visibility == Visibility.Visible)
             SwitchSettingsSubTab("Cloud");
+        RefreshAiUsageCard();
+        RefreshPomodoroUi();
         if (!isAdmin && AdminView.Visibility == Visibility.Visible)
             SwitchTab("Notes");
     }
@@ -681,6 +693,13 @@ public partial class MainWindow : Window
             editBtn.Click += (_, _) => EditItem(item);
             right.Children.Add(editBtn);
 
+            if (GeminiParserService.ExtractUniqueKanji(item.Term).Count > 0)
+            {
+                var kanjiBtn = new Button { Content = "漢", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 4, 0), ToolTip = "Phân tích Kanji (bộ thủ, âm On/Kun, mẹo nhớ, từ ghép)" };
+                kanjiBtn.Click += (_, _) => OpenKanjiAnalysis(item.Term);
+                right.Children.Add(kanjiBtn);
+            }
+
             var delBtn = new Button { Content = "✕", Style = (Style)FindResource("MiniActionButtonStyle"), ToolTip = "Xóa thẻ" };
             delBtn.Click += (_, _) => DeleteItem(item);
             right.Children.Add(delBtn);
@@ -688,13 +707,19 @@ public partial class MainWindow : Window
             var ctx = new ContextMenu();
             var mDict = new MenuItem { Header = "📖 Tra từ điển Nhật - Việt" };
             mDict.Click += (_, _) => LookupTermInDictionary(item.Term);
+            ctx.Items.Add(mDict);
+            if (GeminiParserService.ExtractUniqueKanji(item.Term).Count > 0)
+            {
+                var mKanji = new MenuItem { Header = "🔍 Phân tích Kanji (Bộ thủ & Mẹo nhớ)" };
+                mKanji.Click += (_, _) => OpenKanjiAnalysis(item.Term);
+                ctx.Items.Add(mKanji);
+            }
             var mMove = new MenuItem { Header = "📦 Chuyển / Sao chép sang bộ khác" };
             mMove.Click += (_, _) => MoveOrCopyItem(item);
             var mEdit = new MenuItem { Header = "✏ Sửa thẻ" };
             mEdit.Click += (_, _) => EditItem(item);
             var mDel = new MenuItem { Header = "🗑 Xóa thẻ" };
             mDel.Click += (_, _) => DeleteItem(item);
-            ctx.Items.Add(mDict);
             ctx.Items.Add(mMove);
             ctx.Items.Add(mEdit);
             ctx.Items.Add(mDel);
@@ -743,6 +768,155 @@ public partial class MainWindow : Window
         }
         SwitchTab("Arena");
         ArenaView.StartSession(deck.Title, deck, items, mode);
+    }
+
+    private void OpenKanjiAnalysis(string text)
+    {
+        KanjiAnalysisWindow.OpenForText(this, _store, _settings, text, usage =>
+        {
+            if (usage != null)
+                HandleAiUsageRecorded(usage);
+        });
+    }
+
+    private void RefreshPomodoroUi()
+    {
+        _settings.EnsurePomodoroDate();
+        int mins = _pomodoroRemainingSeconds / 60;
+        int secs = _pomodoroRemainingSeconds % 60;
+        string clock = $"{mins:00}:{secs:00}";
+
+        PomodoroClockLargeText.Text = clock;
+        PomodoroModeBadgeText.Text = _pomodoroMode switch
+        {
+            "short" => "Nghỉ ngắn",
+            "long" => "Nghỉ dài",
+            _ => "Tập trung"
+        };
+        PomodoroStartBtn.Content = _pomodoroRunning ? "⏸ Tạm dừng" : "▶ Bắt đầu";
+        PomodoroPillPlayBtn.Content = _pomodoroRunning ? "⏸" : "▶";
+
+        if (PomodoroPillToggleBtn.Template.FindName("PomodoroPillTimeText", PomodoroPillToggleBtn) is TextBlock pillTime)
+            pillTime.Text = clock;
+        if (PomodoroPillToggleBtn.Template.FindName("PomodoroPillCountText", PomodoroPillToggleBtn) is TextBlock pillCount)
+            pillCount.Text = $" · {_settings.PomodoroSessionsToday}/{Math.Max(1, _settings.DailyPomodoroGoal)}";
+
+        int pGoal = Math.Max(1, _settings.DailyPomodoroGoal);
+        int rGoal = Math.Max(1, _settings.DailyReviewGoal);
+        int reviewsToday = _db.ReviewsTodayDate?.Date == DateTime.Today ? _db.TotalReviewsToday : 0;
+
+        PomodoroGoalText.Text = $"{_settings.PomodoroSessionsToday} / {pGoal}";
+        PomodoroGoalBar.Maximum = pGoal;
+        PomodoroGoalBar.Value = Math.Min(pGoal, _settings.PomodoroSessionsToday);
+
+        ReviewGoalText.Text = $"{reviewsToday} / {rGoal}";
+        ReviewGoalBar.Maximum = rGoal;
+        ReviewGoalBar.Value = Math.Min(rGoal, reviewsToday);
+
+        if (PomodoroPopupCard.Visibility != Visibility.Visible)
+        {
+            PomodoroGoalInputBox.Text = pGoal.ToString();
+            ReviewGoalInputBox.Text = rGoal.ToString();
+        }
+    }
+
+    private void OnPomodoroTick(object? sender, EventArgs e)
+    {
+        if (_pomodoroRemainingSeconds > 0)
+        {
+            _pomodoroRemainingSeconds--;
+            RefreshPomodoroUi();
+            return;
+        }
+
+        _pomodoroTimer.Stop();
+        _pomodoroRunning = false;
+        try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+
+        if (_pomodoroMode == "focus")
+        {
+            _settings.RecordPomodoroSession();
+            _store.SaveSettings(_settings);
+            bool isLong = _settings.PomodoroSessionsToday % 4 == 0;
+            _pomodoroMode = isLong ? "long" : "short";
+            _pomodoroRemainingSeconds = (isLong ? _settings.PomodoroLongBreakMinutes : _settings.PomodoroShortBreakMinutes) * 60;
+            ShowToast(
+                isLong
+                    ? $"🎉 Tuyệt vời! Đã hoàn thành {_settings.PomodoroSessionsToday} phiên Pomodoro. Nghỉ dài {_settings.PomodoroLongBreakMinutes} phút nhé!"
+                    : $"🎉 Hoàn thành 1 phiên Pomodoro ({_settings.PomodoroSessionsToday}/{_settings.DailyPomodoroGoal})! Nghỉ ngắn {_settings.PomodoroShortBreakMinutes} phút nhé.",
+                true);
+        }
+        else
+        {
+            _pomodoroMode = "focus";
+            _pomodoroRemainingSeconds = _settings.PomodoroFocusMinutes * 60;
+            ShowToast("⏰ Hết giờ nghỉ! Sẵn sàng cho phiên tập trung tiếp theo.", true);
+        }
+        RefreshPomodoroUi();
+    }
+
+    private void OnTogglePomodoroPopupClick(object sender, RoutedEventArgs e)
+    {
+        PomodoroPopupCard.Visibility = PomodoroPopupCard.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        if (PomodoroPopupCard.Visibility == Visibility.Visible)
+        {
+            PomodoroGoalInputBox.Text = Math.Max(1, _settings.DailyPomodoroGoal).ToString();
+            ReviewGoalInputBox.Text = Math.Max(1, _settings.DailyReviewGoal).ToString();
+        }
+        RefreshPomodoroUi();
+    }
+
+    private void OnPomodoroStartPauseClick(object sender, RoutedEventArgs e)
+    {
+        _pomodoroRunning = !_pomodoroRunning;
+        if (_pomodoroRunning)
+            _pomodoroTimer.Start();
+        else
+            _pomodoroTimer.Stop();
+        RefreshPomodoroUi();
+    }
+
+    private void OnPomodoroResetClick(object sender, RoutedEventArgs e)
+    {
+        _pomodoroTimer.Stop();
+        _pomodoroRunning = false;
+        _pomodoroRemainingSeconds = _pomodoroMode switch
+        {
+            "short" => _settings.PomodoroShortBreakMinutes * 60,
+            "long" => _settings.PomodoroLongBreakMinutes * 60,
+            _ => _settings.PomodoroFocusMinutes * 60
+        };
+        RefreshPomodoroUi();
+    }
+
+    private void OnPomodoroPresetClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string raw) return;
+        string[] parts = raw.Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out int mins)) return;
+
+        _pomodoroTimer.Stop();
+        _pomodoroRunning = false;
+        _pomodoroMode = parts[0];
+        _pomodoroRemainingSeconds = Math.Clamp(mins, 1, 180) * 60;
+        if (_pomodoroMode == "focus") _settings.PomodoroFocusMinutes = Math.Clamp(mins, 1, 180);
+        else if (_pomodoroMode == "short") _settings.PomodoroShortBreakMinutes = Math.Clamp(mins, 1, 60);
+        else _settings.PomodoroLongBreakMinutes = Math.Clamp(mins, 1, 60);
+        _store.SaveSettings(_settings);
+        RefreshPomodoroUi();
+    }
+
+    private void OnSavePomodoroGoalsClick(object sender, RoutedEventArgs e)
+    {
+        if (int.TryParse(PomodoroGoalInputBox.Text.Trim(), out int pGoal))
+            _settings.DailyPomodoroGoal = Math.Clamp(pGoal, 1, 24);
+        if (int.TryParse(ReviewGoalInputBox.Text.Trim(), out int rGoal))
+            _settings.DailyReviewGoal = Math.Clamp(rGoal, 5, 500);
+        _store.SaveSettings(_settings);
+        RefreshPomodoroUi();
+        ShowToast($"✅ Đã lưu mục tiêu ngày: {_settings.DailyPomodoroGoal} Pomodoro · {_settings.DailyReviewGoal} lượt ôn.", true);
     }
 
     private void HandleAiUsageRecorded(AiTokenUsage usage)
@@ -873,9 +1047,15 @@ public partial class MainWindow : Window
         var now = DateTime.Now;
         SpacedRepetitionEngine.ApplyReview(item, rating, now);
         SpacedRepetitionEngine.RecordStudyActivity(_db, now, rating != ReviewRating.Again);
-        RefreshDashboard();
 
-        // Save locally immediately and sync to MongoDB Atlas asynchronously so UI never lags
+        // Lightweight O(1) sidebar & Pomodoro update so clicking an answer is instant (<1ms)
+        int reviewsToday = _db.ReviewsTodayDate?.Date == now.Date ? _db.TotalReviewsToday : 0;
+        HeaderStreakText.Text = $"{_db.DailyStreak} ngày";
+        SidebarTodayText.Text = $"Hôm nay: {reviewsToday} lượt ôn";
+        RefreshPomodoroUi();
+        _dashboardDirty = true;
+
+        // Debounced background save (local + MongoDB) so UI thread never blocks
         _cloudSaveCts?.Cancel();
         _cloudSaveCts = new CancellationTokenSource();
         var token = _cloudSaveCts.Token;
@@ -883,7 +1063,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                await Task.Delay(350, token);
+                await Task.Delay(500, token);
                 if (!token.IsCancellationRequested)
                     _store.SaveDatabase(_db);
             }
@@ -1557,6 +1737,13 @@ public partial class MainWindow : Window
     {
         if (tab == "Admin" && !IsAdminSession())
             tab = "Notes";
+
+        if (_dashboardDirty && tab is "Dashboard" or "Library")
+        {
+            _dashboardDirty = false;
+            RefreshDashboard();
+            DashboardView.LoadData(_db, _settings, _store.IsCloudConnected, _store.LastSyncMessage);
+        }
 
         DashboardView.Visibility = tab == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
         LibraryView.Visibility = tab == "Library" ? Visibility.Visible : Visibility.Collapsed;

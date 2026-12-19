@@ -107,6 +107,28 @@ public sealed class StudyDeck
     public double? BestMatchSeconds { get; set; }
 }
 
+public sealed class KanjiCompound
+{
+    public string Word { get; set; } = string.Empty;
+    public string Reading { get; set; } = string.Empty;
+    public string Meaning { get; set; } = string.Empty;
+}
+
+public sealed class KanjiAnalysis
+{
+    public string Id { get; set; } = string.Empty;
+    public string Kanji { get; set; } = string.Empty;
+    public string SinoVietnamese { get; set; } = string.Empty;
+    public string Meaning { get; set; } = string.Empty;
+    public string OnYomi { get; set; } = string.Empty;
+    public string KunYomi { get; set; } = string.Empty;
+    public string Radicals { get; set; } = string.Empty;
+    public string StrokeInfo { get; set; } = string.Empty;
+    public string Mnemonic { get; set; } = string.Empty;
+    public List<KanjiCompound> Compounds { get; set; } = [];
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
 public sealed class SystemAppConfig
 {
     public string Id { get; set; } = "global";
@@ -170,6 +192,34 @@ public sealed class AppSettings
     public long AiTotalTokensToday { get; set; }
     public int AiTotalRequestsAllTime { get; set; }
     public long AiTotalTokensAllTime { get; set; }
+
+    // Pomodoro Focus Timer & Daily Goals
+    public int PomodoroFocusMinutes { get; set; } = 25;
+    public int PomodoroShortBreakMinutes { get; set; } = 5;
+    public int PomodoroLongBreakMinutes { get; set; } = 15;
+    public int DailyPomodoroGoal { get; set; } = 4;
+    public int DailyReviewGoal { get; set; } = 30;
+    public string PomodoroDate { get; set; } = string.Empty;
+    public int PomodoroSessionsToday { get; set; }
+    public int PomodoroTotalSessionsAllTime { get; set; }
+
+    public bool EnsurePomodoroDate(DateTime? now = null)
+    {
+        string todayKey = (now ?? DateTime.Today).ToString("yyyy-MM-dd");
+        if (PomodoroDate == todayKey)
+            return false;
+
+        PomodoroDate = todayKey;
+        PomodoroSessionsToday = 0;
+        return true;
+    }
+
+    public void RecordPomodoroSession(DateTime? now = null)
+    {
+        EnsurePomodoroDate(now);
+        PomodoroSessionsToday++;
+        PomodoroTotalSessionsAllTime++;
+    }
 
     public bool EnsureAiUsageDate(DateTime? now = null)
     {

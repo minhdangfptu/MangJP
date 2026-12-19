@@ -15,6 +15,14 @@ public sealed class GeminiParseResult
     public bool Success => string.IsNullOrEmpty(ErrorMessage) && Items.Count > 0;
 }
 
+public sealed class KanjiAnalysisResult
+{
+    public KanjiAnalysis? Analysis { get; set; }
+    public AiTokenUsage? Usage { get; set; }
+    public string? ErrorMessage { get; set; }
+    public bool Success => string.IsNullOrEmpty(ErrorMessage) && Analysis != null;
+}
+
 public sealed class GeminiParserService
 {
     private static readonly HttpClient SharedHttpClient = new()
@@ -431,6 +439,117 @@ public sealed class GeminiParserService
         }
 
         return (false, string.Empty, lastError ?? "Gemini API không phản hồi.");
+    }
+
+    public static List<string> ExtractUniqueKanji(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var result = new List<string>();
+        var seen = new HashSet<char>();
+        foreach (char c in text)
+        {
+            if (c >= '\u4E00' && c <= '\u9FFF' && seen.Add(c))
+                result.Add(c.ToString());
+        }
+        return result;
+    }
+
+    public async Task<KanjiAnalysisResult> AnalyzeKanjiAsync(
+        string apiKey,
+        string model,
+        string kanji,
+        CancellationToken ct = default)
+    {
+        string target = kanji.Trim();
+        if (string.IsNullOrWhiteSpace(target))
+            return new KanjiAnalysisResult { ErrorMessage = "Chưa chọn chữ Kanji để phân tích." };
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return new KanjiAnalysisResult { ErrorMessage = "Chưa có Gemini API Key. Vui lòng liên hệ Admin để cấu hình trên hệ thống." };
+
+        string prompt = $$"""
+            Phân tích chữ Kanji tiếng Nhật: "{{target}}"
+            Trả về DUY NHẤT JSON ngắn gọn đúng schema:
+            {"hv":"Hán Việt in hoa","m":"Nghĩa tiếng Việt ngắn gọn","on":"Âm On (Katakana, cách bằng ,)","kun":"Âm Kun (Hiragana, cách bằng ,)","rad":"Bộ thủ cấu thành (tên + nghĩa ngắn)","st":"Số nét · JLPT (VD: 8 nét · N4)","mn":"1-2 câu mẹo nhớ dễ thuộc bằng tiếng Việt","ex":[{"w":"từ ghép","r":"hiragana","m":"nghĩa Việt"}]}
+            Mảng ex gồm 4 từ ghép thông dụng nhất chứa chữ "{{target}}".
+            """;
+
+        var parts = new List<object> { new { text = prompt } };
+        var (ok, responseText, error) = await SendGenerateContentWithFallbackAsync(
+            apiKey, model, parts, 0.2, "application/json", ct);
+        if (!ok)
+            return new KanjiAnalysisResult { ErrorMessage = error };
+
+        try
+        {
+            using var doc = JsonDocument.Parse(responseText);
+            var usage = ExtractUsageMetadata(doc);
+            string? text = doc.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
+
+            if (string.IsNullOrWhiteSpace(text))
+                return new KanjiAnalysisResult { ErrorMessage = "AI không trả về dữ liệu phân tích Kanji.", Usage = usage };
+
+            var parsed = ParseKanjiAnalysisJson(target, text);
+            if (parsed == null)
+                return new KanjiAnalysisResult { ErrorMessage = "Không đọc được định dạng JSON phân tích Kanji.", Usage = usage };
+
+            return new KanjiAnalysisResult { Analysis = parsed, Usage = usage };
+        }
+        catch (Exception ex)
+        {
+            return new KanjiAnalysisResult { ErrorMessage = $"Lỗi phân tích phản hồi AI: {ex.Message}" };
+        }
+    }
+
+    public static KanjiAnalysis? ParseKanjiAnalysisJson(string kanji, string rawText)
+    {
+        try
+        {
+            string clean = StripCodeFences(rawText);
+            using var doc = JsonDocument.Parse(clean);
+            var root = doc.RootElement;
+            static string GetStr(JsonElement el, string prop) =>
+                el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
+
+            var analysis = new KanjiAnalysis
+            {
+                Id = kanji.Trim(),
+                Kanji = kanji.Trim(),
+                SinoVietnamese = GetStr(root, "hv"),
+                Meaning = GetStr(root, "m"),
+                OnYomi = GetStr(root, "on"),
+                KunYomi = GetStr(root, "kun"),
+                Radicals = GetStr(root, "rad"),
+                StrokeInfo = GetStr(root, "st"),
+                Mnemonic = GetStr(root, "mn"),
+                UpdatedAtUtc = DateTime.UtcNow
+            };
+
+            if (root.TryGetProperty("ex", out var exArr) && exArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in exArr.EnumerateArray())
+                {
+                    string w = GetStr(item, "w");
+                    if (string.IsNullOrWhiteSpace(w)) continue;
+                    analysis.Compounds.Add(new KanjiCompound
+                    {
+                        Word = w,
+                        Reading = GetStr(item, "r"),
+                        Meaning = GetStr(item, "m")
+                    });
+                }
+            }
+
+            return analysis;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string SerializeRequestPayload(List<object> parts, double temperature, string? responseMimeType, bool disableThinking)
