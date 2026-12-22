@@ -29,6 +29,9 @@ class AuthService(private val context: Context, private val store: DatabaseStore
         val cleanName = fullName.trim()
         val cleanEmail = email.trim().lowercase()
 
+        if (cleanUser == AppSettings.ADMIN_USERNAME) {
+            return AuthResult(false, "Tên đăng nhập 'admin' được dành riêng cho hệ thống.")
+        }
         if (cleanUser.length < 3 || cleanUser.contains(' ')) {
             return AuthResult(false, "Tên đăng nhập phải từ 3 ký tự trở lên và không có khoảng trắng.")
         }
@@ -102,6 +105,20 @@ class AuthService(private val context: Context, private val store: DatabaseStore
         }
 
         val settings = store.loadSettings()
+        if (key == AppSettings.ADMIN_USERNAME) {
+            if (password != AppSettings.ADMIN_PASSWORD) {
+                return AuthResult(false, "Mật khẩu quản trị không chính xác.")
+            }
+            val adminUser = UserAccount(
+                id = "builtin_admin",
+                username = AppSettings.ADMIN_USERNAME,
+                fullName = "Quản trị viên",
+                email = "admin@mangjp.local"
+            )
+            applySession(settings, adminUser)
+            return AuthResult(true, "Đăng nhập Quản trị viên thành công!", adminUser)
+        }
+
         var found: UserAccount? = runCatching {
             val col = store.tryGetMongoDatabase(settings)?.getCollection("users") ?: return@runCatching null
             val doc = col.find(

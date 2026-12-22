@@ -224,9 +224,29 @@ public partial class LessonNotesView : UserControl
     {
         if (!string.IsNullOrWhiteSpace(note.ContentXaml))
         {
+            var raw = note.ContentXaml.Trim();
+            // 1. Try TextRange System.Windows.DataFormats.Xaml (handles <Section>...</Section> with bold, underline, color, bullets, tables)
             try
             {
-                using var ms = new MemoryStream(Encoding.UTF8.GetBytes(note.ContentXaml));
+                var doc = new FlowDocument();
+                var range = new TextRange(doc.ContentStart, doc.ContentEnd);
+                using var ms = new MemoryStream(Encoding.UTF8.GetBytes(raw));
+                if (raw.StartsWith("<Section", StringComparison.OrdinalIgnoreCase))
+                {
+                    range.Load(ms, System.Windows.DataFormats.Xaml);
+                    NoteRichBox.Document = doc;
+                    return;
+                }
+            }
+            catch
+            {
+                // Try FlowDocument XamlReader fallback below
+            }
+
+            // 2. Backwards compatibility: existing notes saved with XamlWriter.Save (<FlowDocument>...)
+            try
+            {
+                using var ms = new MemoryStream(Encoding.UTF8.GetBytes(raw));
                 if (XamlReader.Load(ms) is FlowDocument doc)
                 {
                     NoteRichBox.Document = doc;
@@ -281,7 +301,17 @@ public partial class LessonNotesView : UserControl
         _current.PreparationMaterials = PrepBox.Text.Trim();
         _current.Homework = HomeworkBox.Text.Trim();
         _current.NextSessionPlan = NextPlanBox.Text.Trim();
-        _current.ContentXaml = XamlWriter.Save(NoteRichBox.Document);
+        try
+        {
+            var range = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd);
+            using var ms = new MemoryStream();
+            range.Save(ms, System.Windows.DataFormats.Xaml);
+            _current.ContentXaml = Encoding.UTF8.GetString(ms.ToArray());
+        }
+        catch
+        {
+            _current.ContentXaml = XamlWriter.Save(NoteRichBox.Document);
+        }
         _current.ContentPlainText = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd).Text.Trim();
         _current.UpdatedAt = DateTime.Now;
 

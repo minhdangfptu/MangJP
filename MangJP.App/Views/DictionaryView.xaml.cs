@@ -531,7 +531,7 @@ public partial class DictionaryView : System.Windows.Controls.UserControl
             }
 
             var speakBtn = new Button { Content = "🔊", Style = (Style)FindResource("MiniActionButtonStyle"), Margin = new Thickness(0, 0, 6, 0) };
-            speakBtn.Click += (_, _) => JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(item.Reading) ? item.Term : item.Reading);
+            speakBtn.Click += (_, _) => JapaneseTtsService.SpeakAsync(JapaneseTtsService.GetSpeakableText(item.Term, item.Reading));
             actions.Children.Add(speakBtn);
 
             var saveBtn = new Button

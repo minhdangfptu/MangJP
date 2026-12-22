@@ -1,5 +1,6 @@
 package com.mangecosystem.mangjp.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,26 +17,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,27 +51,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mangecosystem.mangjp.core.MangJpDatabase
 import com.mangecosystem.mangjp.core.MasteryStatus
-import com.mangecosystem.mangjp.core.SpacedRepetitionEngine
 import com.mangecosystem.mangjp.core.StudyDeck
 import com.mangecosystem.mangjp.core.StudyItem
 import com.mangecosystem.mangjp.core.VietnameseSearchHelper
+import com.mangecosystem.mangjp.core.toDisplayName
 import com.mangecosystem.mangjp.ui.StudyMode
 import com.mangecosystem.mangjp.ui.components.ConfirmDialog
-import com.mangecosystem.mangjp.ui.components.MangCard
 import com.mangecosystem.mangjp.ui.components.MangPillChip
 import com.mangecosystem.mangjp.ui.components.MangPrimaryButton
-import com.mangecosystem.mangjp.ui.components.MangSecondaryButton
-import com.mangecosystem.mangjp.ui.components.MangSectionHeader
 import com.mangecosystem.mangjp.ui.components.MangTextField
-import com.mangecosystem.mangjp.ui.theme.MangColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class LibraryViewMode { Decks, Words }
 
 @Composable
 fun LibraryScreen(
@@ -82,11 +85,17 @@ fun LibraryScreen(
     onGoToImport: () -> Unit
 ) {
     val now = System.currentTimeMillis()
-    val summary = remember(db.items) { SpacedRepetitionEngine.getDueSummary(db.items, now) }
-
+    var viewMode by remember { mutableStateOf(LibraryViewMode.Decks) }
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf("All") }
+    var expandedDeckId by remember { mutableStateOf<String?>(null) }
     var deckToDelete by remember { mutableStateOf<StudyDeck?>(null) }
+
+    val filteredDecks = remember(db.decks, searchQuery) {
+        val sorted = db.decks.sortedByDescending { it.createdAtMillis }
+        if (searchQuery.isBlank()) sorted
+        else sorted.filter { VietnameseSearchHelper.matchesQuery(searchQuery, it.title, it.category.toDisplayName()) }
+    }
 
     val filteredItems = remember(db.items, selectedDeckId, searchQuery, activeFilter) {
         val base = if (searchQuery.isBlank() && activeFilter == "All" && selectedDeckId != null) {
@@ -105,275 +114,292 @@ fun LibraryScreen(
         else byStatus.filter { VietnameseSearchHelper.matchesQuery(searchQuery, it.term, it.reading, it.meaning, it.note) }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Smart Review Banner
-        if (summary.totalDueCount > 0) {
-            MangCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.Bolt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${summary.forgottenCount} từ chưa nhớ · ${summary.memorizedDueCount} từ đến hạn",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp
-                        )
-                        Text(
-                            text = "Spaced Repetition ưu tiên từ hay quên trước",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                MangPrimaryButton(
-                    text = "Bắt đầu ôn tập thông minh",
-                    icon = Icons.Rounded.Bolt,
-                    onClick = onSmartReview,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        // 4 Stat Cards (2x2 Grid)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            StatCard(
-                label = "CHƯA NHỚ",
-                value = "${summary.forgottenCount}",
-                sub = "Học lại sau 10p",
-                icon = Icons.Rounded.ErrorOutline,
-                accentColor = MaterialTheme.colorScheme.primary,
-                badgeBg = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                label = "ĐẾN HẠN",
-                value = "${summary.memorizedDueCount}",
-                sub = "Lịch SM-2",
-                icon = Icons.Rounded.Alarm,
-                accentColor = MangColors.WarningAmberLight,
-                badgeBg = MangColors.WarningBgLight,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            StatCard(
-                label = "ĐÃ THUỘC",
-                value = "${summary.masteredCount}",
-                sub = "Chu kỳ ≥ 7 ngày",
-                icon = Icons.Rounded.EmojiEvents,
-                accentColor = MangColors.SuccessGreen,
-                badgeBg = MangColors.SuccessBgLight,
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                label = "TỔNG THẺ",
-                value = "${summary.totalCount}",
-                sub = "Hôm nay: ${db.totalReviewsToday} lượt",
-                icon = Icons.Rounded.Layers,
-                accentColor = MangColors.BlueInfoLight,
-                badgeBg = MangColors.BlueInfoBgLight,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        // Search & Filter Chips
-        MangCard(contentPadding = 12.dp) {
-            MangTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = "Tìm từ tiếng Nhật hoặc nghĩa (không dấu)...",
-                leadingIcon = Icons.Rounded.Search
-            )
-
+        // 1. Clean Search + Import Row
+        item {
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf(
-                    "All" to "Tất cả",
-                    "Forgotten" to "Chưa nhớ",
-                    "Due" to "Đến hạn",
-                    "New" to "Mới",
-                    "Mastered" to "Đã thuộc"
-                ).forEach { (key, label) ->
-                    MangPillChip(
-                        label = label,
-                        selected = activeFilter == key,
-                        onClick = { activeFilter = key }
+                Box(modifier = Modifier.weight(1f)) {
+                    MangTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = if (viewMode == LibraryViewMode.Decks) "Tìm bộ từ..." else "Tìm từ vựng / nghĩa...",
+                        leadingIcon = Icons.Rounded.Search
                     )
                 }
+                FilledTonalButton(
+                    onClick = onGoToImport,
+                    modifier = Modifier.height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp)
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = "Nhập AI", modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Nhập", fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
 
-        // Decks Section
-        MangSectionHeader(
-            title = "Bộ từ vựng (${db.decks.size})",
-            icon = Icons.AutoMirrored.Rounded.LibraryBooks,
-            trailing = {
-                MangSecondaryButton(
-                    text = "Nhập AI",
-                    icon = Icons.Rounded.AutoAwesome,
-                    onClick = onGoToImport
-                )
-            }
-        )
-
-        db.decks.sortedByDescending { it.createdAtMillis }.forEach { deck ->
-            val deckItems = db.items.filter { it.deckId == deck.id }
-            val mastered = deckItems.count { it.status == MasteryStatus.Mastered }
-            val progress = if (deckItems.isEmpty()) 0f else mastered.toFloat() / deckItems.size
-            val selected = deck.id == selectedDeckId
-
-            MangCard(
-                borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                contentPadding = 14.dp,
-                modifier = Modifier.clickable { onSelectDeck(deck.id) }
+        // 2. Clean Segmented Switch: Bộ từ | Từ vựng (no giant endless wall!)
+        item {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = deck.title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = "${deckItems.size} thẻ · $mastered thuộc",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-
-                LinearProgressIndicator(
-                    progress = { progress },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    MangPillChip("Flashcard", false, { onStartStudy(deck, StudyMode.Flashcard) }, icon = Icons.Rounded.Style)
-                    MangPillChip("Trắc nghiệm", false, { onStartStudy(deck, StudyMode.MultipleChoice) }, icon = Icons.Rounded.Quiz)
-                    MangPillChip("Điền từ", false, { onStartStudy(deck, StudyMode.Written) }, icon = Icons.Rounded.Edit)
-                    MangPillChip("Kết hợp", false, { onStartStudy(deck, StudyMode.Combined) }, icon = Icons.Rounded.Bolt)
-                    MangPillChip("Ghép thẻ", false, { onStartStudy(deck, StudyMode.Match) }, icon = Icons.Rounded.Extension)
-                    Surface(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable { deckToDelete = deck },
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Rounded.DeleteOutline,
-                                contentDescription = "Xóa bộ từ",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
+                    SegmentTab(
+                        label = "Bộ từ (${db.decks.size})",
+                        selected = viewMode == LibraryViewMode.Decks,
+                        onClick = { viewMode = LibraryViewMode.Decks },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SegmentTab(
+                        label = "Danh sách thẻ (${db.items.size})",
+                        selected = viewMode == LibraryViewMode.Words,
+                        onClick = { viewMode = LibraryViewMode.Words },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
 
-        // Items List
-        Text(
-            text = "Danh sách thẻ (${filteredItems.size})",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        if (viewMode == LibraryViewMode.Decks) {
+            if (filteredDecks.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Chưa có bộ từ nào", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(
+                                "Dùng Nhập AI để quét ảnh/văn bản thành bộ từ đầu tiên.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            MangPrimaryButton(text = "Nhập bằng AI", icon = Icons.Rounded.AutoAwesome, onClick = onGoToImport)
+                        }
+                    }
+                }
+            } else {
+                items(filteredDecks, key = { it.id }) { deck ->
+                    val deckItems = db.items.filter { it.deckId == deck.id }
+                    val mastered = deckItems.count { it.status == MasteryStatus.Mastered }
+                    val progress = if (deckItems.isEmpty()) 0f else mastered.toFloat() / deckItems.size
+                    val pct = (progress * 100).toInt()
+                    val lastReviewMillis = deckItems.mapNotNull { it.lastReviewedAtMillis }.maxOrNull()
+                    val lastReviewText = if (lastReviewMillis != null && lastReviewMillis > 0L) {
+                        "Lần ôn gần nhất: ${dateFormat.format(Date(lastReviewMillis))}"
+                    } else {
+                        "Chưa ôn lần nào"
+                    }
+                    val expanded = expandedDeckId == deck.id
 
-        filteredItems.forEach { item ->
-            MangCard(contentPadding = 12.dp, cornerRadius = 14.dp) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            if (deck.id == selectedDeckId) 1.25.dp else 0.75.dp,
+                            if (deck.id == selectedDeckId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectDeck(deck.id) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = deck.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = deck.category.toDisplayName(),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "${deckItems.size} thẻ · $mastered thuộc ($pct%) · $lastReviewText",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+
+                            // Clean primary action + expandable secondary modes
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = { onStartStudy(deck, StudyMode.Flashcard) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Học ngay", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                }
+                                FilledTonalButton(
+                                    onClick = { expandedDeckId = if (expanded) null else deck.id },
+                                    modifier = Modifier.height(40.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
+                                ) {
+                                    Text("Chế độ", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Icon(
+                                        if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { deckToDelete = deck },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Xóa bộ từ",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+
+                            AnimatedVisibility(visible = expanded) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    MangPillChip("Flashcard", false, { onStartStudy(deck, StudyMode.Flashcard) }, icon = Icons.Rounded.Style)
+                                    MangPillChip("Trắc nghiệm", false, { onStartStudy(deck, StudyMode.MultipleChoice) }, icon = Icons.Rounded.Quiz)
+                                    MangPillChip("Điền từ", false, { onStartStudy(deck, StudyMode.Written) }, icon = Icons.Rounded.Edit)
+                                    MangPillChip("Kết hợp", false, { onStartStudy(deck, StudyMode.Combined) }, icon = Icons.Rounded.Bolt)
+                                    MangPillChip("Ghép thẻ", false, { onStartStudy(deck, StudyMode.Match) }, icon = Icons.Rounded.Extension)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Words View with Status Filter Chips
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        val top = if (item.reading.isBlank() || item.reading == item.term) item.term else "${item.term} (${item.reading})"
-                        Text(top, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                        Spacer(Modifier.height(2.dp))
-                        Text(item.meaning, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (item.note.isNotBlank()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(item.note, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary)
-                        }
+                    listOf(
+                        "All" to "Tất cả",
+                        "Forgotten" to "Chưa nhớ",
+                        "Due" to "Đến hạn",
+                        "New" to "Mới",
+                        "Mastered" to "Đã thuộc"
+                    ).forEach { (key, label) ->
+                        MangPillChip(
+                            label = label,
+                            selected = activeFilter == key,
+                            onClick = { activeFilter = key }
+                        )
                     }
+                }
+            }
+
+            if (filteredItems.isEmpty()) {
+                item {
+                    Text(
+                        text = "Không có thẻ nào khớp bộ lọc.",
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                }
+            } else {
+                items(filteredItems, key = { it.id }) { item ->
                     Surface(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onSpeak(item.reading.ifBlank { item.term }) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = "Phát âm",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Surface(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onDeleteItem(item) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Xóa thẻ",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                val top = if (item.reading.isBlank() || item.reading == item.term) item.term else "${item.term} (${item.reading})"
+                                Text(top, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.meaning, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (item.note.isNotBlank()) {
+                                    Text(item.note, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            IconButton(onClick = { onSpeak(item.reading.ifBlank { item.term }) }, modifier = Modifier.size(38.dp)) {
+                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = "Nghe", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                            }
+                            IconButton(onClick = { onDeleteItem(item) }, modifier = Modifier.size(38.dp)) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Xóa thẻ", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -396,54 +422,32 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun StatCard(
+private fun SegmentTab(
     label: String,
-    value: String,
-    sub: String,
-    icon: ImageVector,
-    accentColor: Color,
-    badgeBg: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    MangCard(
-        modifier = modifier,
-        cornerRadius = 14.dp,
-        contentPadding = 12.dp
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+        shadowElevation = if (selected) 1.dp else 0.dp
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier.padding(vertical = 9.dp),
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(badgeBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(15.dp))
-            }
         }
-        Text(
-            text = value,
-            fontSize = 23.sp,
-            fontWeight = FontWeight.Bold,
-            color = accentColor
-        )
-        Text(
-            text = sub,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

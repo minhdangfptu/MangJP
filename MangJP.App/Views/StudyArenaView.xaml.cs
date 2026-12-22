@@ -146,6 +146,8 @@ public partial class StudyArenaView : UserControl
     {
         _matchStopwatch.Stop();
         _matchUiTimer.Stop();
+        _autoNextTimer.Stop();
+        SaveCurrentModeSession();
 
         _smartDecks = decks.ToList();
         _smartAllItems = allItems.ToList();
@@ -160,6 +162,9 @@ public partial class StudyArenaView : UserControl
 
         var now = DateTime.Now;
         var totalDue = SpacedRepetitionEngine.BuildSmartReviewQueue(_smartAllItems, now);
+        var weakItems = StudyAnalyticsService.SelectWeakItems(_smartAllItems, 15);
+        QuickWeakStudyBtn.Content = $"🎯 Ôn từ yếu ({weakItems.Count})";
+        QuickWeakStudyBtn.Visibility = weakItems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ReviewAllDueBtn.Content = $"⚡ Ôn tất cả từ đến hạn ({totalDue.Count})";
         ReviewAllDueBtn.Visibility = totalDue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DeckPickerSubtitleText.Text = totalDue.Count > 0
@@ -347,6 +352,18 @@ public partial class StudyArenaView : UserControl
             metaBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             infoStack.Children.Add(metaBlock);
 
+            DateTime? lastReviewed = entry.AllItems.Count > 0 ? entry.AllItems.Max(i => i.LastReviewedAt) : null;
+            var lastReviewBlock = new TextBlock
+            {
+                Text = lastReviewed is DateTime lr
+                    ? $"🕒 Lần ôn gần nhất: {lr:dd/MM/yyyy HH:mm}"
+                    : "🕒 Lần ôn gần nhất: Chưa ôn lần nào",
+                FontSize = 11.5,
+                Margin = new Thickness(0, 3, 0, 0)
+            };
+            lastReviewBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+            infoStack.Children.Add(lastReviewBlock);
+
             Grid.SetColumn(infoStack, 0);
             grid.Children.Add(infoStack);
 
@@ -398,7 +415,7 @@ public partial class StudyArenaView : UserControl
             ShowToast?.Invoke("Chưa có từ nào để ôn nhanh.", false);
             return;
         }
-        StartSession("🎯 Ôn nhanh 15 từ yếu", null, weak, StudyMode.MultipleChoice, fromSmartReview: true);
+        StartSession($"🎯 Ôn nhanh {weak.Count} từ yếu", null, weak, StudyMode.MultipleChoice, fromSmartReview: true);
     }
 
     private void OnReviewAllDueClick(object sender, RoutedEventArgs e)
@@ -421,6 +438,8 @@ public partial class StudyArenaView : UserControl
     {
         _matchStopwatch.Stop();
         _matchUiTimer.Stop();
+        _autoNextTimer.Stop();
+        SaveCurrentModeSession();
 
         UpdateModeButtons();
 
@@ -658,7 +677,7 @@ public partial class StudyArenaView : UserControl
             McSubPromptText.Visibility = Visibility.Collapsed;
             McBigListenBtn.Visibility = Visibility.Visible;
             McListeningHintBtn.Visibility = Visibility.Visible;
-            JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(item.Reading) ? item.Term : item.Reading);
+            JapaneseTtsService.SpeakAsync(JapaneseTtsService.GetSpeakableText(item.Term, item.Reading));
         }
         else
         {
@@ -756,13 +775,18 @@ public partial class StudyArenaView : UserControl
         }
 
         McFeedbackBox.Visibility = Visibility.Visible;
-        McFeedbackTitle.Text = isCorrect ? "✅ Chính xác! (tự chuyển sau 1s)" : $"❌ Chưa đúng — Đáp án: {_currentMc.Options[_currentMc.CorrectIndex]}";
-        McFeedbackTitle.SetResourceReference(TextBlock.ForegroundProperty, isCorrect ? "ToastSuccessFg" : "DangerFg");
-        McFeedbackDetail.Text = string.IsNullOrWhiteSpace(_currentMc.Item.ExampleJp)
-            ? _currentMc.Item.Note
+        McFeedbackBox.SetResourceReference(Border.BackgroundProperty, isCorrect ? "SuccessBg" : "DangerBg");
+        McFeedbackBox.SetResourceReference(Border.BorderBrushProperty, isCorrect ? "SuccessFg" : "DangerFg");
+        McFeedbackTitle.Text = isCorrect ? "✓ Chính xác! (tự chuyển sau 1s)" : $"✕ Chưa đúng — Đáp án: {_currentMc.Options[_currentMc.CorrectIndex]}";
+        McFeedbackTitle.SetResourceReference(TextBlock.ForegroundProperty, isCorrect ? "SuccessFg" : "DangerFg");
+        string mcDetail = string.IsNullOrWhiteSpace(_currentMc.Item.ExampleJp)
+            ? (_currentMc.Item.Note ?? string.Empty)
             : $"{_currentMc.Item.ExampleJp} ({_currentMc.Item.ExampleVi})";
+        McFeedbackDetail.Text = mcDetail;
+        McFeedbackDetail.Visibility = string.IsNullOrWhiteSpace(mcDetail) ? Visibility.Collapsed : Visibility.Visible;
 
         OnItemReviewed?.Invoke(_currentMc.Item, isCorrect ? ReviewRating.Good : ReviewRating.Again);
+        SaveCurrentModeSession();
 
         if (isCorrect)
         {
@@ -842,12 +866,16 @@ public partial class StudyArenaView : UserControl
         }
 
         RenderQuestionStrip();
+        SaveCurrentModeSession();
         WrittenFeedbackBox.Visibility = Visibility.Visible;
+        WrittenFeedbackBox.SetResourceReference(Border.BackgroundProperty, isCorrect ? "SuccessBg" : "DangerBg");
+        WrittenFeedbackBox.SetResourceReference(Border.BorderBrushProperty, isCorrect ? "SuccessFg" : "DangerFg");
         string expected = string.IsNullOrWhiteSpace(item.Reading) || item.Reading == item.Term
             ? item.Term
             : $"{item.Term} ({item.Reading})";
-        WrittenFeedbackTitle.Text = isCorrect ? $"✅ Chuẩn xác! {expected} (tự chuyển sau 1s)" : $"❌ Đáp án đúng: {expected}";
-        WrittenFeedbackTitle.Foreground = (Brush)FindResource(isCorrect ? "SuccessFg" : "DangerFg");
+        WrittenFeedbackTitle.Text = isCorrect ? $"✓ Chuẩn xác! {expected} (tự chuyển sau 1s)" : $"✕ Đáp án đúng: {expected}";
+        WrittenFeedbackTitle.SetResourceReference(TextBlock.ForegroundProperty, isCorrect ? "SuccessFg" : "DangerFg");
+        WrittenFeedbackDetail.Visibility = string.IsNullOrWhiteSpace(WrittenFeedbackDetail.Text) ? Visibility.Collapsed : Visibility.Visible;
         WrittenFeedbackDetail.Text = item.ExampleJp;
 
         if (isCorrect)
@@ -893,6 +921,11 @@ public partial class StudyArenaView : UserControl
 
         foreach (var tile in tiles.OrderBy(_ => Random.Shared.Next()))
         {
+            int len = tile.Label.Length;
+            double fontSize = tile.IsJp
+                ? (len <= 6 ? 24 : len <= 14 ? 19 : 16)
+                : (len <= 8 ? 22 : len <= 20 ? 18 : 15.5);
+
             var btn = new Button
             {
                 Content = new TextBlock
@@ -900,13 +933,13 @@ public partial class StudyArenaView : UserControl
                     Text = tile.Label,
                     TextWrapping = TextWrapping.Wrap,
                     TextAlignment = TextAlignment.Center,
-                    FontSize = tile.IsJp ? 15 : 13,
-                    FontWeight = tile.IsJp ? FontWeights.SemiBold : FontWeights.Normal,
+                    FontSize = fontSize,
+                    FontWeight = tile.IsJp ? FontWeights.Bold : FontWeights.SemiBold,
                     FontFamily = new System.Windows.Media.FontFamily("Yu Gothic UI, Segoe UI")
                 },
                 Style = (Style)FindResource("GhostButtonStyle"),
-                Margin = new Thickness(6),
-                Padding = new Thickness(10),
+                Margin = new Thickness(7),
+                Padding = new Thickness(14),
                 Tag = tile.PairId
             };
             btn.Click += OnMatchTileClick;
@@ -1006,6 +1039,14 @@ public partial class StudyArenaView : UserControl
 
     private void OnBackToLibraryClick(object sender, RoutedEventArgs e) => OnRequestBackToLibrary?.Invoke();
 
+    public void PauseActiveSession()
+    {
+        _autoNextTimer.Stop();
+        _matchStopwatch.Stop();
+        _matchUiTimer.Stop();
+        SaveCurrentModeSession();
+    }
+
     private void SaveCurrentModeSession()
     {
         if (_mode == StudyMode.Match || _sessionQueue.Count == 0) return;
@@ -1026,6 +1067,8 @@ public partial class StudyArenaView : UserControl
         _autoNextTimer.Stop();
         _matchStopwatch.Stop();
         _matchUiTimer.Stop();
+        _autoNextTimer.Stop();
+        SaveCurrentModeSession();
 
         _mode = targetMode;
         UpdateModeButtons();
@@ -1071,7 +1114,7 @@ public partial class StudyArenaView : UserControl
     private void OnSpeakCurrentClick(object sender, RoutedEventArgs e)
     {
         if (CurrentItem != null)
-            JapaneseTtsService.SpeakAsync(string.IsNullOrWhiteSpace(CurrentItem.Reading) ? CurrentItem.Term : CurrentItem.Reading);
+            JapaneseTtsService.SpeakAsync(JapaneseTtsService.GetSpeakableText(CurrentItem.Term, CurrentItem.Reading));
     }
 
     private void UpdateNavButtonsState()

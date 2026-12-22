@@ -190,6 +190,7 @@ object GeminiParserService {
         appendLine("Bạn là trợ lý học tiếng Nhật thông minh cho người Việt.")
         appendLine("Hãy phân tích văn bản/ảnh và trả về DUY NHẤT JSON hợp lệ:")
         appendLine("""{"deckTitle":"Tên bộ bài học","items":[{"type":"Vocabulary | Grammar | Note","term":"Từ/Kanji","reading":"Hiragana/Katakana","meaning":"Nghĩa tiếng Việt","exampleJp":"Câu ví dụ JP","exampleVi":"Nghĩa ví dụ","note":"Ghi chú"}]}""")
+        appendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (term=chữ Kanji đơn, reading=âm On/Kun VD 'チュウ / と.める', meaning=âm Hán Việt + nghĩa chính, note='Kanji đơn'), VÀ trích xuất tất cả từ ghép đi kèm.")
         if (!rawText.isNullOrBlank()) {
             appendLine("\nNội dung người dùng nhập:\n$rawText")
         }
@@ -199,6 +200,174 @@ object GeminiParserService {
         "grammar", "ngữ pháp" -> StudyItemType.Grammar
         "note", "ghi chú" -> StudyItemType.Note
         else -> StudyItemType.Vocabulary
+    }
+
+    fun extractUniqueKanji(text: String?): List<String> {
+        if (text.isNullOrBlank()) return emptyList()
+        val seen = linkedSetOf<String>()
+        for (c in text) {
+            if (c in '\u4E00'..'\u9FFF') seen.add(c.toString())
+        }
+        return seen.toList()
+    }
+
+    fun getSpeakableText(term: String?, reading: String?): String {
+        if (!reading.isNullOrBlank() && reading.any { it in '\u3040'..'\u30FF' }) {
+            return reading.trim()
+        }
+        return (term ?: "").trim()
+    }
+
+    suspend fun analyzeKanji(apiKey: String, model: String, kanji: String): Pair<KanjiAnalysis?, String?> =
+        withContext(Dispatchers.IO) {
+            val target = kanji.trim()
+            if (target.isBlank()) return@withContext null to "Chưa chọn chữ Kanji."
+            if (apiKey.isBlank()) return@withContext null to "Chưa có Gemini API Key. Vui lòng liên hệ Admin."
+
+            val prompt = """
+                Phân tích chữ Kanji tiếng Nhật: "$target"
+                Trả về DUY NHẤT JSON ngắn gọn đúng schema:
+                {"hv":"Hán Việt in hoa","m":"Nghĩa tiếng Việt ngắn gọn","on":"Âm On (Katakana, cách bằng ,)","kun":"Âm Kun (Hiragana, cách bằng ,)","rad":"Bộ thủ cấu thành (tên + nghĩa ngắn)","st":"Số nét · JLPT (VD: 8 nét · N4)","mn":"1-2 câu mẹo nhớ dễ thuộc bằng tiếng Việt","ex":[{"w":"từ ghép","r":"hiragana","m":"nghĩa Việt"}]}
+                Mảng ex gồm 4 từ ghép thông dụng nhất chứa chữ "$target".
+            """.trimIndent()
+
+            val (ok, text, err) = sendGenerateContent(apiKey, model, listOf(prompt to emptyList()), true)
+            if (!ok) return@withContext null to err
+            val parsed = parseKanjiAnalysisJson(target, text)
+            if (parsed == null) null to "Không đọc được JSON phân tích Kanji." else parsed to null
+        }
+
+    fun parseKanjiAnalysisJson(kanji: String, rawText: String): KanjiAnalysis? {
+        return try {
+            val obj = json.parseToJsonElement(stripCodeFences(rawText)).jsonObject
+            fun s(key: String) = obj[key]?.jsonPrimitive?.content?.trim().orEmpty()
+            val compounds = obj["ex"]?.jsonArray?.mapNotNull { el ->
+                val co = el.jsonObject
+                val w = co["w"]?.jsonPrimitive?.content?.trim().orEmpty()
+                if (w.isBlank()) null
+                else KanjiCompound(
+                    word = w,
+                    reading = co["r"]?.jsonPrimitive?.content?.trim().orEmpty(),
+                    meaning = co["m"]?.jsonPrimitive?.content?.trim().orEmpty()
+                )
+            } ?: emptyList()
+            KanjiAnalysis(
+                id = kanji.trim(),
+                kanji = kanji.trim(),
+                sinoVietnamese = s("hv"),
+                meaning = s("m"),
+                onYomi = s("on"),
+                kunYomi = s("kun"),
+                radicals = s("rad"),
+                strokeInfo = s("st"),
+                mnemonic = s("mn"),
+                compounds = compounds
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun solveExercise(
+        apiKey: String,
+        model: String,
+        rawText: String?,
+        images: List<ImageAttachment>,
+        focusMode: String? = null
+    ): Pair<String?, String?> = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) return@withContext null to "Chưa có Gemini API Key. Vui lòng liên hệ Admin."
+        val validImages = images.filter { it.bytes.isNotEmpty() }
+        if (rawText.isNullOrBlank() && validImages.isEmpty()) {
+            return@withContext null to "Vui lòng nhập/dán đề bài hoặc chọn ít nhất 1 ảnh."
+        }
+        val focusLine = if (focusMode.isNullOrBlank()) "" else "Trọng tâm giải: $focusMode."
+        val prompt = """
+            Giải bài tập tiếng Nhật từ ảnh/văn bản bằng tiếng Việt.
+            $focusLine
+            QUY TẮC BẮT BUỘC:
+            - KHÔNG chào hỏi, KHÔNG mở bài/kết bài. Vào thẳng câu 1.
+            - Trình bày CỰC KỲ NGẮN GỌN, đi thẳng vào trọng tâm (KHÔNG dùng markdown ** hay ### hay bảng).
+            - Đúng mẫu sau cho mỗi câu:
+              Câu 1:
+              - Đề: (chép nguyên câu đề bài)
+              - Dịch: (dịch nghĩa tiếng Việt ngắn)
+              - Đáp án: (ghi rõ đáp án đúng)
+              - Giải thích: (tối đa 1–2 câu súc tích; nếu trắc nghiệm nêu nhanh vì sao đáp án kia sai)
+            - Cuối bài thêm mục ngắn:
+              📌 Cần nhớ:
+              - từ (hiragana) - nghĩa ngắn
+        """.trimIndent() + if (!rawText.isNullOrBlank()) "\n\nNội dung đề bài:\n${rawText.trim()}" else ""
+
+        val (ok, text, err) = sendGenerateContent(apiKey, model, listOf(prompt to validImages), false)
+        if (!ok) null to err else text.trim() to null
+    }
+
+    private fun sendGenerateContent(
+        apiKey: String,
+        model: String,
+        promptAndImages: List<Pair<String, List<ImageAttachment>>>,
+        jsonMode: Boolean
+    ): Triple<Boolean, String, String?> {
+        val candidates = listOf(
+            model.ifBlank { "gemini-3-flash-preview" }.trim(),
+            "gemini-3-flash-preview",
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite-preview",
+            "gemini-3.5-flash-lite"
+        ).distinct()
+
+        var lastErr: String? = null
+        for (m in candidates) {
+            try {
+                val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent"
+                val payload = buildJsonObject {
+                    putJsonArray("contents") {
+                        addJsonObject {
+                            putJsonArray("parts") {
+                                promptAndImages.forEach { (txt, imgs) ->
+                                    addJsonObject { put("text", txt) }
+                                    imgs.forEach { img ->
+                                        addJsonObject {
+                                            putJsonObject("inlineData") {
+                                                put("mimeType", img.mimeType)
+                                                put("data", Base64.encodeToString(img.bytes, Base64.NO_WRAP))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    putJsonObject("generationConfig") {
+                        put("temperature", 0.2)
+                        if (jsonMode) put("responseMimeType", "application/json")
+                    }
+                }
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20_000
+                    readTimeout = 45_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("x-goog-api-key", apiKey.trim())
+                }
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val respText = (if (code in 200..299) conn.inputStream else conn.errorStream).bufferedReader().readText()
+                if (code in 200..299) {
+                    val root = json.parseToJsonElement(respText).jsonObject
+                    val candidateText = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+                        ?.get("content")?.jsonObject?.get("parts")?.jsonArray?.firstOrNull()?.jsonObject
+                        ?.get("text")?.jsonPrimitive?.content.orEmpty()
+                    if (candidateText.isNotBlank()) return Triple(true, candidateText, null)
+                }
+                lastErr = "Gemini API ($m) lỗi ($code): ${respText.take(160)}"
+                if (code !in listOf(429, 500, 502, 503, 504, 404)) return Triple(false, "", lastErr)
+            } catch (e: Exception) {
+                lastErr = "Lỗi kết nối ($m): ${e.message}"
+            }
+        }
+        return Triple(false, "", lastErr ?: "Gemini API không phản hồi.")
     }
 
     private fun stripCodeFences(text: String): String {

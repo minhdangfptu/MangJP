@@ -1,0 +1,228 @@
+<UserControl x:Class="MangJP.App.Views.ExerciseSolverView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+    <Grid Margin="24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="🧠 Giải bài tập tiếng Nhật bằng AI"
+                       FontSize="20" FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimary}" />
+            <TextBlock Text="Dán ảnh đề bài (Ctrl+V), chọn file ảnh hoặc dán/gõ nội dung bài tập để AI phân tích đáp án và giải thích chi tiết từng câu."
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextMuted}"
+                       Margin="0,3,0,0" />
+        </StackPanel>
+
+        <!-- 2-Column Content -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="430" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Input Card -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="18"
+                    Effect="{StaticResource CardShadow}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="Đề bài cần giải"
+                               FontSize="15" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               Margin="0,0,0,10" />
+
+                    <!-- Focus Mode Selector -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBlock Text="Dạng bài (giúp AI giải trọng tâm hơn)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,5" />
+                        <ComboBox x:Name="SolverFocusCombo" Style="{StaticResource ModernComboBoxStyle}" Height="34" SelectedIndex="0">
+                            <ComboBoxItem Content="Tự động nhận diện mọi dạng bài" />
+                            <ComboBoxItem Content="Trắc nghiệm &amp; Ngữ pháp (giải thích vì sao đúng/sai)" />
+                            <ComboBoxItem Content="Kanji &amp; Từ vựng (kèm âm Hán Việt, On/Kun)" />
+                            <ComboBoxItem Content="Đọc hiểu &amp; Dịch câu chi tiết" />
+                            <ComboBoxItem Content="Sắp xếp câu / Điền trợ từ" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <!-- Exercise Text Input (supports Ctrl+V image too) -->
+                    <TextBox x:Name="SolverInputBox"
+                             Grid.Row="2"
+                             Style="{StaticResource ModernTextBoxStyle}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             VerticalContentAlignment="Top"
+                             Padding="12,10"
+                             FontSize="13"
+                             Tag="Dán đề bài tiếng Nhật, hoặc bấm Ctrl+V để dán ảnh chụp bài tập..."
+                             PreviewKeyDown="OnInputPreviewKeyDown" />
+
+                    <!-- Image Attachments Preview -->
+                    <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                        <Grid Margin="0,0,0,6">
+                            <TextBlock x:Name="SolverImageCountText"
+                                       Text="Ảnh đính kèm: 0 ảnh"
+                                       FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="📋 Dán ảnh"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Click="OnPasteImageClick" />
+                                <Button Content="🖼 Chọn ảnh"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Click="OnPickImagesClick" />
+                                <Button Content="🧹 Xóa"
+                                        Style="{StaticResource MiniActionButtonStyle}"
+                                        Click="OnClearAllClick" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled"
+                                      MaxHeight="88">
+                            <StackPanel x:Name="SolverImagesPanel" Orientation="Horizontal" />
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- Progress Bar -->
+                    <ProgressBar x:Name="SolverProgressBar"
+                                 Grid.Row="4"
+                                 Style="{StaticResource ModernProgressBarStyle}"
+                                 IsIndeterminate="True"
+                                 Visibility="Collapsed"
+                                 Margin="0,10,0,0" />
+
+                    <!-- Action Buttons -->
+                    <Grid Grid.Row="5" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SolverRunBtn"
+                                Grid.Column="0"
+                                Content="✨ Giải bài bằng AI"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Height="40"
+                                FontSize="13.5"
+                                Click="OnSolveClick" />
+                        <Button x:Name="SolverCancelBtn"
+                                Grid.Column="1"
+                                Content="⏹ Hủy"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Height="40"
+                                Margin="8,0,0,0"
+                                Visibility="Collapsed"
+                                Click="OnCancelClick" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- RIGHT: Solution Card -->
+            <Border Grid.Column="2"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderDivider}"
+                    BorderThickness="0.75"
+                    CornerRadius="16"
+                    Padding="18"
+                    Effect="{StaticResource CardShadow}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="📝 Lời giải chi tiết"
+                                       FontSize="15" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock x:Name="SolverStatusText"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextMuted}"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,0,0" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="SolverCopyBtn"
+                                    Content="📋 Sao chép"
+                                    Style="{StaticResource MiniActionButtonStyle}"
+                                    Margin="0,0,6,0"
+                                    IsEnabled="False"
+                                    Click="OnCopySolutionClick" />
+                            <Button x:Name="SolverClearOutputBtn"
+                                    Content="🗑 Xóa lời giải"
+                                    Style="{StaticResource MiniActionButtonStyle}"
+                                    IsEnabled="False"
+                                    Click="OnClearSolutionClick" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Empty State -->
+                    <StackPanel x:Name="SolverEmptyState"
+                                Grid.Row="1"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center">
+                        <TextBlock Text="📚"
+                                   FontSize="40"
+                                   HorizontalAlignment="Center"
+                                   Opacity="0.6" />
+                        <TextBlock Text="Chưa có lời giải nào"
+                                   FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,10,0,4" />
+                        <TextBlock Text="Hãy dán ảnh chụp đề bài (Ctrl+V) hoặc nhập câu hỏi bên trái rồi bấm '✨ Giải bài bằng AI'."
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   MaxWidth="380" />
+                    </StackPanel>
+
+                    <!-- Selectable Output Text -->
+                    <Border x:Name="SolverOutputBorder"
+                            Grid.Row="1"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="12"
+                            Padding="14">
+                        <RichTextBox x:Name="SolverOutputBox"
+                                     IsReadOnly="True"
+                                     IsDocumentEnabled="False"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{DynamicResource TextPrimary}"
+                                     FontSize="13.5"
+                                     FontFamily="Yu Gothic UI, Segoe UI" />
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

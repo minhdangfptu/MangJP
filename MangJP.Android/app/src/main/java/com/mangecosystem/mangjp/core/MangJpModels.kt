@@ -7,6 +7,47 @@ import java.util.UUID
 enum class StudyItemType { Vocabulary, Grammar, Note }
 
 @Serializable
+enum class DeckCategory { Vocabulary, Grammar, Kanji, Other }
+
+fun DeckCategory.toDisplayName(): String = when (this) {
+    DeckCategory.Grammar -> "Ngữ pháp"
+    DeckCategory.Kanji -> "Kanji"
+    DeckCategory.Other -> "Khác"
+    DeckCategory.Vocabulary -> "Từ vựng"
+}
+
+@Serializable
+data class KanjiCompound(
+    val word: String = "",
+    val reading: String = "",
+    val meaning: String = ""
+)
+
+@Serializable
+data class KanjiAnalysis(
+    val id: String = "",
+    val kanji: String = "",
+    val sinoVietnamese: String = "",
+    val meaning: String = "",
+    val onYomi: String = "",
+    val kunYomi: String = "",
+    val radicals: String = "",
+    val strokeInfo: String = "",
+    val mnemonic: String = "",
+    val compounds: List<KanjiCompound> = emptyList(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+data class SystemAppConfig(
+    val id: String = "global",
+    val geminiApiKey: String = "",
+    val geminiModel: String = "gemini-3-flash-preview",
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val updatedBy: String = "admin"
+)
+
+@Serializable
 enum class MasteryStatus { New, Forgotten, Learning, Mastered }
 
 @Serializable
@@ -52,6 +93,7 @@ data class StudyDeck(
     val userId: String = "",
     val title: String = "",
     val description: String = "",
+    val category: DeckCategory = DeckCategory.Vocabulary,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val bestMatchSeconds: Double? = null
 )
@@ -68,6 +110,7 @@ data class LessonNote(
     val youtubeLink3: String = "",
     val preparationMaterials: String = "",
     val contentPlainText: String = "",
+    val contentXaml: String = "",
     val homework: String = "",
     val nextSessionPlan: String = "",
     val googleEventId: String = "",
@@ -77,8 +120,8 @@ data class LessonNote(
 @Serializable
 data class AppSettings(
     val geminiApiKey: String = "",
-    val geminiModel: String = "gemini-3.5-flash-lite",
-    val mongoConnectionString: String = "",
+    val geminiModel: String = "gemini-3-flash-preview",
+    val mongoConnectionString: String = DEFAULT_MONGO_URI,
     val mongoDatabaseName: String = "HocNhatCungMangJP",
     val themeMode: AppThemeMode = AppThemeMode.System,
     val reminderIntervalMinutes: Int = 30,
@@ -98,8 +141,29 @@ data class AppSettings(
     val currentUsername: String = "",
     val currentFullName: String = "",
     val currentEmail: String = "",
-    val authSkippedAsGuest: Boolean = false
-)
+    val authSkippedAsGuest: Boolean = false,
+    val aiUsageDate: String = "",
+    val aiRequestsToday: Int = 0,
+    val aiTotalTokensToday: Long = 0,
+    val aiTotalRequestsAllTime: Int = 0,
+    val aiTotalTokensAllTime: Long = 0,
+    val pomodoroFocusMinutes: Int = 25,
+    val pomodoroShortBreakMinutes: Int = 5,
+    val pomodoroLongBreakMinutes: Int = 15,
+    val dailyPomodoroGoal: Int = 4,
+    val dailyReviewGoal: Int = 30,
+    val pomodoroDate: String = "",
+    val pomodoroSessionsToday: Int = 0,
+    val pomodoroTotalSessionsAllTime: Int = 0
+) {
+    companion object {
+        const val DEFAULT_MONGO_URI = "mongodb+srv://minhdangdinh261004_db_user:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/"
+        const val ADMIN_USERNAME = "admin"
+        const val ADMIN_PASSWORD = "Support@jpmd"
+        const val ADMIN_DISPLAY_NAME = "Minh Đặng VNR"
+        const val ADMIN_PHONE = "0398826650"
+    }
+}
 
 @Serializable
 data class UserAccount(

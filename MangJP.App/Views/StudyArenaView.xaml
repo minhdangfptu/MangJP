@@ -104,7 +104,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="QuickWeakStudyBtn"
-                                    Content="🎯 Ôn 15 từ yếu"
+                                    Content="🎯 Ôn từ yếu"
                                     Style="{StaticResource GhostButtonStyle}"
                                     Margin="0,0,8,0"
                                     Click="OnQuickWeakStudyClick" />
@@ -241,10 +241,10 @@
                         </Grid>
 
                         <!-- Front / Back Content -->
-                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="620">
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="820">
                             <TextBlock x:Name="FcTermText"
                                        Text="覚える"
-                                       FontSize="44" FontWeight="Bold"
+                                       FontSize="76" FontWeight="Bold"
                                        FontFamily="Yu Gothic UI, Segoe UI"
                                        Foreground="{DynamicResource TextPrimary}"
                                        HorizontalAlignment="Center"
@@ -253,41 +253,41 @@
 
                             <TextBlock x:Name="FcReadingText"
                                        Text="おぼえる"
-                                       FontSize="20"
+                                       FontSize="26"
                                        FontFamily="Yu Gothic UI, Segoe UI"
                                        Foreground="{DynamicResource AccentSoftFg}"
                                        HorizontalAlignment="Center"
-                                       Margin="0,6,0,0" />
+                                       Margin="0,10,0,0" />
 
-                            <StackPanel x:Name="FcBackDetails" Visibility="Collapsed" Margin="0,18,0,0">
-                                <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="0,0,0,16" />
+                            <StackPanel x:Name="FcBackDetails" Visibility="Collapsed" Margin="0,22,0,0">
+                                <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="0,0,0,18" />
                                 <TextBlock x:Name="FcMeaningText"
                                            Text="ghi nhớ, nhớ"
-                                           FontSize="24" FontWeight="SemiBold"
+                                           FontSize="30" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimary}"
                                            HorizontalAlignment="Center"
                                            TextWrapping="Wrap"
                                            TextAlignment="Center" />
                                 <TextBlock x:Name="FcExampleJpText"
-                                           FontSize="14"
+                                           FontSize="17.5"
                                            FontFamily="Yu Gothic UI, Segoe UI"
                                            Foreground="{DynamicResource TextSecondary}"
                                            HorizontalAlignment="Center"
-                                           Margin="0,12,0,0"
+                                           Margin="0,14,0,0"
                                            TextWrapping="Wrap"
                                            TextAlignment="Center" />
                                 <TextBlock x:Name="FcExampleViText"
-                                           FontSize="13"
+                                           FontSize="15"
                                            Foreground="{DynamicResource TextMuted}"
                                            HorizontalAlignment="Center"
-                                           Margin="0,3,0,0"
+                                           Margin="0,4,0,0"
                                            TextWrapping="Wrap"
                                            TextAlignment="Center" />
                                 <TextBlock x:Name="FcNoteText"
-                                           FontSize="12" FontStyle="Italic"
+                                           FontSize="13.5" FontStyle="Italic"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            HorizontalAlignment="Center"
-                                           Margin="0,10,0,0"
+                                           Margin="0,12,0,0"
                                            TextWrapping="Wrap"
                                            TextAlignment="Center" />
                             </StackPanel>
@@ -381,8 +381,8 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
@@ -394,36 +394,36 @@
                             </StackPanel>
                         </Grid>
 
-                        <StackPanel Grid.Row="1" Margin="0,12,0,18" HorizontalAlignment="Center">
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,12">
                             <Button x:Name="McBigListenBtn"
                                     Content="🎧 Bấm để nghe phát âm (Space)"
                                     Style="{StaticResource GhostButtonStyle}"
-                                    FontSize="15"
-                                    Padding="24,14"
+                                    FontSize="16"
+                                    Padding="28,16"
                                     Visibility="Collapsed"
                                     HorizontalAlignment="Center"
-                                    Margin="0,0,0,8"
+                                    Margin="0,0,0,10"
                                     Click="OnSpeakCurrentClick" />
-                            <TextBlock x:Name="McPromptText" Text="覚える" FontSize="36" FontWeight="Bold" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" />
-                            <TextBlock x:Name="McSubPromptText" Text="おぼえる" FontSize="16" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                            <TextBlock x:Name="McPromptText" Text="覚える" FontSize="68" FontWeight="Bold" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                            <TextBlock x:Name="McSubPromptText" Text="おぼえる" FontSize="24" FontFamily="Yu Gothic UI, Segoe UI" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center" />
                         </StackPanel>
 
-                        <UniformGrid Grid.Row="2" Columns="2" Rows="2">
-                            <Button x:Name="McOpt0" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Tag="0" Click="OnMcOptionClick" FontSize="14" Padding="14,14" />
-                            <Button x:Name="McOpt1" Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,8" Tag="1" Click="OnMcOptionClick" FontSize="14" Padding="14,14" />
-                            <Button x:Name="McOpt2" Style="{StaticResource GhostButtonStyle}" Margin="0,8,8,0" Tag="2" Click="OnMcOptionClick" FontSize="14" Padding="14,14" />
-                            <Button x:Name="McOpt3" Style="{StaticResource GhostButtonStyle}" Margin="8,8,0,0" Tag="3" Click="OnMcOptionClick" FontSize="14" Padding="14,14" />
-                        </UniformGrid>
-
-                        <Border x:Name="McFeedbackBox" Grid.Row="3" Visibility="Collapsed" CornerRadius="10" Padding="12" Margin="0,14,0,0" Background="{DynamicResource BgSubCard}">
+                        <Border x:Name="McFeedbackBox" Grid.Row="2" Visibility="Collapsed" CornerRadius="10" BorderThickness="0" Padding="14,10" Margin="0,0,0,12" Background="{DynamicResource BgSubCard}">
                             <Grid>
-                                <StackPanel>
-                                    <TextBlock x:Name="McFeedbackTitle" FontSize="13" FontWeight="SemiBold" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,120,0">
+                                    <TextBlock x:Name="McFeedbackTitle" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
                                     <TextBlock x:Name="McFeedbackDetail" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Button Content="Tiếp theo →" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnQuizNextClick" />
                             </Grid>
                         </Border>
+
+                        <UniformGrid Grid.Row="3" Columns="2" Rows="2" HorizontalAlignment="Stretch">
+                            <Button x:Name="McOpt0" Style="{StaticResource GhostButtonStyle}" Height="88" Margin="0,0,7,7" Tag="0" Click="OnMcOptionClick" FontSize="18.5" FontWeight="SemiBold" Padding="20,12" />
+                            <Button x:Name="McOpt1" Style="{StaticResource GhostButtonStyle}" Height="88" Margin="7,0,0,7" Tag="1" Click="OnMcOptionClick" FontSize="18.5" FontWeight="SemiBold" Padding="20,12" />
+                            <Button x:Name="McOpt2" Style="{StaticResource GhostButtonStyle}" Height="88" Margin="0,7,7,0" Tag="2" Click="OnMcOptionClick" FontSize="18.5" FontWeight="SemiBold" Padding="20,12" />
+                            <Button x:Name="McOpt3" Style="{StaticResource GhostButtonStyle}" Height="88" Margin="7,7,0,0" Tag="3" Click="OnMcOptionClick" FontSize="18.5" FontWeight="SemiBold" Padding="20,12" />
+                        </UniformGrid>
                     </Grid>
                 </Border>
 
@@ -469,38 +469,57 @@
 
                         <TextBlock Grid.Row="0" x:Name="WrittenStageLabel" Text="Điền từ tiếng Nhật tương ứng" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftFg}" />
 
-                        <StackPanel Grid.Row="1" VerticalAlignment="Center" MaxWidth="560">
-                            <TextBlock x:Name="WrittenPromptText"
-                                       Text="ghi nhớ, nhớ"
-                                       FontSize="26" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       HorizontalAlignment="Center"
-                                       TextWrapping="Wrap"
-                                       TextAlignment="Center" />
-                            <TextBlock x:Name="WrittenHintText"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource AccentSoftFg}"
-                                       HorizontalAlignment="Center"
-                                       Margin="0,8,0,0" />
+                        <Border Grid.Row="1"
+                                Background="{DynamicResource BgSubCard}"
+                                BorderBrush="{DynamicResource BorderDivider}"
+                                BorderThickness="0.75"
+                                CornerRadius="18"
+                                Padding="36,30"
+                                MaxWidth="660"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center">
+                            <StackPanel MinWidth="500">
+                                <TextBlock Text="Nhập từ tiếng Nhật hoặc Hiragana tương ứng"
+                                           FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextMuted}"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,0,0,10" />
+                                <TextBlock x:Name="WrittenPromptText"
+                                           Text="ghi nhớ, nhớ"
+                                           FontSize="36" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           HorizontalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           TextAlignment="Center" />
+                                <TextBlock x:Name="WrittenHintText"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentSoftFg}"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,10,0,0" />
 
-                            <TextBox x:Name="WrittenInputBox"
-                                     Style="{StaticResource ModernTextBoxStyle}"
-                                     FontSize="18"
-                                     FontFamily="Yu Gothic UI, Segoe UI"
-                                     Padding="14,10"
-                                     Margin="0,20,0,0"
-                                     KeyDown="OnWrittenInputKeyDown" />
+                                <TextBox x:Name="WrittenInputBox"
+                                         Style="{StaticResource ModernTextBoxStyle}"
+                                         Height="54"
+                                         FontSize="22"
+                                         FontFamily="Yu Gothic UI, Segoe UI"
+                                         TextAlignment="Center"
+                                         VerticalContentAlignment="Center"
+                                         Padding="16,0"
+                                         Margin="0,20,0,0"
+                                         KeyDown="OnWrittenInputKeyDown" />
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                                <Button Content="💡 Gợi ý" Style="{StaticResource GhostButtonStyle}" Click="OnWrittenHintClick" Margin="0,0,8,0" />
-                                <Button x:Name="WrittenCheckBtn" Content="Kiểm tra (Enter)" Style="{StaticResource PrimaryButtonStyle}" Click="OnWrittenCheckClick" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                                    <Button Content="💡 Gợi ý" Style="{StaticResource GhostButtonStyle}" Height="42" Padding="18,0" FontSize="13.5" Click="OnWrittenHintClick" Margin="0,0,10,0" />
+                                    <Button x:Name="WrittenCheckBtn" Content="Kiểm tra (Enter)" Style="{StaticResource PrimaryButtonStyle}" Height="42" Padding="24,0" FontSize="13.5" Click="OnWrittenCheckClick" />
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
+                        </Border>
 
-                        <Border x:Name="WrittenFeedbackBox" Grid.Row="2" Visibility="Collapsed" CornerRadius="10" Padding="12" Background="{DynamicResource BgSubCard}">
+                        <Border x:Name="WrittenFeedbackBox" Grid.Row="2" Visibility="Collapsed" CornerRadius="10" BorderThickness="0" Padding="14,10" Background="{DynamicResource BgSubCard}">
                             <Grid>
-                                <StackPanel>
-                                    <TextBlock x:Name="WrittenFeedbackTitle" FontSize="13.5" FontWeight="SemiBold" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,120,0">
+                                    <TextBlock x:Name="WrittenFeedbackTitle" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
                                     <TextBlock x:Name="WrittenFeedbackDetail" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Button Content="Tiếp theo →" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnQuizNextClick" />

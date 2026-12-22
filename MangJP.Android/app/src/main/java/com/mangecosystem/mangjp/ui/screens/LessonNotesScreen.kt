@@ -430,6 +430,8 @@ fun LessonNotesScreen(
             confirmText = "Lưu bài",
             onConfirm = {
                 showSaveConfirm = false
+                val trimmedContent = content.trim()
+                val textChanged = currentNote != null && trimmedContent != currentNote.contentPlainText.trim()
                 val updated = (currentNote ?: LessonNote()).copy(
                     title = saveTitle,
                     studyDateMillis = studyDateMillis,
@@ -438,7 +440,8 @@ fun LessonNotesScreen(
                     youtubeLink2 = yt2.trim(),
                     youtubeLink3 = yt3.trim(),
                     preparationMaterials = prep.trim(),
-                    contentPlainText = content.trim(),
+                    contentPlainText = trimmedContent,
+                    contentXaml = if (textChanged) "" else (currentNote?.contentXaml ?: ""),
                     homework = homework.trim(),
                     nextSessionPlan = nextPlan.trim(),
                     updatedAtMillis = System.currentTimeMillis()

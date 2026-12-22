@@ -18,8 +18,9 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.11.1";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.4";
     private bool _dashboardDirty;
+    private bool _hasPendingSave;
     private readonly DatabaseStore _store;
     private readonly GoogleCalendarService _gcal = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
@@ -55,6 +56,10 @@ public partial class MainWindow : Window
         ImportView.ShowToast = ShowToast;
         ImportView.OnDeckSaved = HandleDeckSaved;
         ImportView.OnAiUsageRecorded = HandleAiUsageRecorded;
+
+        SolverView.GetSettings = () => _settings;
+        SolverView.ShowToast = ShowToast;
+        SolverView.OnAiUsageRecorded = HandleAiUsageRecorded;
 
         DictionaryView.GetSettings = () => _settings;
         DictionaryView.GetExistingItems = () => _db.Items;
@@ -273,6 +278,8 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
+        ArenaView.PauseActiveSession();
+        FlushPendingSave();
         if (_allowRealClose) return;
         e.Cancel = true;
         Hide();
@@ -338,10 +345,10 @@ public partial class MainWindow : Window
         DictionaryView.SetExistingDecks(_db.Decks);
         NavDueBadge.Visibility = summary.TotalDueCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        StatForgottenText.Text = summary.ForgottenCount.ToString();
-        StatDueText.Text = summary.MemorizedDueCount.ToString();
+        StatForgottenText.Text = summary.NewCount.ToString();
+        StatTotalText.Text = summary.LearningCount.ToString();
+        StatDueText.Text = summary.TotalDueCount.ToString();
         StatMasteredText.Text = summary.MasteredCount.ToString();
-        StatTotalText.Text = $"{summary.TotalCount} / {reviewsToday}";
 
         if (summary.TotalDueCount > 0)
         {
@@ -527,7 +534,19 @@ public partial class MainWindow : Window
                 Text = sub,
                 FontSize = 11.5,
                 Foreground = (Brush)FindResource("TextSecondary"),
-                Margin = new Thickness(0, 4, 0, 8)
+                Margin = new Thickness(0, 4, 0, 2)
+            });
+
+            DateTime? lastReviewed = deckItems.Count > 0 ? deckItems.Max(i => i.LastReviewedAt) : null;
+            string lastReviewText = lastReviewed is DateTime lr
+                ? $"🕒 Lần ôn gần nhất: {lr:dd/MM/yyyy HH:mm}"
+                : "🕒 Lần ôn gần nhất: Chưa ôn lần nào";
+            stack.Children.Add(new TextBlock
+            {
+                Text = lastReviewText,
+                FontSize = 11,
+                Foreground = (Brush)FindResource("TextMuted"),
+                Margin = new Thickness(0, 0, 0, 8)
             });
 
             // Mastery Progress Bar (clean 1px hairline when 0%, 4px progress bar when > 0%)
@@ -813,7 +832,7 @@ public partial class MainWindow : Window
         ReviewGoalBar.Maximum = rGoal;
         ReviewGoalBar.Value = Math.Min(rGoal, reviewsToday);
 
-        if (PomodoroPopupCard.Visibility != Visibility.Visible)
+        if (!PomodoroPopup.IsOpen)
         {
             PomodoroGoalInputBox.Text = pGoal.ToString();
             ReviewGoalInputBox.Text = rGoal.ToString();
@@ -857,10 +876,8 @@ public partial class MainWindow : Window
 
     private void OnTogglePomodoroPopupClick(object sender, RoutedEventArgs e)
     {
-        PomodoroPopupCard.Visibility = PomodoroPopupCard.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        if (PomodoroPopupCard.Visibility == Visibility.Visible)
+        PomodoroPopup.IsOpen = !PomodoroPopup.IsOpen;
+        if (PomodoroPopup.IsOpen)
         {
             PomodoroGoalInputBox.Text = Math.Max(1, _settings.DailyPomodoroGoal).ToString();
             ReviewGoalInputBox.Text = Math.Max(1, _settings.DailyReviewGoal).ToString();
@@ -1054,6 +1071,7 @@ public partial class MainWindow : Window
         SidebarTodayText.Text = $"Hôm nay: {reviewsToday} lượt ôn";
         RefreshPomodoroUi();
         _dashboardDirty = true;
+        _hasPendingSave = true;
 
         // Debounced background save (local + MongoDB) so UI thread never blocks
         _cloudSaveCts?.Cancel();
@@ -1063,19 +1081,32 @@ public partial class MainWindow : Window
         {
             try
             {
-                await Task.Delay(500, token);
+                await Task.Delay(400, token);
                 if (!token.IsCancellationRequested)
+                {
+                    _hasPendingSave = false;
                     _store.SaveDatabase(_db);
+                }
             }
             catch (TaskCanceledException) { }
         }, token);
     }
 
+    private void FlushPendingSave()
+    {
+        if (!_hasPendingSave) return;
+        _cloudSaveCts?.Cancel();
+        _hasPendingSave = false;
+        _ = Task.Run(() => _store.SaveDatabase(_db));
+    }
+
     private void HandleMatchBestTime(StudyDeck deck, double seconds)
     {
         deck.BestMatchSeconds = seconds;
-        _store.SaveDatabase(_db);
-        RefreshDashboard();
+        _dashboardDirty = true;
+        _hasPendingSave = false;
+        _cloudSaveCts?.Cancel();
+        _ = Task.Run(() => _store.SaveDatabase(_db));
     }
 
     private async Task RunWithScreenProgressAsync(string message, Func<Task> work)
@@ -1738,6 +1769,12 @@ public partial class MainWindow : Window
         if (tab == "Admin" && !IsAdminSession())
             tab = "Notes";
 
+        if (tab is not ("Arena" or "SmartReview"))
+        {
+            ArenaView.PauseActiveSession();
+            FlushPendingSave();
+        }
+
         if (_dashboardDirty && tab is "Dashboard" or "Library")
         {
             _dashboardDirty = false;
@@ -1748,6 +1785,7 @@ public partial class MainWindow : Window
         DashboardView.Visibility = tab == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
         LibraryView.Visibility = tab == "Library" ? Visibility.Visible : Visibility.Collapsed;
         ImportView.Visibility = tab == "Import" ? Visibility.Visible : Visibility.Collapsed;
+        SolverView.Visibility = tab == "Solver" ? Visibility.Visible : Visibility.Collapsed;
         WritingView.Visibility = tab == "Writing" ? Visibility.Visible : Visibility.Collapsed;
         ArenaView.Visibility = (tab == "Arena" || tab == "SmartReview") ? Visibility.Visible : Visibility.Collapsed;
         DictionaryView.Visibility = tab == "Dictionary" ? Visibility.Visible : Visibility.Collapsed;
@@ -1763,6 +1801,7 @@ public partial class MainWindow : Window
         {
             "Dashboard" => DashboardView,
             "Import" => ImportView,
+            "Solver" => SolverView,
             "Writing" => WritingView,
             "Arena" or "SmartReview" => ArenaView,
             "Dictionary" => DictionaryView,
@@ -1777,7 +1816,7 @@ public partial class MainWindow : Window
         };
         UiAnimations.AnimateViewEntrance(activeView);
 
-        Button[] navs = [NavDashboardBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavNotesBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn, NavAdminBtn];
+        Button[] navs = [NavDashboardBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavSolverBtn, NavArenaBtn, NavNotesBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn, NavAdminBtn];
         foreach (var btn in navs)
         {
             string? tag = btn.Tag?.ToString();
@@ -1830,22 +1869,22 @@ public partial class MainWindow : Window
         else
             RefreshDashboard();
 
-        Button[] navBtns = [NavDashboardBtn, NavNotesBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavArenaBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn, NavAdminBtn];
+        Button[] navBtns = [NavDashboardBtn, NavNotesBtn, NavLibraryBtn, NavSmartReviewBtn, NavWritingBtn, NavImportBtn, NavSolverBtn, NavArenaBtn, NavCalendarBtn, NavPortabilityBtn, NavSettingsBtn, NavGuideBtn, NavSupportBtn, NavAdminBtn];
         foreach (var btn in navBtns)
             btn.Padding = _isSidebarCollapsed ? new Thickness(0, 9, 0, 9) : new Thickness(12, 10, 12, 10);
 
-        StackPanel[] navContents = [NavDashboardContent, NavNotesContent, NavLibraryContent, NavSmartContent, NavWritingContent, NavImportContent, NavArenaContent, NavCalendarContent, NavPortabilityContent, NavSettingsContent, NavGuideContent, NavSupportContent, NavAdminContent];
+        StackPanel[] navContents = [NavDashboardContent, NavNotesContent, NavLibraryContent, NavSmartContent, NavWritingContent, NavImportContent, NavSolverContent, NavArenaContent, NavCalendarContent, NavPortabilityContent, NavSettingsContent, NavGuideContent, NavSupportContent, NavAdminContent];
         foreach (var panel in navContents)
             panel.HorizontalAlignment = _isSidebarCollapsed ? System.Windows.HorizontalAlignment.Center : System.Windows.HorizontalAlignment.Left;
 
-        TextBlock[] navIcons = [NavDashboardIcon, NavNotesIcon, NavLibraryIcon, NavSmartIcon, NavWritingIcon, NavImportIcon, NavArenaIcon, NavCalendarIcon, NavPortabilityIcon, NavSettingsIcon, NavGuideIcon, NavSupportIcon, NavAdminIcon];
+        TextBlock[] navIcons = [NavDashboardIcon, NavNotesIcon, NavLibraryIcon, NavSmartIcon, NavWritingIcon, NavImportIcon, NavSolverIcon, NavArenaIcon, NavCalendarIcon, NavPortabilityIcon, NavSettingsIcon, NavGuideIcon, NavSupportIcon, NavAdminIcon];
         foreach (var icon in navIcons)
         {
             icon.FontSize = _isSidebarCollapsed ? 16 : 14.5;
             icon.Width = _isSidebarCollapsed ? 24 : 22;
         }
 
-        TextBlock[] navLabels = [NavDashboardLabel, NavNotesLabel, NavLibraryLabel, NavSmartLabel, NavWritingLabel, NavImportLabel, NavArenaLabel, NavCalendarLabel, NavPortabilityLabel, NavSettingsLabel, NavGuideLabel, NavSupportLabel, NavAdminLabel];
+        TextBlock[] navLabels = [NavDashboardLabel, NavNotesLabel, NavLibraryLabel, NavSmartLabel, NavWritingLabel, NavImportLabel, NavSolverLabel, NavArenaLabel, NavCalendarLabel, NavPortabilityLabel, NavSettingsLabel, NavGuideLabel, NavSupportLabel, NavAdminLabel];
         foreach (var lbl in navLabels)
             lbl.Visibility = vis;
 

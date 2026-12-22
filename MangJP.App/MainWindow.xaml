@@ -54,7 +54,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.11.1"
+                                <TextBlock Text="MDJP_Ver_1.12.4"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -159,6 +159,15 @@
                             </Grid>
                         </Button>
 
+                        <Button x:Name="NavSolverBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Solver" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Giải bài tập bằng AI (Ảnh / Chữ)">
+                            <Grid>
+                                <StackPanel x:Name="NavSolverContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="NavSolverIcon" Text="🧠" FontSize="14.5" Width="22" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavSolverLabel" Text="Giải bài tập AI" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
                         <Button x:Name="NavArenaBtn" Style="{StaticResource SidebarNavButtonStyle}" Tag="Dictionary" Click="OnNavClick" Margin="0,0,0,4" ToolTip="Từ điển Nhật - Việt">
                             <Grid>
                                 <StackPanel x:Name="NavArenaContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -232,8 +241,153 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- Bottom Streak & AI Usage Cards -->
+                <!-- Bottom Pomodoro, Streak & AI Usage Cards -->
                 <StackPanel x:Name="SidebarFooterPanel" Grid.Row="2" Margin="14,4,14,0">
+                    <!-- Compact Pomodoro Bar in Sidebar (never overlaps Toast or Quiz buttons) -->
+                    <Border x:Name="PomodoroPillBorder"
+                            Background="{DynamicResource BgSubCard}"
+                            BorderBrush="{DynamicResource BorderDivider}"
+                            BorderThickness="0.75"
+                            CornerRadius="12"
+                            Padding="8,6"
+                            Margin="0,0,0,8"
+                            Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="PomodoroPillToggleBtn"
+                                    Grid.Column="0"
+                                    Cursor="Hand"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnTogglePomodoroPopupClick"
+                                    ToolTip="Mở bảng Pomodoro &amp; Mục tiêu ngày">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="Transparent" Padding="2,1">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="⏱" FontSize="13.5" Foreground="{DynamicResource AccentPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PomodoroPillTimeText"
+                                                           Text="25:00"
+                                                           FontSize="12.5" FontWeight="Bold"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock x:Name="PomodoroPillCountText"
+                                                           Text=" · 0/4"
+                                                           FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextMuted}"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                            <Button x:Name="PomodoroPillPlayBtn"
+                                    Grid.Column="1"
+                                    Content="▶"
+                                    Style="{StaticResource MiniActionButtonStyle}"
+                                    Padding="8,3"
+                                    ToolTip="Bắt đầu / Tạm dừng Pomodoro"
+                                    Click="OnPomodoroStartPauseClick" />
+                        </Grid>
+                    </Border>
+
+                    <Popup x:Name="PomodoroPopup"
+                           Placement="Right"
+                           PlacementTarget="{Binding ElementName=PomodoroPillBorder}"
+                           HorizontalOffset="10"
+                           VerticalOffset="-160"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           PopupAnimation="Fade">
+                        <Border x:Name="PomodoroPopupCard"
+                                Width="324"
+                                Background="{DynamicResource BgCard}"
+                                BorderBrush="{DynamicResource BorderDivider}"
+                                BorderThickness="0.75"
+                                CornerRadius="16"
+                                Padding="16"
+                                Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="⏱ Pomodoro &amp; Mục tiêu"
+                                               FontSize="13.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               VerticalAlignment="Center" />
+                                    <Border Background="{DynamicResource AccentSoftBg}"
+                                            CornerRadius="7"
+                                            Padding="7,2"
+                                            HorizontalAlignment="Right">
+                                        <TextBlock x:Name="PomodoroModeBadgeText"
+                                                   Text="Tập trung"
+                                                   FontSize="10.5" FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentSoftFg}" />
+                                    </Border>
+                                </Grid>
+
+                                <TextBlock x:Name="PomodoroClockLargeText"
+                                           Text="25:00"
+                                           FontSize="36" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,2,0,10" />
+
+                                <UniformGrid Columns="4" Margin="0,0,0,10">
+                                    <Button Content="25p" Tag="focus:25" Style="{StaticResource MiniActionButtonStyle}" FontSize="11.5" Padding="6,6" Margin="0,0,3,0" Click="OnPomodoroPresetClick" />
+                                    <Button Content="50p" Tag="focus:50" Style="{StaticResource MiniActionButtonStyle}" FontSize="11.5" Padding="6,6" Margin="1,0,2,0" Click="OnPomodoroPresetClick" />
+                                    <Button Content="Nghỉ 5p" Tag="short:5" Style="{StaticResource MiniActionButtonStyle}" FontSize="11.5" Padding="6,6" Margin="2,0,1,0" Click="OnPomodoroPresetClick" />
+                                    <Button Content="Nghỉ 15p" Tag="long:15" Style="{StaticResource MiniActionButtonStyle}" FontSize="11.5" Padding="6,6" Margin="3,0,0,0" Click="OnPomodoroPresetClick" />
+                                </UniformGrid>
+
+                                <UniformGrid Columns="2" Margin="0,0,0,12">
+                                    <Button x:Name="PomodoroStartBtn"
+                                            Content="▶ Bắt đầu"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Margin="0,0,5,0"
+                                            Click="OnPomodoroStartPauseClick" />
+                                    <Button Content="↺ Đặt lại"
+                                            Style="{StaticResource GhostButtonStyle}"
+                                            Margin="5,0,0,0"
+                                            Click="OnPomodoroResetClick" />
+                                </UniformGrid>
+
+                                <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="0,0,0,10" />
+
+                                <Grid>
+                                    <TextBlock Text="Phiên Pomodoro hôm nay" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock x:Name="PomodoroGoalText" Text="0 / 4" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <ProgressBar x:Name="PomodoroGoalBar" Style="{StaticResource ModernProgressBarStyle}" Minimum="0" Maximum="4" Value="0" Height="5" Margin="0,4,0,10" />
+
+                                <Grid>
+                                    <TextBlock Text="Lượt ôn tập hôm nay" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock x:Name="ReviewGoalText" Text="0 / 30" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource SuccessFg}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <ProgressBar x:Name="ReviewGoalBar" Style="{StaticResource ModernProgressBarStyle}" Minimum="0" Maximum="30" Value="0" Height="5" Margin="0,4,0,10" />
+
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Phiên/ngày" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Lượt ôn/ngày" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                                    <TextBox x:Name="PomodoroGoalInputBox" Grid.Row="1" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Height="32" Padding="6,0" FontSize="12" TextAlignment="Center" VerticalContentAlignment="Center" ToolTip="Mục tiêu số phiên Pomodoro/ngày" />
+                                    <TextBox x:Name="ReviewGoalInputBox" Grid.Row="1" Grid.Column="2" Style="{StaticResource ModernTextBoxStyle}" Height="32" Padding="6,0" FontSize="12" TextAlignment="Center" VerticalContentAlignment="Center" ToolTip="Mục tiêu số lượt ôn tập/ngày" />
+                                    <Button Grid.Row="1" Grid.Column="4" Content="Lưu" Style="{StaticResource MiniActionButtonStyle}" Height="32" Padding="12,0" Click="OnSavePomodoroGoalsClick" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+
                     <Border x:Name="StreakCardBorder"
                             Background="{DynamicResource BgSubCard}"
                             BorderBrush="{DynamicResource BorderDivider}"
@@ -348,12 +502,12 @@
                     <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
                         <Grid>
                             <StackPanel>
-                                <TextBlock Text="CHƯA NHỚ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock x:Name="StatForgottenText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource DangerFg}" Margin="0,2,0,0" />
-                                <TextBlock Text="Ưu tiên học lại sau 10p" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="CHƯA HỌC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock x:Name="StatForgottenText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0" />
+                                <TextBlock Text="Thẻ mới chưa ôn lần nào" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
-                            <Border Background="{DynamicResource DangerBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                <TextBlock Text="🔴" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource BgGhost}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock Text="🆕" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
                     </Border>
@@ -361,9 +515,22 @@
                     <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
                         <Grid>
                             <StackPanel>
-                                <TextBlock Text="ĐẾN HẠN ÔN LẠI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock Text="ĐANG HỌC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock x:Name="StatTotalText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource InfoFg}" Margin="0,2,0,0" />
+                                <TextBlock Text="Đã đúng 1–2 lần (&lt; 7 ngày)" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                            <Border Background="{DynamicResource InfoBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock Text="📖" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="CẦN ÔN LẠI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
                                 <TextBlock x:Name="StatDueText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource WarningFg}" Margin="0,2,0,0" />
-                                <TextBlock Text="Từ đã nhớ tới lịch ôn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="Trả lời sai hoặc tới lịch ôn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
                             <Border Background="{DynamicResource WarningBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
                                 <TextBlock Text="⏰" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -371,28 +538,15 @@
                         </Grid>
                     </Border>
 
-                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Effect="{StaticResource CardShadow}">
                         <Grid>
                             <StackPanel>
                                 <TextBlock Text="ĐÃ THUỘC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
                                 <TextBlock x:Name="StatMasteredText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" Margin="0,2,0,0" />
-                                <TextBlock Text="Chu kỳ nhớ ≥ 7 ngày" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="Vững chắc (chu kỳ ≥ 7 ngày)" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
                             <Border Background="{DynamicResource AccentSoftBg}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
                                 <TextBlock Text="🏆" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </Border>
-
-                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Effect="{StaticResource CardShadow}">
-                        <Grid>
-                            <StackPanel>
-                                <TextBlock Text="TỔNG THẺ / HÔM NAY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock x:Name="StatTotalText" Text="0 / 0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0" />
-                                <TextBlock Text="Tổng kho từ vựng &amp; lượt ôn" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
-                            </StackPanel>
-                            <Border Background="{DynamicResource BgGhost}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                <TextBlock Text="📚" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
                     </Border>
@@ -512,6 +666,7 @@
 
             <!-- 2. IMPORT AI VIEW -->
             <views:ImportAiView x:Name="ImportView" Visibility="Collapsed" />
+            <views:ExerciseSolverView x:Name="SolverView" Visibility="Collapsed" />
 
             <!-- 2.5 WRITING PRACTICE VIEW -->
             <views:WritingPracticeView x:Name="WritingView" Visibility="Collapsed" />
@@ -1090,144 +1245,6 @@
                 </StackPanel>
                 </ScrollViewer>
             </Border>
-        </Grid>
-
-        <!-- FLOATING POMODORO FOCUS PILL & POPUP -->
-        <Grid Grid.Column="1"
-              Panel.ZIndex="18"
-              HorizontalAlignment="Right"
-              VerticalAlignment="Bottom"
-              Margin="0,0,22,18">
-            <StackPanel HorizontalAlignment="Right">
-                <Border x:Name="PomodoroPopupCard"
-                        Visibility="Collapsed"
-                        Width="290"
-                        Background="{DynamicResource BgCard}"
-                        BorderBrush="{DynamicResource BorderDivider}"
-                        BorderThickness="0.75"
-                        CornerRadius="16"
-                        Padding="16"
-                        Margin="0,0,0,10"
-                        Effect="{StaticResource CardShadow}">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,8">
-                            <TextBlock Text="🍅 Pomodoro &amp; Mục tiêu"
-                                       FontSize="13.5" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource AccentSoftBg}"
-                                    CornerRadius="7"
-                                    Padding="7,2"
-                                    HorizontalAlignment="Right">
-                                <TextBlock x:Name="PomodoroModeBadgeText"
-                                           Text="Tập trung"
-                                           FontSize="10.5" FontWeight="Bold"
-                                           Foreground="{DynamicResource AccentSoftFg}" />
-                            </Border>
-                        </Grid>
-
-                        <TextBlock x:Name="PomodoroClockLargeText"
-                                   Text="25:00"
-                                   FontSize="36" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextPrimary}"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,2,0,10" />
-
-                        <!-- Mode Presets -->
-                        <UniformGrid Columns="4" Margin="0,0,0,10">
-                            <Button Content="25p" Tag="focus:25" Style="{StaticResource MiniActionButtonStyle}" Margin="0,0,3,0" Click="OnPomodoroPresetClick" />
-                            <Button Content="50p" Tag="focus:50" Style="{StaticResource MiniActionButtonStyle}" Margin="1,0,2,0" Click="OnPomodoroPresetClick" />
-                            <Button Content="Nghỉ 5p" Tag="short:5" Style="{StaticResource MiniActionButtonStyle}" Margin="2,0,1,0" Click="OnPomodoroPresetClick" />
-                            <Button Content="Nghỉ 15p" Tag="long:15" Style="{StaticResource MiniActionButtonStyle}" Margin="3,0,0,0" Click="OnPomodoroPresetClick" />
-                        </UniformGrid>
-
-                        <!-- Start / Reset Controls -->
-                        <UniformGrid Columns="2" Margin="0,0,0,12">
-                            <Button x:Name="PomodoroStartBtn"
-                                    Content="▶ Bắt đầu"
-                                    Style="{StaticResource PrimaryButtonStyle}"
-                                    Margin="0,0,5,0"
-                                    Click="OnPomodoroStartPauseClick" />
-                            <Button Content="↺ Đặt lại"
-                                    Style="{StaticResource GhostButtonStyle}"
-                                    Margin="5,0,0,0"
-                                    Click="OnPomodoroResetClick" />
-                        </UniformGrid>
-
-                        <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="0,0,0,10" />
-
-                        <!-- Daily Goals -->
-                        <Grid>
-                            <TextBlock Text="Phiên Pomodoro hôm nay" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock x:Name="PomodoroGoalText" Text="0 / 4" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource AccentSoftFg}" HorizontalAlignment="Right" />
-                        </Grid>
-                        <ProgressBar x:Name="PomodoroGoalBar" Style="{StaticResource ModernProgressBarStyle}" Minimum="0" Maximum="4" Value="0" Height="5" Margin="0,4,0,10" />
-
-                        <Grid>
-                            <TextBlock Text="Lượt ôn tập hôm nay" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock x:Name="ReviewGoalText" Text="0 / 30" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource SuccessFg}" HorizontalAlignment="Right" />
-                        </Grid>
-                        <ProgressBar x:Name="ReviewGoalBar" Style="{StaticResource ModernProgressBarStyle}" Minimum="0" Maximum="30" Value="0" Height="5" Margin="0,4,0,10" />
-
-                        <!-- Quick Goal Edit -->
-                        <Grid Margin="0,2,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="PomodoroGoalInputBox" Grid.Column="0" Style="{StaticResource ModernTextBoxStyle}" Height="28" Padding="6,2" FontSize="11.5" ToolTip="Mục tiêu số phiên Pomodoro/ngày" />
-                            <TextBox x:Name="ReviewGoalInputBox" Grid.Column="2" Style="{StaticResource ModernTextBoxStyle}" Height="28" Padding="6,2" FontSize="11.5" ToolTip="Mục tiêu số lượt ôn tập/ngày" />
-                            <Button Grid.Column="4" Content="Lưu" Style="{StaticResource MiniActionButtonStyle}" Height="28" Padding="10,0" Click="OnSavePomodoroGoalsClick" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- Compact Pill -->
-                <Border Background="{DynamicResource BgCard}"
-                        BorderBrush="{DynamicResource BorderDivider}"
-                        BorderThickness="1"
-                        CornerRadius="20"
-                        Padding="6,5"
-                        HorizontalAlignment="Right"
-                        Effect="{StaticResource CardShadow}">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="PomodoroPillToggleBtn"
-                                Cursor="Hand"
-                                Click="OnTogglePomodoroPopupClick"
-                                ToolTip="Mở bảng Pomodoro &amp; Mục tiêu ngày">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="Transparent" Padding="8,2,8,2">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="🍅" FontSize="13.5" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="PomodoroPillTimeText"
-                                                       Text="25:00"
-                                                       FontSize="12.5" FontWeight="Bold"
-                                                       Foreground="{DynamicResource TextPrimary}"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock x:Name="PomodoroPillCountText"
-                                                       Text=" · 0/4"
-                                                       FontSize="11.5" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextMuted}"
-                                                       VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Border>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
-                        <Button x:Name="PomodoroPillPlayBtn"
-                                Content="▶"
-                                Style="{StaticResource MiniActionButtonStyle}"
-                                Padding="8,3"
-                                Margin="2,0,0,0"
-                                ToolTip="Bắt đầu / Tạm dừng Pomodoro"
-                                Click="OnPomodoroStartPauseClick" />
-                    </StackPanel>
-                </Border>
-            </StackPanel>
         </Grid>
 
         <!-- FIRST-TIME ONBOARDING OVERLAY -->

@@ -250,11 +250,13 @@ public sealed class GeminiParserService
         {
             sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana/Romaji","m":"Nghĩa VI ngắn","ej":"Ví dụ JP (chỉ lấy nếu nguồn có)","ev":"Nghĩa ví dụ","n":"Ghi chú ngắn (nếu có)"}]}""");
             sb.AppendLine("Quy tắc: bỏ qua k nếu là từ vựng (V); không tự bịa ej/ev/n khi nguồn không có.");
+            sb.AppendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji (có chữ Kanji lớn đứng riêng + âm On/Kun + từ ghép), BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (t=chữ Kanji đơn, r=cả âm On/Kun nếu có VD 'チュウ / と.める', m=âm Hán Việt + nghĩa chính, n='Kanji đơn'), VÀ trích xuất tất cả từ ghép đi kèm.");
         }
         else
         {
             sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana","m":"Nghĩa VI rõ ràng","ej":"1 câu ví dụ JP tự nhiên (nếu nguồn chưa có hãy tạo câu ngắn)","ev":"Nghĩa VI câu ví dụ","n":"Âm Hán Việt / ghi chú ngữ pháp ngắn"}]}""");
             sb.AppendLine("Quy tắc: bỏ qua k nếu là từ vựng (V); nếu bảng chữ cái dài (>25 mục) không cần tạo ví dụ ej/ev.");
+            sb.AppendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (kèm cả âm On/Kun trong r, âm Hán Việt + nghĩa trong m) VÀ tất cả các từ ghép đi kèm.");
         }
 
         if (!string.IsNullOrWhiteSpace(rawText))
@@ -356,6 +358,92 @@ public sealed class GeminiParserService
 
             if (string.IsNullOrWhiteSpace(text))
                 return (false, string.Empty, "AI không trích xuất được nội dung từ ảnh.", usage);
+
+            return (true, text.Trim(), null, usage);
+        }
+        catch (Exception ex)
+        {
+            return (false, string.Empty, $"Lỗi đọc kết quả Gemini API: {ex.Message}", null);
+        }
+    }
+
+    public async Task<(bool Success, string Solution, string? ErrorMessage, AiTokenUsage? Usage)> SolveExerciseAsync(
+        string apiKey,
+        string model,
+        string? rawText,
+        IReadOnlyList<(byte[] Bytes, string MimeType)>? images = null,
+        string? focusMode = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return (false, string.Empty, "Chưa có Gemini API Key. Vui lòng liên hệ Admin để cấu hình trên hệ thống.", null);
+
+        bool hasText = !string.IsNullOrWhiteSpace(rawText);
+        bool hasImages = images is { Count: > 0 };
+        if (!hasText && !hasImages)
+            return (false, string.Empty, "Vui lòng dán/nhập đề bài hoặc đính kèm ít nhất 1 ảnh bài tập.", null);
+
+        string focusLine = string.IsNullOrWhiteSpace(focusMode)
+            ? string.Empty
+            : $"Trọng tâm giải: {focusMode}.";
+
+        string prompt = $"""
+            Giải bài tập tiếng Nhật từ ảnh/văn bản bằng tiếng Việt.
+            {focusLine}
+            QUY TẮC BẮT BUỘC:
+            - KHÔNG chào hỏi, KHÔNG mở bài/kết bài. Vào thẳng câu 1.
+            - Trình bày CỰC KỲ NGẮN GỌN, đi thẳng vào trọng tâm (KHÔNG dùng markdown ** hay ### hay bảng).
+            - Đúng mẫu sau cho mỗi câu:
+              Câu 1:
+              - Đề: (chép nguyên câu đề bài)
+              - Dịch: (dịch nghĩa tiếng Việt ngắn)
+              - Đáp án: (ghi rõ đáp án đúng)
+              - Giải thích: (tối đa 1–2 câu súc tích; nếu trắc nghiệm nêu nhanh vì sao đáp án kia sai)
+            - Cuối bài thêm mục ngắn:
+              📌 Cần nhớ:
+              - từ (hiragana) - nghĩa ngắn
+            """;
+
+        var parts = new List<object> { new { text = prompt } };
+        if (hasText)
+            parts.Add(new { text = $"Nội dung đề bài:\n{rawText!.Trim()}" });
+
+        if (hasImages)
+        {
+            foreach (var img in images!)
+            {
+                if (img.Bytes is { Length: > 0 })
+                {
+                    parts.Add(new
+                    {
+                        inline_data = new
+                        {
+                            mime_type = string.IsNullOrWhiteSpace(img.MimeType) ? "image/png" : img.MimeType,
+                            data = Convert.ToBase64String(img.Bytes)
+                        }
+                    });
+                }
+            }
+        }
+
+        var (ok, responseText, error) = await SendGenerateContentWithFallbackAsync(
+            apiKey, model, parts, 0.2, null, ct);
+        if (!ok)
+            return (false, string.Empty, error, null);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(responseText);
+            var usage = ExtractUsageMetadata(doc);
+            string? text = doc.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
+
+            if (string.IsNullOrWhiteSpace(text))
+                return (false, string.Empty, "AI không trả về lời giải cho bài tập này.", usage);
 
             return (true, text.Trim(), null, usage);
         }

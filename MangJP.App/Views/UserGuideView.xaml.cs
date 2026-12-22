@@ -222,21 +222,22 @@ public partial class UserGuideView : UserControl
     [
         new(
             "overview",
-            "1. Tổng quan",
-            "🚀 1. Tổng quan & Bắt đầu nhanh",
+            "1. Bắt đầu nhanh",
+            "🚀 1. Bắt đầu nhanh & Giao diện chính",
             "Làm quen với giao diện, tài khoản Măng Ecosystem, chế độ Khách và thanh trạng thái bên trái.",
             "Settings",
             "Mở Cài đặt →",
             [
                 new("Đăng nhập, Đăng ký & Chế độ Khách", [
-                    "Mặc định khi mới cài đặt, phần mềm để trống API Key và chuỗi kết nối CSDL để đảm bảo bảo mật riêng tư. Bạn có thể cấu hình nhanh ở cửa sổ Onboarding ban đầu hoặc xem mục 11 bên dưới.",
-                    "Đăng nhập hoặc Tạo tài khoản mới ngay lần đầu mở app (có nút con mắt ẩn/hiện mật khẩu và chức năng Quên mật khẩu nhận OTP qua email).",
-                    "Tài khoản đã đăng nhập tự động phân tách dữ liệu riêng theo từng người dùng và đồng bộ trực tuyến (sau khi đã điền MongoDB Connection String).",
-                    "Nếu chọn 'Tiếp tục với tư cách khách': dữ liệu lưu hoàn toàn trên máy này, dùng ngay mà không cần kết nối MongoDB."
+                    "Ứng dụng tự động kết nối sẵn Server Cơ sở dữ liệu mặc định và đồng bộ cấu hình Gemini AI do Quản trị viên (Admin) thiết lập tập trung.",
+                    "Đăng nhập hoặc Tạo tài khoản mới ngay lần đầu mở app (có nút con mắt ẩn/hiện mật khẩu). Nếu quên mật khẩu, bấm 'Quên mật khẩu?' để liên hệ Admin cấp lại.",
+                    "Tài khoản đã đăng nhập tự động phân tách dữ liệu riêng theo từng người dùng và đồng bộ trực tuyến lên Server Cơ sở dữ liệu.",
+                    "Nếu chọn 'Tiếp tục với tư cách khách': dữ liệu lưu cục bộ trên máy này, dùng ngay mà không cần tài khoản."
                 ]),
-                new("Thanh bên (Sidebar) & Hai thẻ theo dõi", [
+                new("Thanh bên (Sidebar), Pomodoro & Thẻ theo dõi", [
                     "Bấm nút ☰ ở góc trên bên trái để thu gọn hoặc mở rộng thanh bên cho thoáng màn hình học.",
-                    "Nhãn trạng thái dưới logo cho biết đang lưu trên máy, Đã lưu trực tuyến hay Chưa đồng bộ trực tuyến (có thể bấm trực tiếp để đồng bộ ngay).",
+                    "Nhãn trạng thái dưới logo cho biết đang lưu trên máy hay Đã lưu trực tuyến (có thể bấm trực tiếp để đồng bộ ngay).",
+                    "Thanh '⏱ Pomodoro & Mục tiêu ngày': bấm ▶ để bắt đầu ngay hoặc bấm vào đồng hồ để mở popup chọn 25p / 50p / Nghỉ 5p / Nghỉ 15p và đặt mục tiêu số phiên Pomodoro, số lượt ôn tập mỗi ngày.",
                     "Thẻ '🔥 Chuỗi học tập': đếm số ngày học liên tục và số lượt ôn hôm nay.",
                     "Thẻ '✨ Mức dùng AI': thống kê số lượt gọi AI và mức dùng thực tế trong ngày và tổng cộng."
                 ], "App chạy ngầm dưới khay hệ thống khi bấm đóng cửa sổ (X); nhấp đúp biểu tượng MăngJP ở khay để mở lại hoặc chuột phải chọn 'Thoát hẳn'.")
@@ -244,7 +245,7 @@ public partial class UserGuideView : UserControl
 
         new(
             "dashboard",
-            "2. Tổng quan",
+            "2. Tổng quan học tập",
             "📊 2. Tổng quan học tập",
             "Theo dõi tiến độ tổng thể, khối lượng thẻ sắp đến hạn và các từ hay quên nhất.",
             "Dashboard",
@@ -293,14 +294,15 @@ public partial class UserGuideView : UserControl
             "Library",
             "Mở Thư viện →",
             [
-                new("Lọc, Tìm kiếm & Phân loại bộ thẻ", [
+                new("4 thẻ trạng thái học & Bộ lọc bộ thẻ", [
+                    "4 thẻ trạng thái rõ ràng ngay đầu trang: 🆕 Chưa học (thẻ mới), 📖 Đang học (đã đúng 1–2 lần, < 7 ngày), ⏰ Cần ôn lại (trả lời sai hoặc tới lịch ôn), 🏆 Đã thuộc (chu kỳ nhớ >= 7 ngày).",
+                    "Mỗi bộ thẻ hiển thị ngày tạo, số thẻ, số thẻ đã thuộc và dòng '🕒 Lần ôn gần nhất' để biết bộ nào cần ưu tiên ôn.",
                     "Ô tìm từ vựng phía trên hỗ trợ tiếng Nhật, Kana và tiếng Việt không dấu (VD: gõ 'loi hua' sẽ ra 'lời hứa').",
-                    "Kết hợp chip trạng thái (Tất cả, Chưa nhớ, Đến hạn, Mới, Đã thuộc) cùng bộ lọc bộ thẻ theo Tên, Loại (Từ vựng / Ngữ pháp / Kanji / Khác) và Tuần tạo.",
-                    "Bấm '+ Bộ mới' để tạo bộ thẻ mới kèm chọn loại bộ thẻ; bấm '✏ Sửa', '🗑 Xóa' hoặc '🔀 Gộp' ngay trên từng bộ thẻ."
+                    "Bấm '+ Bộ mới' để tạo bộ thẻ mới kèm chọn loại bộ thẻ (Từ vựng / Ngữ pháp / Kanji / Khác); bấm '✏ Sửa', '🗑 Xóa' hoặc '🔀 Gộp' ngay trên từng bộ thẻ."
                 ]),
-                new("Quản lý thẻ chi tiết trong bộ", [
+                new("Quản lý thẻ & Phân tích Kanji", [
                     "Bấm '+ Thêm thẻ' ở góc trên bảng chi tiết bên phải để thêm thủ công từng thẻ mới vào bộ đang chọn.",
-                    "Trên từng thẻ có các nút nhanh: 🔊 Phát âm, 📖 Tra từ điển Nhật - Việt, 📦 Di chuyển/Sao chép sang bộ khác, ✏ Sửa thẻ, ✕ Xóa thẻ (hoặc chuột phải vào dòng thẻ để mở menu nhanh).",
+                    "Trên từng thẻ có các nút nhanh: 🔊 Phát âm, 漢 Phân tích Kanji (bộ thủ, âm On/Kun, Hán Việt, mẹo nhớ, từ ghép + lưu cache DB), ✏ Sửa thẻ, ✕ Xóa thẻ (hoặc chuột phải vào dòng thẻ để tra từ điển / di chuyển / sao chép).",
                     "Các thao tác tạo mới/chỉnh sửa trong modal đều có thanh progress bar chạy ngay trong modal tới khi lưu & đồng bộ xong."
                 ])
             ]),
@@ -314,18 +316,19 @@ public partial class UserGuideView : UserControl
             "Mở Ôn tập →",
             [
                 new("Lịch ôn thông minh & Chọn bộ ôn", [
-                    "Màn Ôn tập thông minh cho phép tìm kiếm không dấu, lọc theo Loại bộ thẻ / Trạng thái (Cần ôn, Có từ chưa nhớ, Đã xong) / Tuần tạo và sắp xếp theo nhiều tiêu chí.",
-                    "Bấm '⚡ Ôn tất cả từ đến hạn' để học gộp toàn bộ thẻ quên/đến hạn, hoặc chọn 'Ôn đến hạn' / 'Ôn cả bộ' trên từng bộ thẻ, hoặc '🎯 Ôn 15 từ yếu'.",
-                    "Mức đánh giá ở Flashcard: 1 · Quên (ôn lại sau 10 phút), 2 · Khó (giãn ngắn), 3 · Nhớ (1 → 3 → ... ngày), 4 · Rất dễ (chu kỳ dài hơn, >= 7 ngày chuyển thành Đã thuộc)."
+                    "Màn Ôn tập thông minh cho phép tìm kiếm không dấu, lọc theo Loại bộ thẻ / Trạng thái / Tuần tạo, xem '🕒 Lần ôn gần nhất' trên từng bộ thẻ và sắp xếp theo nhiều tiêu chí.",
+                    "Bấm '⚡ Ôn tất cả từ đến hạn', '🎯 Ôn từ yếu' (hiển thị đúng số lượng từ yếu thực tế) hoặc chọn 'Ôn đến hạn' / 'Ôn cả bộ' trên từng bộ thẻ.",
+                    "Mức đánh giá SRS (tính chung cho cả Flashcard và Trắc nghiệm / Nghe hiểu / Điền từ): Quên/Sai (ôn lại sau 10 phút), Đúng lần 1–2 (Đang học: 1 → 3 ngày), Đúng >= 3 lần hoặc chu kỳ >= 7 ngày (Đã thuộc)."
                 ]),
-                new("6 chế độ học & Ý nghĩa màu ô vuông", [
+                new("6 chế độ học, Lưu phiên & Ý nghĩa màu ô vuông", [
+                    "Hệ thống tự lưu phiên làm bài riêng cho từng chế độ: chuyển qua lại giữa Trắc nghiệm ↔ Nghe hiểu ↔ Điền từ ↔ Kết hợp ↔ Flashcard hoặc sang Tổng quan vẫn giữ nguyên kết quả và vị trí đang làm.",
                     "🃏 Flashcard: bấm thẻ hoặc Space để lật, phím R để ẩn/hiện cách đọc Kana, phím ← / → để chuyển thẻ không cần chấm, phím 1–4 để chấm điểm SRS.",
-                    "🔘 Trắc nghiệm: chọn 1 trong 4 nghĩa bằng chuột hoặc phím 1–4; trả lời đúng tự chuyển câu sau 2 giây.",
-                    "🎧 Nghe hiểu: tự phát âm tiếng Nhật và ẩn chữ, bấm Space để nghe lại hoặc bấm '👁 Hiện chữ gợi ý' nếu cần hỗ trợ.",
+                    "🔘 Trắc nghiệm: chọn 1 trong 4 nghĩa bằng chuột hoặc phím 1–4 (câu hỏi giữa card, 4 ô đáp án dàn ngang phía dưới); trả lời đúng tự chuyển câu sau 1 giây.",
+                    "🎧 Nghe hiểu: tự động phát âm tiếng Nhật chuẩn qua bộ phát Windows mượt mà (ưu tiên Kana thật), bấm Space để nghe lại hoặc bấm '👁 Hiện chữ gợi ý'.",
                     "✍ Điền từ: gõ đáp án bằng Kanji hoặc Hiragana/Katakana, hỗ trợ nút Gợi ý chữ đầu.",
                     "⚡ Kết hợp: yêu cầu vượt qua Bước 1 (Trắc nghiệm) rồi tới Bước 2 (Điền từ) để ghi nhớ sâu.",
-                    "🎮 Ghép thẻ: ghép nhanh 6 cặp Nhật – Việt tính giờ và lưu kỷ lục theo từng bộ.",
-                    "Quy ước màu dãy ô số câu phía trên: ô Xanh = đã trả lời đúng/nhớ, ô Đỏ = trả lời sai/quên, ô có viền nổi bật = câu đang chọn hiện tại."
+                    "🎮 Ghép thẻ: ghép nhanh 6 cặp Nhật – Việt tính giờ và lưu kỷ lục theo từng bộ (lưu nền không đơ máy).",
+                    "Quy ước màu dãy ô số câu phía trên: ô Xanh = đúng/nhớ, ô Đỏ = sai/quên, ô có viền nổi bật = câu đang chọn hiện tại."
                 ])
             ]),
 
@@ -342,10 +345,11 @@ public partial class UserGuideView : UserControl
                     "Tick 'Tách từ ghép thành từng ký tự đơn' để tự động tách các từ Kanji dài thành từng chữ đơn lẻ dễ luyện viết.",
                     "Bật/tắt '👁 Hiện chữ mờ' để tập tô theo nét chuẩn hoặc tự viết nhớ mặt chữ trên khung ô lưới chữ thập."
                 ]),
-                new("Chấm điểm & Quy ước màu ô chữ", [
+                new("Chấm điểm chặt chẽ & Phân tích Kanji", [
                     "Chọn cỡ nét (Nhỏ / Vừa / Lớn), dùng '↩ Hoàn tác nét' nếu viết nhầm 1 nét hoặc '🧹 Xóa bảng' để viết lại.",
-                    "Bấm '✓ Chấm điểm' để hệ thống so khớp hình vẽ với chữ mẫu và chấm điểm %.",
-                    "Ô chữ đạt >= 70% chuyển sang màu Xanh; dưới 70% chuyển sang màu Đỏ; ô đang chọn luôn có viền dày nổi bật để dễ phân biệt."
+                    "Bấm '✓ Chấm điểm' để so khớp hình vẽ với chữ mẫu (có phạt điểm mạnh nếu tô kín ô hoặc vẽ quá ít nét).",
+                    "Ô chữ đạt >= 70% chuyển sang màu Xanh; dưới 70% chuyển sang màu Đỏ; ô đang chọn luôn có viền dày nổi bật.",
+                    "Với chữ Kanji, bấm nút '🔍 Phân tích' ngay cạnh nút phát âm để xem Hán Việt, âm On/Kun, bộ thủ, mẹo nhớ và từ ghép (được lưu cache trong DB để lần sau mở tức thì)."
                 ])
             ]),
 
@@ -362,7 +366,8 @@ public partial class UserGuideView : UserControl
                     "Ảnh kích thước lớn chụp từ điện thoại được tự động thu gọn thông minh trước khi gửi để tăng tốc độ và nhẹ dung lượng.",
                     "Check '⚡ Chế độ tiết kiệm' (khuyên dùng cho bản miễn phí): AI chỉ trích Từ + Cách đọc + Nghĩa gọn nhẹ, không tự tạo thêm ví dụ thừa; bỏ check nếu muốn AI tạo thêm câu ví dụ & ghi chú."
                 ]),
-                new("Kiểm tra trùng, Chuyển đổi Kana/Kanji & Lưu bộ", [
+                new("Kiểm tra trùng, Trích xuất Kanji đơn & Lưu bộ", [
+                    "Khi quét bài học Kanji, AI tự động trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH (kèm đầy đủ âm On/Kun và âm Hán Việt) cùng tất cả các từ ghép đi kèm.",
                     "Sau khi AI trả về kết quả, thanh trạng thái hiển thị số mục mới, mức điểm AI đã dùng và tự động tô vàng các từ đã tồn tại trong thư viện (ghi rõ tên bộ chứa từ trùng).",
                     "Hỗ trợ tách nhanh (Không cần AI) theo định dạng 'Từ - Cách đọc - Nghĩa', và bộ nút chuyển đổi nhanh sang Hiragana / Katakana / Kanji.",
                     "Chọn '➕ Tạo bộ từ mới' (kèm phân loại Từ vựng / Ngữ pháp / Kanji / Khác) hoặc chọn bộ thẻ có sẵn để thêm tiếp."
@@ -370,24 +375,40 @@ public partial class UserGuideView : UserControl
             ]),
 
         new(
+            "solver",
+            "8. Giải bài tập AI",
+            "🧠 8. Giải bài tập tiếng Nhật bằng AI",
+            "Dán ảnh chụp đề bài hoặc copy nội dung câu hỏi để AI giải đáp chi tiết từng câu.",
+            "Solver",
+            "Mở Giải bài tập →",
+            [
+                new("Cách nhập đề bài & Giải chi tiết", [
+                    "Dán ảnh trực tiếp bằng Ctrl+V (hỗ trợ nhiều ảnh cùng lúc), bấm '🖼 Chọn ảnh' hoặc dán/gõ văn bản đề bài vào ô nhập.",
+                    "Chọn trọng tâm dạng bài (Trắc nghiệm & Ngữ pháp, Kanji & Từ vựng, Đọc hiểu & Dịch câu, Sắp xếp câu / Điền trợ từ) để AI giải sát ý hơn.",
+                    "Bấm '✨ Giải bài bằng AI': hệ thống trả về đáp án đúng, giải thích vì sao đúng/sai, dịch nghĩa câu hỏi và mục 'Từ vựng & Ngữ pháp cần nhớ' cuối bài.",
+                    "Hỗ trợ nút '⏹ Hủy' khi đang chạy, '📋 Sao chép' toàn bộ lời giải hoặc bôi đen sao chép từng đoạn."
+                ])
+            ]),
+
+        new(
             "dictionary",
-            "8. Từ điển",
-            "📖 8. Từ điển Nhật - Việt",
-            "Tra nghĩa từ vựng trực tuyến (Nhật - Anh - Việt) và lưu thẳng vào bộ thẻ.",
+            "9. Từ điển",
+            "📖 9. Từ điển Nhật - Việt",
+            "Tra nghĩa từ vựng trực tuyến (Nhật - Anh - Việt), phân tích Kanji và lưu thẳng vào bộ thẻ.",
             "Dictionary",
             "Mở Từ điển →",
             [
-                new("Tra cứu nhanh & Lưu vào bộ thẻ", [
+                new("Tra cứu nhanh, Phân tích Kanji & Lưu vào bộ thẻ", [
                     "Nhập từ tiếng Nhật, Kana hoặc Romaji rồi bấm Tra từ (lấy tối đa 4 kết quả chính xác nhất để phản hồi nhanh).",
-                    "Có thể gọi tra trực tiếp bằng nút 📖 trên thẻ ở Thư viện hoặc chuột phải từ màn Ghi chép bài học.",
+                    "Với các từ chứa Kanji, bấm nút '🔍 Kanji' ngay trên dòng kết quả để xem bộ thủ, âm On/Kun, mẹo nhớ và từ ghép.",
                     "Hệ thống kiểm tra trùng sẵn với toàn bộ kho từ vựng trước khi lưu; bạn có thể chọn bộ thẻ đích bất kỳ hoặc tạo bộ mới ngay tại đây."
                 ])
             ]),
 
         new(
             "calendar",
-            "9. Lịch học",
-            "📅 9. Lịch học, Google Calendar & Nhắc nhở",
+            "10. Lịch học",
+            "📅 10. Lịch học, Google Calendar & Nhắc nhở",
             "Lên kế hoạch buổi học theo tháng, đồng bộ Google Calendar và nhận thông báo Windows.",
             "Calendar",
             "Mở Lịch học →",
@@ -401,8 +422,8 @@ public partial class UserGuideView : UserControl
 
         new(
             "portability",
-            "10. Nhập/Xuất & Cài đặt",
-            "📦 10. Nhập/Xuất dữ liệu, Cloud & Phím tắt",
+            "11. Nhập/Xuất & Phím tắt",
+            "📦 11. Nhập/Xuất dữ liệu, Cloud & Phím tắt",
             "Sao lưu/chia sẻ dữ liệu sang Excel, Anki và tổng hợp phím tắt thao tác nhanh.",
             "Portability",
             "Mở Nhập / Xuất →",
@@ -418,7 +439,7 @@ public partial class UserGuideView : UserControl
                     "Cấu hình Gemini API và thông số Server được Quản trị viên (Admin) quản lý tập trung; tài khoản người dùng tự động đồng bộ khi đăng nhập."
                 ]),
                 new("Tổng hợp phím tắt nhanh", [
-                    "Ctrl + V (tại Nhập AI): Dán ảnh chụp màn hình vào danh sách phân tích.",
+                    "Ctrl + V (tại Nhập AI / Giải bài tập AI): Dán ảnh chụp màn hình vào danh sách phân tích.",
                     "Ctrl + Shift + V (tại Ghi chép bài học): Dùng AI trích xuất nội dung ảnh và chèn vào vị trí con trỏ.",
                     "Ctrl + S (tại Ghi chép bài học): Lưu ghi chép hiện tại.",
                     "Space (Flashcard / Nghe hiểu): Lật thẻ / Nghe lại phát âm.",
@@ -430,8 +451,8 @@ public partial class UserGuideView : UserControl
 
         new(
             "setup",
-            "11. Server, AI & Tài khoản",
-            "🔑 11. Kết nối Server, AI, Google Calendar & Hỗ trợ tài khoản",
+            "12. Server, AI & Tài khoản",
+            "🔑 12. Kết nối Server, AI, Google Calendar & Hỗ trợ tài khoản",
             "Thông tin về kết nối Server Cơ sở dữ liệu tự động, Trợ lý AI tích hợp sẵn, Google Calendar và cấp lại mật khẩu.",
             "Settings",
             "Mở Cài đặt →",
@@ -443,7 +464,7 @@ public partial class UserGuideView : UserControl
                 ], "Nếu mất mạng hoặc chưa kết nối được server, app vẫn cho phép học trên dữ liệu cục bộ và sẽ báo lỗi kết nối rõ ràng."),
                 new("2. Trợ lý AI Gemini (Tích hợp sẵn · Admin cấu hình)", [
                     "Gemini API Key được Quản trị viên (Admin) cấu hình tập trung trong Server Cơ sở dữ liệu.",
-                    "Mọi tài khoản khi đăng nhập sẽ tự động nhận cấu hình AI từ Server để dùng chức năng Nhập AI (Ảnh / Chữ), Từ điển AI và Trích xuất ảnh trong Ghi chép.",
+                    "Mọi tài khoản khi đăng nhập sẽ tự động nhận cấu hình AI từ Server để dùng Nhập AI (Ảnh / Chữ), Giải bài tập AI, Phân tích Kanji, Từ điển AI và Trích xuất ảnh trong Ghi chép.",
                     "Ngoài ra, bạn vẫn có thể dùng nút '⚡ Tách nhanh (Không cần AI)' cho danh sách dạng 'Từ - Cách đọc - Nghĩa'."
                 ]),
                 new("3. Kết nối Google Calendar (OAuth 2.0 Desktop App)", [

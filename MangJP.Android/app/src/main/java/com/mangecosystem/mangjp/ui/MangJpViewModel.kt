@@ -8,9 +8,13 @@ import com.mangecosystem.mangjp.core.AppSettings
 import com.mangecosystem.mangjp.core.AppThemeMode
 import com.mangecosystem.mangjp.core.AuthService
 import com.mangecosystem.mangjp.core.DatabaseStore
+import com.mangecosystem.mangjp.core.DeckCategory
+import com.mangecosystem.mangjp.core.GeminiParserService
 import com.mangecosystem.mangjp.core.GoogleCalendarService
+import com.mangecosystem.mangjp.core.KanjiAnalysis
 import com.mangecosystem.mangjp.core.LessonNote
 import com.mangecosystem.mangjp.core.MangJpDatabase
+import com.mangecosystem.mangjp.core.MasteryStatus
 import com.mangecosystem.mangjp.core.NotificationHelper
 import com.mangecosystem.mangjp.core.ReviewRating
 import com.mangecosystem.mangjp.core.SpacedRepetitionEngine
@@ -24,16 +28,26 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
-enum class MainTab { Notes, Library, SmartReview, Import, Arena, Calendar, Settings }
-enum class StudyMode { Flashcard, MultipleChoice, Written, Combined, Match }
+enum class MainTab { Dashboard, Notes, Library, SmartReview, Writing, Import, Solver, Dictionary, Arena, Calendar, Guide, Settings }
+enum class StudyMode { Flashcard, MultipleChoice, Listening, Written, Combined, Match }
+
+data class ArenaSessionState(
+    val currentIndex: Int = 0,
+    val correctCount: Int = 0,
+    val totalAttempts: Int = 0,
+    val resultsByIndex: Map<Int, Boolean> = emptyMap(),
+    val isFinished: Boolean = false
+)
 
 data class MangJpUiState(
     val isLoading: Boolean = true,
     val db: MangJpDatabase = MangJpDatabase(),
     val settings: AppSettings = AppSettings(),
-    val currentTab: MainTab = MainTab.Notes,
+    val currentTab: MainTab = MainTab.Dashboard,
     val syncStatus: String = "💾 Cục bộ",
     val selectedDeckId: String? = null,
     val selectedNoteId: String? = null,
@@ -41,14 +55,29 @@ data class MangJpUiState(
     val arenaDeck: StudyDeck? = null,
     val arenaItems: List<StudyItem> = emptyList(),
     val arenaMode: StudyMode = StudyMode.Flashcard,
+    val arenaSessions: Map<String, ArenaSessionState> = emptyMap(),
     val showOnboarding: Boolean = false,
     val showAuthScreen: Boolean = false,
     val isAuthBusy: Boolean = false,
     val authError: String? = null,
     val toastMessage: String? = null,
     val toastIsSuccess: Boolean = true,
-    val prefillImportText: String = ""
-)
+    val prefillImportText: String = "",
+    // Kanji Analysis Dialog
+    val kanjiDialogList: List<String> = emptyList(),
+    val activeKanji: String = "",
+    val kanjiAnalysis: KanjiAnalysis? = null,
+    val kanjiLoading: Boolean = false,
+    val kanjiError: String? = null,
+    val kanjiFromCache: Boolean = false,
+    // Pomodoro Timer
+    val showPomodoroSheet: Boolean = false,
+    val pomodoroMode: String = "focus",
+    val pomodoroRemainingSeconds: Int = 25 * 60,
+    val pomodoroRunning: Boolean = false
+) {
+    val isAdmin: Boolean get() = settings.currentUsername.equals(AppSettings.ADMIN_USERNAME, ignoreCase = true)
+}
 
 class MangJpViewModel(application: Application) : AndroidViewModel(application) {
     private val store = DatabaseStore(application)
@@ -58,6 +87,7 @@ class MangJpViewModel(application: Application) : AndroidViewModel(application) 
 
     private var cloudSyncJob: Job? = null
     private var toastJob: Job? = null
+    private var pomodoroJob: Job? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
@@ -65,6 +95,7 @@ class MangJpViewModel(application: Application) : AndroidViewModel(application) 
         tts = TextToSpeech(application) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.JAPANESE
+                tts?.setSpeechRate(0.88f)
                 ttsReady = true
             }
         }
@@ -74,7 +105,14 @@ class MangJpViewModel(application: Application) : AndroidViewModel(application) 
     private fun loadInitialData() {
         viewModelScope.launch {
             val startAt = System.currentTimeMillis()
-            val settings = withContext(Dispatchers.IO) { store.loadSettings() }
+            val rawSettings = withContext(Dispatchers.IO) { store.loadSettings() }
+            val (syncedAi, settingsAfterAi) = withContext(Dispatchers.IO) { store.syncSystemGeminiConfig(rawSettings) }
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+            val settings = if (settingsAfterAi.pomodoroDate != today) {
+                settingsAfterAi.copy(pomodoroDate = today, pomodoroSessionsToday = 0).also {
+                    withContext(Dispatchers.IO) { store.saveSettings(it) }
+                }
+            } else settingsAfterAi
             val db = withContext(Dispatchers.IO) { store.loadDatabase() }
             val elapsed = System.currentTimeMillis() - startAt
             if (elapsed < 600L) delay(600L - elapsed)
@@ -85,18 +123,236 @@ class MangJpViewModel(application: Application) : AndroidViewModel(application) 
                 isLoading = false,
                 db = db,
                 settings = settings,
-                syncStatus = store.lastSyncMessage,
+                syncStatus = if (store.isCloudConnected || syncedAi) "☁ Đã lưu trực tuyến" else store.lastSyncMessage,
                 selectedDeckId = db.decks.firstOrNull()?.id,
                 selectedNoteId = db.lessonNotes.maxByOrNull { it.studyDateMillis }?.id,
                 showOnboarding = !settings.hasCompletedOnboarding,
-                showAuthScreen = settings.currentUsername.isBlank() && !settings.authSkippedAsGuest
+                showAuthScreen = settings.currentUsername.isBlank() && !settings.authSkippedAsGuest,
+                pomodoroRemainingSeconds = settings.pomodoroFocusMinutes * 60
             )
+            if (!syncedAi && settings.currentUsername.isNotBlank() && !store.isCloudConnected) {
+                showToast("Không thể kết nối đến server, vui lòng kiểm tra lại", false)
+            }
         }
     }
 
-    fun speakJapanese(text: String) {
-        if (!ttsReady || text.isBlank()) return
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jp_tts")
+    fun speakJapanese(text: String, reading: String? = null) {
+        val speakText = GeminiParserService.getSpeakableText(text, reading)
+        if (!ttsReady || speakText.isBlank()) return
+        tts?.setSpeechRate(0.88f)
+        tts?.speak(speakText, TextToSpeech.QUEUE_FLUSH, null, "jp_tts")
+    }
+
+    fun openKanjiAnalysis(text: String) {
+        val list = GeminiParserService.extractUniqueKanji(text)
+        if (list.isEmpty()) return
+        val first = list.first()
+        _state.value = _state.value.copy(kanjiDialogList = list, activeKanji = first)
+        loadKanjiAnalysis(first, forceRefresh = false)
+    }
+
+    fun selectKanjiTab(kanji: String) {
+        if (_state.value.activeKanji == kanji) return
+        _state.value = _state.value.copy(activeKanji = kanji)
+        loadKanjiAnalysis(kanji, forceRefresh = false)
+    }
+
+    fun refreshActiveKanji() {
+        val k = _state.value.activeKanji
+        if (k.isNotBlank()) loadKanjiAnalysis(k, forceRefresh = true)
+    }
+
+    fun closeKanjiAnalysis() {
+        _state.value = _state.value.copy(kanjiDialogList = emptyList(), activeKanji = "", kanjiAnalysis = null, kanjiError = null)
+    }
+
+    private fun loadKanjiAnalysis(kanji: String, forceRefresh: Boolean) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(kanjiLoading = true, kanjiError = null, kanjiAnalysis = null)
+            val s = _state.value.settings
+            if (!forceRefresh) {
+                val cached = withContext(Dispatchers.IO) { store.getKanjiAnalysis(s, kanji) }
+                if (cached != null && _state.value.activeKanji == kanji) {
+                    _state.value = _state.value.copy(kanjiLoading = false, kanjiAnalysis = cached, kanjiFromCache = true)
+                    return@launch
+                }
+            }
+            val (analysis, err) = GeminiParserService.analyzeKanji(s.geminiApiKey, s.geminiModel, kanji)
+            if (_state.value.activeKanji != kanji) return@launch
+            if (analysis != null) {
+                withContext(Dispatchers.IO) { store.saveKanjiAnalysis(s, analysis) }
+                _state.value = _state.value.copy(kanjiLoading = false, kanjiAnalysis = analysis, kanjiFromCache = false)
+            } else {
+                _state.value = _state.value.copy(kanjiLoading = false, kanjiError = err ?: "Không thể phân tích Kanji.")
+            }
+        }
+    }
+
+    fun togglePomodoroSheet(open: Boolean) {
+        _state.value = _state.value.copy(showPomodoroSheet = open)
+    }
+
+    fun togglePomodoroStartPause() {
+        val running = !_state.value.pomodoroRunning
+        _state.value = _state.value.copy(pomodoroRunning = running)
+        pomodoroJob?.cancel()
+        if (running) {
+            pomodoroJob = viewModelScope.launch {
+                while (_state.value.pomodoroRunning && _state.value.pomodoroRemainingSeconds > 0) {
+                    delay(1000L)
+                    if (_state.value.pomodoroRunning) {
+                        _state.value = _state.value.copy(pomodoroRemainingSeconds = (_state.value.pomodoroRemainingSeconds - 1).coerceAtLeast(0))
+                    }
+                }
+                if (_state.value.pomodoroRunning && _state.value.pomodoroRemainingSeconds == 0) {
+                    onPomodoroFinished()
+                }
+            }
+        }
+    }
+
+    private fun onPomodoroFinished() {
+        val s = _state.value.settings
+        val mode = _state.value.pomodoroMode
+        if (mode == "focus") {
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+            val sessions = (if (s.pomodoroDate == today) s.pomodoroSessionsToday else 0) + 1
+            val updated = s.copy(
+                pomodoroDate = today,
+                pomodoroSessionsToday = sessions,
+                pomodoroTotalSessionsAllTime = s.pomodoroTotalSessionsAllTime + 1
+            )
+            viewModelScope.launch { withContext(Dispatchers.IO) { store.saveSettings(updated) } }
+            val isLong = sessions % 4 == 0
+            val nextMode = if (isLong) "long" else "short"
+            val nextMins = if (isLong) s.pomodoroLongBreakMinutes else s.pomodoroShortBreakMinutes
+            _state.value = _state.value.copy(
+                settings = updated,
+                pomodoroRunning = false,
+                pomodoroMode = nextMode,
+                pomodoroRemainingSeconds = nextMins * 60
+            )
+            showToast("🎉 Hoàn thành $sessions phiên Pomodoro! Nghỉ $nextMins phút nhé.", true)
+        } else {
+            _state.value = _state.value.copy(
+                pomodoroRunning = false,
+                pomodoroMode = "focus",
+                pomodoroRemainingSeconds = s.pomodoroFocusMinutes * 60
+            )
+            showToast("⏰ Hết giờ nghỉ! Sẵn sàng cho phiên tập trung mới.", true)
+        }
+    }
+
+    fun resetPomodoro() {
+        pomodoroJob?.cancel()
+        val s = _state.value.settings
+        val mins = when (_state.value.pomodoroMode) {
+            "short" -> s.pomodoroShortBreakMinutes
+            "long" -> s.pomodoroLongBreakMinutes
+            else -> s.pomodoroFocusMinutes
+        }
+        _state.value = _state.value.copy(pomodoroRunning = false, pomodoroRemainingSeconds = mins * 60)
+    }
+
+    fun selectPomodoroPreset(mode: String, mins: Int) {
+        pomodoroJob?.cancel()
+        val s = _state.value.settings
+        val updated = when (mode) {
+            "short" -> s.copy(pomodoroShortBreakMinutes = mins)
+            "long" -> s.copy(pomodoroLongBreakMinutes = mins)
+            else -> s.copy(pomodoroFocusMinutes = mins)
+        }
+        viewModelScope.launch { withContext(Dispatchers.IO) { store.saveSettings(updated) } }
+        _state.value = _state.value.copy(
+            settings = updated,
+            pomodoroRunning = false,
+            pomodoroMode = mode,
+            pomodoroRemainingSeconds = mins * 60
+        )
+    }
+
+    fun savePomodoroGoals(pGoal: Int, rGoal: Int) {
+        val updated = _state.value.settings.copy(
+            dailyPomodoroGoal = pGoal.coerceIn(1, 24),
+            dailyReviewGoal = rGoal.coerceIn(5, 500)
+        )
+        viewModelScope.launch { withContext(Dispatchers.IO) { store.saveSettings(updated) } }
+        _state.value = _state.value.copy(settings = updated)
+        showToast("✅ Đã lưu mục tiêu ngày: ${updated.dailyPomodoroGoal} Pomodoro · ${updated.dailyReviewGoal} lượt ôn.", true)
+    }
+
+    fun saveSystemGeminiConfig(apiKey: String, model: String) {
+        viewModelScope.launch {
+            val (ok, msg) = withContext(Dispatchers.IO) {
+                store.saveSystemGeminiConfig(_state.value.settings, apiKey, model)
+            }
+            if (ok) {
+                val refreshed = withContext(Dispatchers.IO) { store.loadSettings() }
+                _state.value = _state.value.copy(settings = refreshed)
+            }
+            showToast(msg, ok)
+        }
+    }
+
+    fun saveDictionaryWord(item: StudyItem, deckId: String?, newDeckTitle: String?) {
+        val now = System.currentTimeMillis()
+        val db = _state.value.db
+        val targetDeck = if (!deckId.isNullOrBlank()) {
+            db.decks.firstOrNull { it.id == deckId }
+        } else {
+            val title = newDeckTitle?.trim().takeUnless { it.isNullOrBlank() }
+                ?: "Từ điển ${SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())}"
+            db.decks.firstOrNull { it.title.equals(title, ignoreCase = true) }
+        }
+        val decks = if (targetDeck != null) db.decks else {
+            val title = newDeckTitle?.trim().takeUnless { it.isNullOrBlank() }
+                ?: "Từ điển ${SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())}"
+            db.decks + StudyDeck(title = title, createdAtMillis = now)
+        }
+        val finalDeck = targetDeck ?: decks.last()
+        val newItem = item.copy(deckId = finalDeck.id, createdAtMillis = now)
+        commitDatabaseChange(db.copy(decks = decks, items = db.items + newItem), debounceCloud = false)
+        showToast("✅ Đã lưu '${item.term}' vào '${finalDeck.title}'!", true)
+    }
+
+    fun startWeakItemsStudy(maxCount: Int = 15) {
+        val weak = _state.value.db.items
+            .filter { it.wrongCount > 0 || it.status == MasteryStatus.Forgotten }
+            .sortedWith(compareByDescending<StudyItem> { it.status == MasteryStatus.Forgotten }.thenByDescending { it.wrongCount })
+            .take(maxCount)
+        if (weak.isEmpty()) {
+            showToast("Chưa có từ yếu nào cần ôn!", true)
+            return
+        }
+        _state.value = _state.value.copy(
+            currentTab = MainTab.Arena,
+            arenaTitle = "🎯 Ôn nhanh ${weak.size} từ yếu",
+            arenaDeck = null,
+            arenaItems = weak,
+            arenaMode = StudyMode.MultipleChoice
+        )
+    }
+
+    fun createDeck(title: String, category: DeckCategory) {
+        val clean = title.trim()
+        if (clean.isBlank()) return
+        val deck = StudyDeck(title = clean, category = category)
+        val newDb = _state.value.db.copy(decks = _state.value.db.decks + deck)
+        _state.value = _state.value.copy(selectedDeckId = deck.id)
+        commitDatabaseChange(newDb, debounceCloud = false)
+        showToast("✅ Đã tạo bộ thẻ '$clean'!", true)
+    }
+
+    fun addItemToDeck(deckId: String, term: String, reading: String, meaning: String, note: String) {
+        val item = StudyItem(deckId = deckId, term = term.trim(), reading = reading.trim(), meaning = meaning.trim(), note = note.trim())
+        commitDatabaseChange(_state.value.db.copy(items = _state.value.db.items + item), debounceCloud = false)
+        showToast("✅ Đã thêm thẻ '$term'!", true)
+    }
+
+    fun updateArenaSession(key: String, session: ArenaSessionState) {
+        _state.value = _state.value.copy(
+            arenaSessions = _state.value.arenaSessions + (key to session)
+        )
     }
 
     fun switchTab(tab: MainTab) {

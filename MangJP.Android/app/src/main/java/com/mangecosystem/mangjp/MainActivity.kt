@@ -43,9 +43,15 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -82,11 +88,18 @@ import com.mangecosystem.mangjp.ui.components.OnboardingDialog
 import com.mangecosystem.mangjp.ui.components.SplashScreen
 import com.mangecosystem.mangjp.ui.screens.AuthScreen
 import com.mangecosystem.mangjp.ui.screens.CalendarScreen
+import com.mangecosystem.mangjp.ui.screens.DashboardScreen
+import com.mangecosystem.mangjp.ui.screens.DictionaryScreen
+import com.mangecosystem.mangjp.ui.screens.ExerciseSolverScreen
 import com.mangecosystem.mangjp.ui.screens.ImportAiScreen
+import com.mangecosystem.mangjp.ui.screens.KanjiAnalysisSheet
 import com.mangecosystem.mangjp.ui.screens.LessonNotesScreen
 import com.mangecosystem.mangjp.ui.screens.LibraryScreen
+import com.mangecosystem.mangjp.ui.screens.PomodoroSheet
 import com.mangecosystem.mangjp.ui.screens.SettingsScreen
 import com.mangecosystem.mangjp.ui.screens.StudyArenaScreen
+import com.mangecosystem.mangjp.ui.screens.UserGuideScreen
+import com.mangecosystem.mangjp.ui.screens.WritingPracticeScreen
 import com.mangecosystem.mangjp.ui.theme.MangColors
 import com.mangecosystem.mangjp.ui.theme.MangJpTheme
 import kotlinx.coroutines.launch
@@ -160,19 +173,33 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
 
         val allTabs = remember {
             listOf(
+                NavMeta(MainTab.Dashboard, "Tổng quan", "Tổng quan", Icons.Rounded.Dashboard),
+                NavMeta(MainTab.Library, "Thư viện bộ từ", "Thư viện", Icons.AutoMirrored.Rounded.LibraryBooks),
+                NavMeta(MainTab.SmartReview, "Ôn tập thông minh", "Ôn tập", Icons.Rounded.Bolt),
+                NavMeta(MainTab.Writing, "Luyện viết Kana/Kanji", "Luyện viết", Icons.Rounded.Draw),
+                NavMeta(MainTab.Solver, "Giải bài tập AI", "Giải bài", Icons.Rounded.Psychology),
+                NavMeta(MainTab.Import, "Nhập từ bằng AI", "Nhập AI", Icons.Rounded.AutoAwesome),
+                NavMeta(MainTab.Dictionary, "Từ điển Nhật - Việt", "Từ điển", Icons.Rounded.Search),
                 NavMeta(MainTab.Notes, "Ghi chép bài học", "Ghi chép", Icons.AutoMirrored.Rounded.MenuBook),
-                NavMeta(MainTab.Library, "Thư viện & Bộ từ", "Thư viện", Icons.AutoMirrored.Rounded.LibraryBooks),
-                NavMeta(MainTab.SmartReview, "Ôn tập thông minh", "Ôn SRS", Icons.Rounded.Bolt),
-                NavMeta(MainTab.Import, "Nhập AI (Ảnh / Chữ)", "Nhập AI", Icons.Rounded.AutoAwesome),
-                NavMeta(MainTab.Arena, "Đấu trường Học", "Học tập", Icons.Rounded.CenterFocusStrong),
                 NavMeta(MainTab.Calendar, "Lịch học", "Lịch học", Icons.Rounded.CalendarMonth),
-                NavMeta(MainTab.Settings, "Cài đặt & Cloud", "Cài đặt", Icons.Rounded.Settings)
+                NavMeta(MainTab.Guide, "Hướng dẫn sử dụng", "Hướng dẫn", Icons.Rounded.HelpOutline),
+                NavMeta(MainTab.Settings, "Cài đặt", "Cài đặt", Icons.Rounded.Settings)
             )
         }
 
         val bottomTabs = remember(allTabs) {
-            listOf(allTabs[0], allTabs[1], allTabs[3], allTabs[4], allTabs[5])
+            listOf(
+                allTabs.first { it.tab == MainTab.Dashboard },
+                allTabs.first { it.tab == MainTab.Library },
+                allTabs.first { it.tab == MainTab.SmartReview },
+                allTabs.first { it.tab == MainTab.Solver },
+                allTabs.first { it.tab == MainTab.Notes }
+            )
         }
+
+        val pomoMins = uiState.pomodoroRemainingSeconds / 60
+        val pomoSecs = uiState.pomodoroRemainingSeconds % 60
+        val pomoTimeText = "%02d:%02d".format(pomoMins, pomoSecs)
 
         val currentTitle = allTabs.firstOrNull { it.tab == uiState.currentTab }?.label ?: "MăngJP"
 
@@ -209,7 +236,7 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                                 Column {
                                     Text("MăngJP", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        "MDJP_Ver_1.6.0",
+                                        "MDJP_Ver_1.12.4",
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
@@ -268,26 +295,29 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                             color = MaterialTheme.colorScheme.outline
                         )
 
-                        // Scrollable Navigation Items
+                        // Scrollable Navigation Items (3 clean groups)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
+                            val learningTabs = listOf(MainTab.Dashboard, MainTab.Library, MainTab.SmartReview, MainTab.Writing)
+                            val toolTabs = listOf(MainTab.Solver, MainTab.Import, MainTab.Dictionary, MainTab.Notes, MainTab.Calendar)
+                            val systemTabs = listOf(MainTab.Guide, MainTab.Settings)
+
                             Text(
-                                "KHÔNG GIAN HỌC TẬP",
+                                "HỌC TẬP",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
+                                letterSpacing = 0.7.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
-
-                            allTabs.filter { it.tab != MainTab.Settings }.forEach { meta ->
-                                val selected = uiState.currentTab == meta.tab
+                            allTabs.filter { it.tab in learningTabs }.forEach { meta ->
+                                val selected = uiState.currentTab == meta.tab ||
+                                    (meta.tab == MainTab.SmartReview && uiState.currentTab == MainTab.Arena)
                                 val badgeCount = when (meta.tab) {
-                                    MainTab.Notes -> uiState.db.lessonNotes.size
                                     MainTab.Library -> uiState.db.decks.size
                                     MainTab.SmartReview -> dueSummary.totalDueCount
                                     else -> 0
@@ -308,27 +338,53 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                                 modifier = Modifier.padding(vertical = 8.dp),
                                 color = MaterialTheme.colorScheme.outline
                             )
+                            Text(
+                                "CÔNG CỤ AI & TIỆN ÍCH",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                            allTabs.filter { it.tab in toolTabs }.forEach { meta ->
+                                val selected = uiState.currentTab == meta.tab
+                                val badgeCount = if (meta.tab == MainTab.Notes) uiState.db.lessonNotes.size else 0
+                                DrawerMenuRow(
+                                    label = meta.label,
+                                    icon = meta.icon,
+                                    selected = selected,
+                                    badgeCount = badgeCount,
+                                    onClick = {
+                                        vm.switchTab(meta.tab)
+                                        scope.launch { drawerState.close() }
+                                    }
+                                )
+                            }
 
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.outline
+                            )
                             Text(
                                 "HỆ THỐNG",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
+                                letterSpacing = 0.7.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
-
-                            val settingsMeta = allTabs.last()
-                            DrawerMenuRow(
-                                label = settingsMeta.label,
-                                icon = settingsMeta.icon,
-                                selected = uiState.currentTab == MainTab.Settings,
-                                badgeCount = 0,
-                                onClick = {
-                                    vm.switchTab(MainTab.Settings)
-                                    scope.launch { drawerState.close() }
-                                }
-                            )
+                            allTabs.filter { it.tab in systemTabs }.forEach { meta ->
+                                DrawerMenuRow(
+                                    label = meta.label,
+                                    icon = meta.icon,
+                                    selected = uiState.currentTab == meta.tab,
+                                    badgeCount = 0,
+                                    onClick = {
+                                        vm.switchTab(meta.tab)
+                                        scope.launch { drawerState.close() }
+                                    }
+                                )
+                            }
                         }
 
                         Spacer(Modifier.height(8.dp))
@@ -401,22 +457,14 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                                     Icon(Icons.Rounded.Menu, contentDescription = "Menu")
                                 }
                                 Spacer(Modifier.width(4.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = currentTitle,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = uiState.syncStatus,
-                                        fontSize = 10.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    text = currentTitle,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 if (dueSummary.totalDueCount > 0) {
                                     Surface(
                                         modifier = Modifier
@@ -515,6 +563,44 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                         .padding(innerPadding)
                 ) {
                     when (uiState.currentTab) {
+                        MainTab.Dashboard -> DashboardScreen(
+                            db = uiState.db,
+                            settings = uiState.settings,
+                            syncStatus = uiState.syncStatus,
+                            pomodoroTimeText = pomoTimeText,
+                            pomodoroRunning = uiState.pomodoroRunning,
+                            onStartSmartReview = { vm.switchTab(MainTab.SmartReview) },
+                            onStartWeakStudy = { vm.startWeakItemsStudy() },
+                            onOpenSolver = { vm.switchTab(MainTab.Solver) },
+                            onOpenWriting = { vm.switchTab(MainTab.Writing) },
+                            onOpenPomodoro = { vm.togglePomodoroSheet(true) },
+                            onSpeak = { term, reading -> vm.speakJapanese(term, reading) },
+                            onAnalyzeKanji = { vm.openKanjiAnalysis(it) }
+                        )
+
+                        MainTab.Writing -> WritingPracticeScreen(
+                            decks = uiState.db.decks,
+                            allItems = uiState.db.items,
+                            onSpeak = { term, reading -> vm.speakJapanese(term, reading) },
+                            onAnalyzeKanji = { vm.openKanjiAnalysis(it) }
+                        )
+
+                        MainTab.Solver -> ExerciseSolverScreen(
+                            settings = uiState.settings,
+                            onShowToast = { msg, ok -> vm.showToast(msg, ok) }
+                        )
+
+                        MainTab.Dictionary -> DictionaryScreen(
+                            settings = uiState.settings,
+                            existingItems = uiState.db.items,
+                            onSaveWord = { item, deckId, newTitle -> vm.saveDictionaryWord(item, deckId, newTitle) },
+                            onSpeak = { term, reading -> vm.speakJapanese(term, reading) },
+                            onAnalyzeKanji = { vm.openKanjiAnalysis(it) },
+                            onShowToast = { msg, ok -> vm.showToast(msg, ok) }
+                        )
+
+                        MainTab.Guide -> UserGuideScreen()
+
                         MainTab.Notes -> LessonNotesScreen(
                             notes = uiState.db.lessonNotes,
                             selectedNoteId = uiState.selectedNoteId,
@@ -548,10 +634,13 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                             deck = uiState.arenaDeck,
                             items = uiState.arenaItems,
                             mode = uiState.arenaMode,
+                            sessions = uiState.arenaSessions,
+                            onSaveSession = { key, session -> vm.updateArenaSession(key, session) },
                             onSwitchMode = { vm.switchArenaMode(it) },
                             onItemReviewed = { item, rating -> vm.recordItemReview(item, rating) },
                             onMatchBestTime = { deck, sec -> vm.updateDeckBestMatch(deck, sec) },
                             onSpeak = { vm.speakJapanese(it) },
+                            onAnalyzeKanji = { vm.openKanjiAnalysis(it) },
                             onBackToLibrary = { vm.switchTab(MainTab.Library) }
                         )
 
@@ -612,6 +701,41 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                     }
                 }
             }
+        }
+
+        KanjiAnalysisSheet(
+            kanjiList = uiState.kanjiDialogList,
+            activeKanji = uiState.activeKanji,
+            analysis = uiState.kanjiAnalysis,
+            isLoading = uiState.kanjiLoading,
+            error = uiState.kanjiError,
+            fromCache = uiState.kanjiFromCache,
+            onSelectKanji = { vm.selectKanjiTab(it) },
+            onRefresh = { vm.refreshActiveKanji() },
+            onSpeak = { term, reading -> vm.speakJapanese(term, reading) },
+            onDismiss = { vm.closeKanjiAnalysis() }
+        )
+
+        if (uiState.showPomodoroSheet) {
+            val todayCal = java.util.Calendar.getInstance()
+            val reviewsToday = uiState.db.reviewsTodayDateMillis?.let { ms ->
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+                if (c.get(java.util.Calendar.YEAR) == todayCal.get(java.util.Calendar.YEAR) &&
+                    c.get(java.util.Calendar.DAY_OF_YEAR) == todayCal.get(java.util.Calendar.DAY_OF_YEAR)
+                ) uiState.db.totalReviewsToday else 0
+            } ?: 0
+            PomodoroSheet(
+                settings = uiState.settings,
+                mode = uiState.pomodoroMode,
+                remainingSeconds = uiState.pomodoroRemainingSeconds,
+                running = uiState.pomodoroRunning,
+                reviewsToday = reviewsToday,
+                onStartPause = { vm.togglePomodoroStartPause() },
+                onReset = { vm.resetPomodoro() },
+                onSelectPreset = { m, mins -> vm.selectPomodoroPreset(m, mins) },
+                onSaveGoals = { p, r -> vm.savePomodoroGoals(p, r) },
+                onDismiss = { vm.togglePomodoroSheet(false) }
+            )
         }
     }
 }

@@ -59,16 +59,15 @@ class DatabaseStore(private val context: Context) {
         }
         return try {
             val loaded = json.decodeFromString<AppSettings>(settingsFile.readText())
-            val withKey = if (loaded.geminiApiKey.isBlank()) {
-                loaded.copy(geminiApiKey = AppSettings().geminiApiKey)
-            } else {
-                loaded
+            var updated = loaded
+            if (updated.mongoConnectionString.isBlank()) {
+                updated = updated.copy(mongoConnectionString = AppSettings.DEFAULT_MONGO_URI)
             }
-            if (withKey.geminiModel.isBlank() || withKey.geminiModel == "gemini-2.5-flash") {
-                withKey.copy(geminiModel = "gemini-3.5-flash-lite")
-            } else {
-                withKey
+            if (updated.geminiModel.isBlank() || updated.geminiModel == "gemini-2.5-flash" || updated.geminiModel == "gemini-3.8-flash") {
+                updated = updated.copy(geminiModel = "gemini-3-flash-preview")
             }
+            if (updated != loaded) saveSettings(updated)
+            updated
         } catch (_: Exception) {
             AppSettings()
         }
@@ -76,6 +75,118 @@ class DatabaseStore(private val context: Context) {
 
     fun saveSettings(settings: AppSettings) {
         settingsFile.writeText(json.encodeToString(settings))
+    }
+
+    private val kanjiCacheFile: File get() = File(context.filesDir, "kanji_cache.json")
+
+    fun syncSystemGeminiConfig(settings: AppSettings): Pair<Boolean, AppSettings> {
+        return try {
+            val db = tryGetMongoDatabase(settings) ?: return false to settings
+            val doc = db.getCollection("app_config").find(Document("_id", "global")).firstOrNull()
+                ?: return false to settings
+            val remoteKey = doc.getString("GeminiApiKey") ?: doc.getString("geminiApiKey") ?: ""
+            val remoteModel = doc.getString("GeminiModel") ?: doc.getString("geminiModel") ?: settings.geminiModel
+            val updated = settings.copy(
+                geminiApiKey = remoteKey.ifBlank { settings.geminiApiKey },
+                geminiModel = remoteModel.ifBlank { "gemini-3-flash-preview" }
+            )
+            saveSettings(updated)
+            true to updated
+        } catch (_: Throwable) {
+            false to settings
+        }
+    }
+
+    fun saveSystemGeminiConfig(settings: AppSettings, apiKey: String, model: String): Pair<Boolean, String> {
+        return try {
+            val db = tryGetMongoDatabase(settings)
+                ?: return false to "Không thể kết nối đến server, vui lòng kiểm tra lại"
+            val doc = Document("_id", "global")
+                .append("GeminiApiKey", apiKey.trim())
+                .append("GeminiModel", model.ifBlank { "gemini-3-flash-preview" }.trim())
+                .append("UpdatedAtUtc", Date())
+                .append("UpdatedBy", AppSettings.ADMIN_USERNAME)
+            db.getCollection("app_config").replaceOne(
+                Document("_id", "global"),
+                doc,
+                ReplaceOptions().upsert(true)
+            )
+            saveSettings(settings.copy(geminiApiKey = apiKey.trim(), geminiModel = model.ifBlank { "gemini-3-flash-preview" }.trim()))
+            true to "✅ Đã lưu Gemini API lên Server Cơ sở dữ liệu!"
+        } catch (e: Throwable) {
+            false to "❌ Lỗi lưu cấu hình: ${e.message}"
+        }
+    }
+
+    fun getKanjiAnalysis(settings: AppSettings, kanji: String): KanjiAnalysis? {
+        val key = kanji.trim()
+        if (key.isBlank()) return null
+        val localList = loadKanjiCacheLocal()
+        localList.firstOrNull { it.kanji == key }?.let { return it }
+
+        return try {
+            val db = tryGetMongoDatabase(settings) ?: return null
+            val doc = db.getCollection("kanji_analysis").find(Document("_id", key)).firstOrNull() ?: return null
+            @Suppress("UNCHECKED_CAST")
+            val compDocs = (doc.get("Compounds") ?: doc.get("compounds")) as? List<Document> ?: emptyList()
+            val analysis = KanjiAnalysis(
+                id = key,
+                kanji = key,
+                sinoVietnamese = doc.getString("SinoVietnamese") ?: doc.getString("sinoVietnamese") ?: "",
+                meaning = doc.getString("Meaning") ?: doc.getString("meaning") ?: "",
+                onYomi = doc.getString("OnYomi") ?: doc.getString("onYomi") ?: "",
+                kunYomi = doc.getString("KunYomi") ?: doc.getString("kunYomi") ?: "",
+                radicals = doc.getString("Radicals") ?: doc.getString("radicals") ?: "",
+                strokeInfo = doc.getString("StrokeInfo") ?: doc.getString("strokeInfo") ?: "",
+                mnemonic = doc.getString("Mnemonic") ?: doc.getString("mnemonic") ?: "",
+                compounds = compDocs.map { c ->
+                    KanjiCompound(
+                        word = c.getString("Word") ?: c.getString("word") ?: "",
+                        reading = c.getString("Reading") ?: c.getString("reading") ?: "",
+                        meaning = c.getString("Meaning") ?: c.getString("meaning") ?: ""
+                    )
+                }
+            )
+            saveKanjiCacheLocal(localList.filterNot { it.kanji == key } + analysis)
+            analysis
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun saveKanjiAnalysis(settings: AppSettings, analysis: KanjiAnalysis) {
+        val key = analysis.kanji.trim()
+        if (key.isBlank()) return
+        val normalized = analysis.copy(id = key, kanji = key, updatedAtMillis = System.currentTimeMillis())
+        val localList = loadKanjiCacheLocal().filterNot { it.kanji == key } + normalized
+        saveKanjiCacheLocal(localList)
+
+        runCatching {
+            val db = tryGetMongoDatabase(settings) ?: return
+            val doc = Document("_id", key)
+                .append("Kanji", key)
+                .append("SinoVietnamese", normalized.sinoVietnamese)
+                .append("Meaning", normalized.meaning)
+                .append("OnYomi", normalized.onYomi)
+                .append("KunYomi", normalized.kunYomi)
+                .append("Radicals", normalized.radicals)
+                .append("StrokeInfo", normalized.strokeInfo)
+                .append("Mnemonic", normalized.mnemonic)
+                .append("Compounds", normalized.compounds.map {
+                    Document("Word", it.word).append("Reading", it.reading).append("Meaning", it.meaning)
+                })
+                .append("UpdatedAtUtc", Date(normalized.updatedAtMillis))
+            db.getCollection("kanji_analysis").replaceOne(Document("_id", key), doc, ReplaceOptions().upsert(true))
+        }
+    }
+
+    private fun loadKanjiCacheLocal(): List<KanjiAnalysis> {
+        if (!kanjiCacheFile.exists()) return emptyList()
+        return runCatching { json.decodeFromString<List<KanjiAnalysis>>(kanjiCacheFile.readText()) }.getOrDefault(emptyList())
+    }
+
+    private fun saveKanjiCacheLocal(list: List<KanjiAnalysis>) {
+        runCatching { kanjiCacheFile.writeText(json.encodeToString(list)) }
     }
 
     private fun dbFileFor(settings: AppSettings): File =
@@ -276,6 +387,7 @@ class DatabaseStore(private val context: Context) {
                 userId = userId,
                 title = doc.getString("Title") ?: doc.getString("title") ?: "",
                 description = doc.getString("Description") ?: doc.getString("description") ?: "",
+                category = parseEnum(doc.get("Category") ?: doc.get("category"), DeckCategory.Vocabulary),
                 createdAtMillis = doc.getDate("CreatedAt")?.time ?: doc.getDate("createdAt")?.time ?: System.currentTimeMillis(),
                 bestMatchSeconds = doc.getDouble("BestMatchSeconds") ?: doc.getDouble("bestMatchSeconds")
             )
@@ -317,6 +429,7 @@ class DatabaseStore(private val context: Context) {
                 youtubeLink3 = doc.getString("YoutubeLink3") ?: "",
                 preparationMaterials = doc.getString("PreparationMaterials") ?: "",
                 contentPlainText = doc.getString("ContentPlainText") ?: "",
+                contentXaml = doc.getString("ContentXaml") ?: "",
                 homework = doc.getString("Homework") ?: "",
                 nextSessionPlan = doc.getString("NextSessionPlan") ?: "",
                 googleEventId = doc.getString("GoogleEventId") ?: "",
@@ -376,6 +489,7 @@ class DatabaseStore(private val context: Context) {
                         youtubeLink3 = doc.getString("YoutubeLink3") ?: "",
                         preparationMaterials = doc.getString("PreparationMaterials") ?: "",
                         contentPlainText = doc.getString("ContentPlainText") ?: "",
+                        contentXaml = doc.getString("ContentXaml") ?: "",
                         homework = doc.getString("Homework") ?: "",
                         nextSessionPlan = doc.getString("NextSessionPlan") ?: "",
                         googleEventId = doc.getString("GoogleEventId") ?: "",
@@ -472,6 +586,7 @@ class DatabaseStore(private val context: Context) {
                     .append("YoutubeLink3", n.youtubeLink3)
                     .append("PreparationMaterials", n.preparationMaterials)
                     .append("ContentPlainText", n.contentPlainText)
+                    .append("ContentXaml", n.contentXaml)
                     .append("Homework", n.homework)
                     .append("NextSessionPlan", n.nextSessionPlan)
                     .append("GoogleEventId", n.googleEventId)

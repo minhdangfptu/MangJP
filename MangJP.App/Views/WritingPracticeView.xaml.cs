@@ -410,17 +410,19 @@ public partial class WritingPracticeView : UserControl
         bool[,] refMask = ExtractMask(refVisual, size);
         bool[,] userMask = ExtractMask(userVisual, size);
 
-        // Dilate reference mask by 5px tolerance for human handwriting forgiveness
-        bool[,] refDilated = Dilate(refMask, size, 5);
-        bool[,] userDilated = Dilate(userMask, size, 4);
+        // Tighter tolerance so sloppy/over-filled strokes cannot game the score
+        bool[,] refDilated = Dilate(refMask, size, 3);
+        bool[,] userDilated = Dilate(userMask, size, 2);
 
         int refTotal = 0, refCovered = 0;
         int userTotal = 0, userInBounds = 0;
+        int canvasArea = 0;
 
         for (int y = pad / 2; y < size - pad / 2; y++)
         {
             for (int x = pad / 2; x < size - pad / 2; x++)
             {
+                canvasArea++;
                 if (refMask[y, x])
                 {
                     refTotal++;
@@ -434,13 +436,26 @@ public partial class WritingPracticeView : UserControl
             }
         }
 
-        if (refTotal == 0 || userTotal == 0)
+        if (refTotal == 0 || userTotal == 0 || canvasArea == 0)
             return 0;
 
         double recall = (double)refCovered / refTotal;
         double precision = (double)userInBounds / userTotal;
         double f1 = (recall + precision) > 0 ? (2 * recall * precision) / (recall + precision) : 0;
-        return Math.Clamp((int)Math.Round(f1 * 100), 5, 99);
+
+        // Penalize heavily when user scribbles / fills the entire square or draws way too little ink
+        double inkRatio = (double)userTotal / refTotal;
+        double fillFraction = (double)userTotal / canvasArea;
+        double rawScore = f1;
+
+        if (fillFraction > 0.45 || inkRatio > 3.5)
+            rawScore *= 0.12;
+        else if (inkRatio > 2.2)
+            rawScore *= Math.Max(0.25, 1.0 - (inkRatio - 2.2) * 0.55);
+        else if (inkRatio < 0.25)
+            rawScore *= Math.Max(0.2, inkRatio / 0.25);
+
+        return Math.Clamp((int)Math.Round(rawScore * 100), 1, 99);
     }
 
     private static bool[,] ExtractMask(DrawingVisual visual, int size)

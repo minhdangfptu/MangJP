@@ -74,7 +74,13 @@ fun SettingsScreen(
     onShowToast: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var activeSubTab by remember { mutableStateOf(SettingsSubTab.Ai) }
+    val isAdmin = uiState.settings.currentUsername.equals(AppSettings.ADMIN_USERNAME, ignoreCase = true)
+    val visibleTabs = remember(isAdmin) {
+        if (isAdmin) SettingsSubTab.entries else SettingsSubTab.entries.filter { it != SettingsSubTab.Ai }
+    }
+    var activeSubTab by remember(isAdmin) {
+        mutableStateOf(if (isAdmin) SettingsSubTab.Ai else SettingsSubTab.Cloud)
+    }
     var geminiKey by remember(uiState.settings.geminiApiKey) { mutableStateOf(uiState.settings.geminiApiKey) }
     var geminiModel by remember(uiState.settings.geminiModel) { mutableStateOf(uiState.settings.geminiModel) }
     var mongoUri by remember(uiState.settings.mongoConnectionString) { mutableStateOf(uiState.settings.mongoConnectionString) }
@@ -120,7 +126,7 @@ fun SettingsScreen(
     ) {
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SettingsSubTab.entries) { tab ->
+                items(visibleTabs) { tab ->
                     MangPillChip(
                         label = tab.label,
                         selected = activeSubTab == tab,
@@ -175,46 +181,55 @@ fun SettingsScreen(
                 item {
                     MangCard {
                         MangSectionHeader(
-                            title = "MongoDB Atlas Cloud",
+                            title = "Server Cơ sở dữ liệu",
                             subtitle = uiState.syncStatus,
                             icon = Icons.Rounded.CloudQueue
                         )
                         Text(
-                            "Đồng bộ bộ từ, ghi chép, lịch học và tiến độ SRS giữa Windows & Android.",
+                            "Đồng bộ bộ từ, ghi chép, lịch học và tiến độ học tập giữa Windows & Android.",
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        MangTextField(
-                            value = mongoUri,
-                            onValueChange = { mongoUri = it },
-                            label = "Connection String",
-                            placeholder = "mongodb+srv://<username>:<password>@<cluster>.mongodb.net/"
-                        )
-                        MangTextField(
-                            value = mongoDb,
-                            onValueChange = { mongoDb = it },
-                            label = "Tên Database",
-                            placeholder = "HocNhatCungMangJP"
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        if (isAdmin) {
+                            MangTextField(
+                                value = mongoUri,
+                                onValueChange = { mongoUri = it },
+                                label = "Connection String",
+                                placeholder = "mongodb+srv://<username>:<password>@<cluster>.mongodb.net/"
+                            )
+                            MangTextField(
+                                value = mongoDb,
+                                onValueChange = { mongoDb = it },
+                                label = "Tên Database",
+                                placeholder = "HocNhatCungMangJP"
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                MangSecondaryButton(
+                                    text = "Kiểm tra kết nối",
+                                    icon = Icons.Rounded.Sync,
+                                    onClick = { onTestMongo(mongoUri.trim(), mongoDb.trim()) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MangPrimaryButton(
+                                    text = "Lưu & Đồng bộ",
+                                    icon = Icons.Rounded.Save,
+                                    onClick = { onSaveSettings(buildCurrentSettings()) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        } else {
                             MangSecondaryButton(
-                                text = "Kiểm tra",
+                                text = "Kiểm tra kết nối",
                                 icon = Icons.Rounded.Sync,
                                 onClick = { onTestMongo(mongoUri.trim(), mongoDb.trim()) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            MangPrimaryButton(
-                                text = "Lưu & Đồng bộ",
-                                icon = Icons.Rounded.Save,
-                                onClick = { onSaveSettings(buildCurrentSettings()) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                         MangSecondaryButton(
-                            text = "Tải lại dữ liệu từ MongoDB",
+                            text = "Tải lại dữ liệu từ Server",
                             icon = Icons.Rounded.Refresh,
                             onClick = onReloadMongo,
                             modifier = Modifier.fillMaxWidth()
@@ -405,7 +420,7 @@ fun SettingsScreen(
                     MangCard {
                         MangSectionHeader(
                             title = "Giao diện & Hệ thống",
-                            subtitle = "MDJP_Ver_1.6.0 · Phát triển bởi Minh Đặng",
+                            subtitle = "MDJP_Ver_1.12.4 · Phát triển bởi Minh Đặng",
                             icon = Icons.Rounded.Palette
                         )
                         Text(

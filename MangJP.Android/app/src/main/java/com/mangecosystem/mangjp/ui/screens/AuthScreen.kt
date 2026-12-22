@@ -67,6 +67,7 @@ fun AuthScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var showConfirmPassword by remember { mutableStateOf(false) }
+    var showForgotInfo by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val displayError = localError ?: errorMessage
@@ -241,6 +242,45 @@ fun AuthScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (!isRegisterMode) {
+                    Text(
+                        text = if (showForgotInfo) "Ẩn thông tin hỗ trợ" else "Quên mật khẩu?",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showForgotInfo = !showForgotInfo }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    if (showForgotInfo) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Liên hệ Admin để cấp lại mật khẩu",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${com.mangecosystem.mangjp.core.AppSettings.ADMIN_DISPLAY_NAME} · ${com.mangecosystem.mangjp.core.AppSettings.ADMIN_PHONE}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Text(

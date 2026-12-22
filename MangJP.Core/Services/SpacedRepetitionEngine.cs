@@ -10,6 +10,7 @@ public sealed record DueSummary(
     int TotalCount)
 {
     public int TotalDueCount => ForgottenCount + MemorizedDueCount;
+    public int LearningCount => Math.Max(0, TotalCount - NewCount - MasteredCount - ForgottenCount);
 }
 
 public static class SpacedRepetitionEngine

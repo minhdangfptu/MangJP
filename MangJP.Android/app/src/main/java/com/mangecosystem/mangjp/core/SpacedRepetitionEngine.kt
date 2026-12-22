@@ -13,6 +13,7 @@ data class DueSummary(
     val totalCount: Int
 ) {
     val totalDueCount: Int get() = forgottenCount + memorizedDueCount
+    val learningCount: Int get() = (totalCount - newCount - masteredCount - forgottenCount).coerceAtLeast(0)
 }
 
 object SpacedRepetitionEngine {
