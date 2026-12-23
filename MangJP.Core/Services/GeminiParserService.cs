@@ -250,13 +250,13 @@ public sealed class GeminiParserService
         {
             sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana/Romaji","m":"Nghĩa VI ngắn","ej":"Ví dụ JP (chỉ lấy nếu nguồn có)","ev":"Nghĩa ví dụ","n":"Ghi chú ngắn (nếu có)"}]}""");
             sb.AppendLine("Quy tắc: bỏ qua k nếu là từ vựng (V); không tự bịa ej/ev/n khi nguồn không có.");
-            sb.AppendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji (có chữ Kanji lớn đứng riêng + âm On/Kun + từ ghép), BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (t=chữ Kanji đơn, r=cả âm On/Kun nếu có VD 'チュウ / と.める', m=âm Hán Việt + nghĩa chính, n='Kanji đơn'), VÀ trích xuất tất cả từ ghép đi kèm.");
+            sb.AppendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji (có chữ Kanji lớn đứng riêng + âm On/Kun + từ ghép), BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (t=chữ Kanji đơn, r=cả âm On/Kun nếu có VD 'チュウ / と.める', m=âm Hán Việt + nghĩa chính, n=BẮT BUỘC chép đầy đủ câu chuyện/mẹo nhớ 'MẸO:' và bộ thủ 'BỘ:' từ nguồn nếu có — VD: 'Bộ: 廿 NHẬP, 巾 CÂN, 广 NGHIỄM. Mẹo: dưới mái nhà 广 có 20 廿 cái ghế ngồi 席 bằng vải 巾'; chỉ ghi 'Kanji đơn' nếu nguồn không có mẹo/bộ thủ), VÀ trích xuất tất cả từ ghép đi kèm.");
         }
         else
         {
-            sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana","m":"Nghĩa VI rõ ràng","ej":"1 câu ví dụ JP tự nhiên (nếu nguồn chưa có hãy tạo câu ngắn)","ev":"Nghĩa VI câu ví dụ","n":"Âm Hán Việt / ghi chú ngữ pháp ngắn"}]}""");
+            sb.AppendLine("""{"title":"Tên bộ ngắn","items":[{"k":"V|G|N","t":"Từ/chữ JP","r":"Kana","m":"Nghĩa VI rõ ràng","ej":"1 câu ví dụ JP tự nhiên (nếu nguồn chưa có hãy tạo câu ngắn)","ev":"Nghĩa VI câu ví dụ","n":"Âm Hán Việt / bộ thủ & câu chuyện ghi nhớ / ghi chú ngữ pháp"}]}""");
             sb.AppendLine("Quy tắc: bỏ qua k nếu là từ vựng (V); nếu bảng chữ cái dài (>25 mục) không cần tạo ví dụ ej/ev.");
-            sb.AppendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (kèm cả âm On/Kun trong r, âm Hán Việt + nghĩa trong m) VÀ tất cả các từ ghép đi kèm.");
+            sb.AppendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (r=cả âm On/Kun, m=âm Hán Việt + nghĩa chính, n=BẮT BUỘC giữ nguyên câu chuyện/mẹo nhớ 'MẸO:' và bộ thủ 'BỘ:' từ slide/ảnh nếu có — TUYỆT ĐỐI không bỏ qua; nếu nguồn không có mẹo nhớ thì có thể viết 1 câu mẹo ngắn dễ nhớ) VÀ tất cả các từ ghép đi kèm.");
         }
 
         if (!string.IsNullOrWhiteSpace(rawText))

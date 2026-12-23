@@ -190,7 +190,7 @@ object GeminiParserService {
         appendLine("Bạn là trợ lý học tiếng Nhật thông minh cho người Việt.")
         appendLine("Hãy phân tích văn bản/ảnh và trả về DUY NHẤT JSON hợp lệ:")
         appendLine("""{"deckTitle":"Tên bộ bài học","items":[{"type":"Vocabulary | Grammar | Note","term":"Từ/Kanji","reading":"Hiragana/Katakana","meaning":"Nghĩa tiếng Việt","exampleJp":"Câu ví dụ JP","exampleVi":"Nghĩa ví dụ","note":"Ghi chú"}]}""")
-        appendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (term=chữ Kanji đơn, reading=âm On/Kun VD 'チュウ / と.める', meaning=âm Hán Việt + nghĩa chính, note='Kanji đơn'), VÀ trích xuất tất cả từ ghép đi kèm.")
+        appendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (term=chữ Kanji đơn, reading=âm On/Kun VD 'チュウ / と.める', meaning=âm Hán Việt + nghĩa chính, note=BẮT BUỘC chép đầy đủ câu chuyện/mẹo nhớ 'MẸO:' và bộ thủ 'BỘ:' từ slide/ảnh nếu có — VD: 'Bộ: 廿 NHẬP, 巾 CÂN, 广 NGHIỄM. Mẹo: dưới mái nhà 广 có 20 廿 cái ghế ngồi 席 bằng vải 巾'; chỉ ghi 'Kanji đơn' nếu nguồn không có mẹo/bộ thủ), VÀ trích xuất tất cả từ ghép đi kèm.")
         if (!rawText.isNullOrBlank()) {
             appendLine("\nNội dung người dùng nhập:\n$rawText")
         }
