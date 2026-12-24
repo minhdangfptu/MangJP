@@ -54,7 +54,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.12.4"
+                                <TextBlock Text="MDJP_Ver_1.12.5"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />

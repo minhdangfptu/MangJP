@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.4";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.5";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -2091,6 +2091,7 @@ public partial class MainWindow : Window
         ThemeManager.ApplyTheme(_settings.ThemeMode);
         ((App)System.Windows.Application.Current).RefreshTrayTheme(_settings.ThemeMode);
         UpdateThemeButtons();
+        NotesView.RefreshThemeColors();
         RefreshDashboard();
     }
 

@@ -220,6 +220,119 @@ public partial class LessonNotesView : UserControl
         UpdateRichHintVisibility();
     }
 
+    public void RefreshThemeColors()
+    {
+        if (NoteRichBox?.Document != null)
+        {
+            NormalizeNeutralForegrounds(NoteRichBox.Document);
+        }
+    }
+
+    private static bool IsNeutralThemeColor(Color c)
+    {
+        if (c.A < 200) return false;
+        int max = Math.Max(c.R, Math.Max(c.G, c.B));
+        int min = Math.Min(c.R, Math.Min(c.G, c.B));
+        // Neutral grayscale / slate text (white, off-white, black, dark slate)
+        // Explicit accent colors (red #F43F5E, amber #F59E0B, blue #3B82F6, green #10B981) have chroma > 100
+        return (max - min) <= 45 && (max <= 105 || min >= 180);
+    }
+
+    private static bool HasVisibleHighlight(DependencyObject obj)
+    {
+        if (obj.ReadLocalValue(TextElement.BackgroundProperty) is SolidColorBrush bg)
+        {
+            return bg.Color.A > 20 && !(bg.Color.R == 0 && bg.Color.G == 0 && bg.Color.B == 0 && bg.Color.A == 0);
+        }
+        return false;
+    }
+
+    private static void ClearIfNeutralForeground(DependencyObject obj, bool parentHighlighted)
+    {
+        bool highlighted = parentHighlighted || HasVisibleHighlight(obj);
+        if (!highlighted && obj.ReadLocalValue(TextElement.ForegroundProperty) is SolidColorBrush fg && IsNeutralThemeColor(fg.Color))
+        {
+            obj.ClearValue(TextElement.ForegroundProperty);
+        }
+    }
+
+    private static void NormalizeNeutralForegrounds(FlowDocument doc)
+    {
+        doc.ClearValue(TextElement.ForegroundProperty);
+        foreach (var block in doc.Blocks)
+        {
+            NormalizeBlock(block, false);
+        }
+    }
+
+    private static void NormalizeBlock(Block block, bool parentHighlighted)
+    {
+        bool highlighted = parentHighlighted || HasVisibleHighlight(block);
+        ClearIfNeutralForeground(block, parentHighlighted);
+
+        switch (block)
+        {
+            case Paragraph p:
+                foreach (var inline in p.Inlines)
+                    NormalizeInline(inline, highlighted);
+                break;
+            case Section s:
+                foreach (var child in s.Blocks)
+                    NormalizeBlock(child, highlighted);
+                break;
+            case List list:
+                foreach (var item in list.ListItems)
+                {
+                    bool itemHl = highlighted || HasVisibleHighlight(item);
+                    ClearIfNeutralForeground(item, highlighted);
+                    foreach (var child in item.Blocks)
+                        NormalizeBlock(child, itemHl);
+                }
+                break;
+            case Table table:
+                foreach (var rg in table.RowGroups)
+                {
+                    foreach (var row in rg.Rows)
+                    {
+                        foreach (var cell in row.Cells)
+                        {
+                            bool cellHl = highlighted || HasVisibleHighlight(cell);
+                            ClearIfNeutralForeground(cell, highlighted);
+                            foreach (var child in cell.Blocks)
+                                NormalizeBlock(child, cellHl);
+                        }
+                    }
+                }
+                break;
+        }
+    }
+
+    private static void NormalizeInline(Inline inline, bool parentHighlighted)
+    {
+        bool highlighted = parentHighlighted || HasVisibleHighlight(inline);
+        ClearIfNeutralForeground(inline, parentHighlighted);
+        if (inline is Span span)
+        {
+            foreach (var child in span.Inlines)
+                NormalizeInline(child, highlighted);
+        }
+    }
+
+    private static string StripBakedNeutralForegroundsFromXaml(string xaml)
+    {
+        return Regex.Replace(xaml, """\s+Foreground="#([0-9A-Fa-f]{6,8})"(?=[\s/>])""", m =>
+        {
+            var hex = m.Groups[1].Value;
+            try
+            {
+                var c = (Color)ColorConverter.ConvertFromString("#" + hex);
+                if (IsNeutralThemeColor(c)) return string.Empty;
+            }
+            catch { }
+            return m.Value;
+        });
+    }
+
     private void LoadDocumentFromNote(LessonNote note)
     {
         if (!string.IsNullOrWhiteSpace(note.ContentXaml))
@@ -234,6 +347,7 @@ public partial class LessonNotesView : UserControl
                 if (raw.StartsWith("<Section", StringComparison.OrdinalIgnoreCase))
                 {
                     range.Load(ms, System.Windows.DataFormats.Xaml);
+                    NormalizeNeutralForegrounds(doc);
                     NoteRichBox.Document = doc;
                     return;
                 }
@@ -249,6 +363,7 @@ public partial class LessonNotesView : UserControl
                 using var ms = new MemoryStream(Encoding.UTF8.GetBytes(raw));
                 if (XamlReader.Load(ms) is FlowDocument doc)
                 {
+                    NormalizeNeutralForegrounds(doc);
                     NoteRichBox.Document = doc;
                     return;
                 }
@@ -301,16 +416,17 @@ public partial class LessonNotesView : UserControl
         _current.PreparationMaterials = PrepBox.Text.Trim();
         _current.Homework = HomeworkBox.Text.Trim();
         _current.NextSessionPlan = NextPlanBox.Text.Trim();
+        NormalizeNeutralForegrounds(NoteRichBox.Document);
         try
         {
             var range = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd);
             using var ms = new MemoryStream();
             range.Save(ms, System.Windows.DataFormats.Xaml);
-            _current.ContentXaml = Encoding.UTF8.GetString(ms.ToArray());
+            _current.ContentXaml = StripBakedNeutralForegroundsFromXaml(Encoding.UTF8.GetString(ms.ToArray()));
         }
         catch
         {
-            _current.ContentXaml = XamlWriter.Save(NoteRichBox.Document);
+            _current.ContentXaml = StripBakedNeutralForegroundsFromXaml(XamlWriter.Save(NoteRichBox.Document));
         }
         _current.ContentPlainText = new TextRange(NoteRichBox.Document.ContentStart, NoteRichBox.Document.ContentEnd).Text.Trim();
         _current.UpdatedAt = DateTime.Now;
@@ -428,7 +544,7 @@ public partial class LessonNotesView : UserControl
         {
             if (tag == "Default")
             {
-                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, (Brush)FindResource("TextPrimary"));
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, DependencyProperty.UnsetValue);
             }
             else if (!string.IsNullOrWhiteSpace(tag))
             {
@@ -449,8 +565,8 @@ public partial class LessonNotesView : UserControl
         {
             if (tag == "None")
             {
-                NoteRichBox.Selection.ApplyPropertyValue(TextElement.BackgroundProperty, System.Windows.Media.Brushes.Transparent);
-                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, (Brush)FindResource("TextPrimary"));
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.BackgroundProperty, DependencyProperty.UnsetValue);
+                NoteRichBox.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, DependencyProperty.UnsetValue);
             }
             else if (!string.IsNullOrWhiteSpace(tag))
             {

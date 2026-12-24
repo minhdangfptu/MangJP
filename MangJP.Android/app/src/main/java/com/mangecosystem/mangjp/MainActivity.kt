@@ -236,7 +236,7 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                                 Column {
                                     Text("MăngJP", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        "MDJP_Ver_1.12.4",
+                                        "MDJP_Ver_1.12.5",
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
