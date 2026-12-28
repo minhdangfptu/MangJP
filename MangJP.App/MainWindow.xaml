@@ -14,9 +14,164 @@
         TextOptions.TextFormattingMode="Display"
         Background="{DynamicResource BgPrimary}"
         Foreground="{DynamicResource TextPrimary}"
-        Closing="OnWindowClosing">
+        Closing="OnWindowClosing"
+        StateChanged="OnWindowStateChanged">
 
-    <Grid>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="34"
+                      CornerRadius="0"
+                      GlassFrameThickness="0,0,0,1"
+                      NonClientFrameEdges="None"
+                      ResizeBorderThickness="6"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="TitleBarMenuBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgGhost}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleBarCaptionBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleBarCloseBtnStyle" TargetType="Button" BasedOn="{StaticResource TitleBarCaptionBtnStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E11D48" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#BE123C" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootChromeGrid" Margin="0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="34" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ANTIGRAVITY-STYLE CUSTOM TITLE BAR -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource BgHeader}"
+                BorderBrush="{DynamicResource BorderDivider}"
+                BorderThickness="0,0,0,0.75"
+                Panel.ZIndex="10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Icon + Brand + Minimal Menus -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Image Source="pack://application:,,,/Assets/MangJP.png"
+                           Width="16" Height="16"
+                           Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Button Content="MăngJP"
+                            Style="{StaticResource TitleBarMenuBtnStyle}"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource TextPrimary}"
+                            Click="OnTitleMenuWorkspaceClick"
+                            ToolTip="Mở nhanh màn hình học tập" />
+                    <Button Content="Hiển thị"
+                            Style="{StaticResource TitleBarMenuBtnStyle}"
+                            Click="OnTitleMenuViewClick"
+                            ToolTip="Giao diện &amp; thanh bên" />
+                    <Button Content="Cửa sổ"
+                            Style="{StaticResource TitleBarMenuBtnStyle}"
+                            Click="OnTitleMenuWindowClick"
+                            ToolTip="Điều khiển cửa sổ &amp; thoát" />
+                </StackPanel>
+
+                <!-- Right: Crisp flat caption buttons -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
+                    <Button Content="&#xE921;"
+                            Style="{StaticResource TitleBarCaptionBtnStyle}"
+                            ToolTip="Thu nhỏ"
+                            Click="OnMinimizeWindowClick" />
+                    <Button x:Name="MaximizeRestoreBtn"
+                            Content="&#xE922;"
+                            Style="{StaticResource TitleBarCaptionBtnStyle}"
+                            ToolTip="Phóng to / Khôi phục"
+                            Click="OnMaximizeRestoreWindowClick" />
+                    <Button Content="&#xE8BB;"
+                            Style="{StaticResource TitleBarCloseBtnStyle}"
+                            ToolTip="Đóng ứng dụng"
+                            Click="OnCloseWindowClick" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="244" />
             <ColumnDefinition Width="*" />
@@ -54,7 +209,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.12.5"
+                                <TextBlock Text="MDJP_Ver_1.12.6"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -1252,5 +1407,6 @@
                                  Grid.Column="0"
                                  Grid.ColumnSpan="2"
                                  Visibility="Collapsed" />
+        </Grid>
     </Grid>
 </Window>

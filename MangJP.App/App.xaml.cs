@@ -227,6 +227,15 @@ public partial class App : System.Windows.Application
         }
     }
 
+    public void CleanupAndShutdown()
+    {
+        _reminderTimer?.Stop();
+        _lessonTimer?.Stop();
+        _trayIcon?.Dispose();
+        _singleInstance?.Dispose();
+        Shutdown();
+    }
+
     public void ExitApplication()
     {
         _reminderTimer?.Stop();

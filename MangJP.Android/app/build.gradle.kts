@@ -13,8 +13,8 @@ android {
         applicationId = "com.mangecosystem.mangjp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1125
-        versionName = "MDJP_Ver_1.12.5"
+        versionCode = 1126
+        versionName = "MDJP_Ver_1.12.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.5";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.6";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -281,9 +281,99 @@ public partial class MainWindow : Window
         ArenaView.PauseActiveSession();
         FlushPendingSave();
         if (_allowRealClose) return;
-        e.Cancel = true;
-        Hide();
-        TrimMemoryWhenHidden();
+        // Exit completely when clicking X (no background tray process left behind)
+        _allowRealClose = true;
+        Dispatcher.BeginInvoke(() => ((App)System.Windows.Application.Current).CleanupAndShutdown());
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (RootChromeGrid != null)
+        {
+            RootChromeGrid.Margin = WindowState == WindowState.Maximized
+                ? new Thickness(7)
+                : new Thickness(0);
+        }
+        if (MaximizeRestoreBtn != null)
+        {
+            MaximizeRestoreBtn.Content = WindowState == WindowState.Maximized
+                ? "\uE923" // Restore glyph
+                : "\uE922"; // Maximize glyph
+        }
+    }
+
+    private void OnMinimizeWindowClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximizeRestoreWindowClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnCloseWindowClick(object sender, RoutedEventArgs e) => Close();
+
+    private void OnTitleMenuWorkspaceClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        var menu = new ContextMenu { PlacementTarget = btn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void AddTabItem(string label, string tab)
+        {
+            var mi = new MenuItem { Header = label };
+            mi.Click += (_, _) => SwitchTab(tab);
+            menu.Items.Add(mi);
+        }
+        AddTabItem("Tổng quan học tập", "Dashboard");
+        AddTabItem("Thư viện & Bộ từ", "Library");
+        AddTabItem("Ôn tập thông minh", "SmartReview");
+        AddTabItem("Luyện viết Kana/Kanji", "Writing");
+        AddTabItem("Nhập AI (Ảnh / Chữ)", "Import");
+        AddTabItem("Giải bài tập AI", "Solver");
+        AddTabItem("Từ điển Nhật - Việt", "Dictionary");
+        AddTabItem("Ghi chép bài học", "Notes");
+        AddTabItem("Lịch học", "Calendar");
+        menu.Items.Add(new Separator());
+        AddTabItem("Cài đặt & Hệ thống", "Settings");
+        menu.IsOpen = true;
+    }
+
+    private void OnTitleMenuViewClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        var menu = new ContextMenu { PlacementTarget = btn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var toggleSidebar = new MenuItem { Header = "Thu gọn / Mở rộng thanh bên" };
+        toggleSidebar.Click += (_, _) => OnToggleSidebarClick(this, new RoutedEventArgs());
+        menu.Items.Add(toggleSidebar);
+        menu.Items.Add(new Separator());
+        foreach (var (label, mode) in new[] { ("Chế độ Sáng (Light)", AppThemeMode.Light), ("Chế độ Tối (Dark)", AppThemeMode.Dark), ("Theo hệ thống", AppThemeMode.System) })
+        {
+            var mi = new MenuItem { Header = label, IsChecked = _settings.ThemeMode == mode };
+            mi.Click += (_, _) =>
+            {
+                _settings.ThemeMode = mode;
+                _store.SaveSettings(_settings);
+                ThemeManager.ApplyTheme(mode);
+                ((App)System.Windows.Application.Current).RefreshTrayTheme(mode);
+                UpdateThemeButtons();
+                NotesView.RefreshThemeColors();
+                RefreshDashboard();
+            };
+            menu.Items.Add(mi);
+        }
+        menu.IsOpen = true;
+    }
+
+    private void OnTitleMenuWindowClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        var menu = new ContextMenu { PlacementTarget = btn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var minItem = new MenuItem { Header = "Thu nhỏ" };
+        minItem.Click += (_, _) => WindowState = WindowState.Minimized;
+        var maxItem = new MenuItem { Header = WindowState == WindowState.Maximized ? "Khôi phục kích thước" : "Phóng to" };
+        maxItem.Click += (_, _) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        var exitItem = new MenuItem { Header = "Thoát MăngJP" };
+        exitItem.Click += (_, _) => Close();
+        menu.Items.Add(minItem);
+        menu.Items.Add(maxItem);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(exitItem);
+        menu.IsOpen = true;
     }
 
     private void ReloadAll(MangJpDatabase? preloadedDb = null)
