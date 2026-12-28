@@ -76,6 +76,9 @@ public partial class StudyArenaView : UserControl
     private int _matchPairsRemaining;
     private int _matchCombo;
 
+    public Func<AppSettings>? GetSettings { get; set; }
+    public Action<AiTokenUsage>? OnAiUsageRecorded { get; set; }
+    public Action<StudyItem>? OnItemUpdated { get; set; }
     public Action<StudyItem, ReviewRating>? OnItemReviewed { get; set; }
     public Action<StudyDeck, double>? OnMatchBestTime { get; set; }
     public Action? OnRequestBackToLibrary { get; set; }
@@ -279,11 +282,11 @@ public partial class StudyArenaView : UserControl
             var card = new Border
             {
                 CornerRadius = new CornerRadius(14),
-                BorderThickness = new Thickness(0),
+                BorderThickness = new Thickness(0.75),
                 Padding = new Thickness(18, 14, 18, 14),
-                Margin = new Thickness(0, 0, 0, 10),
-                Effect = (System.Windows.Media.Effects.Effect)FindResource("CardShadow")
+                Margin = new Thickness(0, 0, 0, 10)
             };
+            card.SetResourceReference(Border.BorderBrushProperty, "BorderDivider");
             card.SetResourceReference(Border.BackgroundProperty, "BgCard");
 
             var grid = new Grid();
@@ -600,11 +603,46 @@ public partial class StudyArenaView : UserControl
         FcExampleJpText.Text = item.ExampleJp;
         FcExampleViText.Text = item.ExampleVi;
         FcNoteText.Text = string.IsNullOrWhiteSpace(item.Note) ? string.Empty : $"💡 {item.Note}";
+        ApplyFlashcardImage(item.ImageUrl);
 
         RateAgainHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Again);
         RateHardHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Hard);
         RateGoodHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Good);
         RateEasyHint.Text = SpacedRepetitionEngine.PreviewNextIntervalLabel(item, ReviewRating.Easy);
+    }
+
+    private void ApplyFlashcardImage(string? imageUrl)
+    {
+        var bmp = WordImagePickerDialog.TryLoadBitmap(imageUrl);
+        if (bmp != null)
+        {
+            FcImage.Source = bmp;
+            FcImageBorder.Visibility = Visibility.Visible;
+            FcImageBtn.Content = "🖼 Đổi ảnh";
+        }
+        else
+        {
+            FcImage.Source = null;
+            FcImageBorder.Visibility = Visibility.Collapsed;
+            FcImageBtn.Content = "🖼 Ảnh";
+        }
+    }
+
+    private void OnPickFlashcardImageClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        var item = CurrentItem;
+        if (item == null) return;
+
+        var settings = GetSettings?.Invoke() ?? new AppSettings();
+        var dlg = new WordImagePickerDialog(Window.GetWindow(this), settings, item, OnAiUsageRecorded);
+        if (dlg.ShowDialog() == true && dlg.DidChange)
+        {
+            item.ImageUrl = dlg.SelectedImageUrl;
+            ApplyFlashcardImage(item.ImageUrl);
+            OnItemUpdated?.Invoke(item);
+            ShowToast?.Invoke(string.IsNullOrWhiteSpace(item.ImageUrl) ? "Đã gỡ ảnh khỏi thẻ." : "✅ Đã gắn ảnh minh hoạ vào thẻ!", true);
+        }
     }
 
     private void OnToggleFlashcardReadingClick(object sender, RoutedEventArgs e)
@@ -690,7 +728,7 @@ public partial class StudyArenaView : UserControl
         Button[] opts = [McOpt0, McOpt1, McOpt2, McOpt3];
         for (int i = 0; i < 4; i++)
         {
-            opts[i].Content = $"{i + 1}. {_currentMc.Options[i]}";
+            opts[i].Content = _currentMc.Options[i];
             opts[i].IsEnabled = true;
             opts[i].FontWeight = FontWeights.Normal;
             opts[i].BorderThickness = new Thickness(0.75);

@@ -85,8 +85,7 @@
                         BorderThickness="0.75"
                         CornerRadius="16"
                         Padding="20,16"
-                        Margin="0,0,0,12"
-                        Effect="{StaticResource CardShadow}">
+                        Margin="0,0,0,12">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -221,7 +220,6 @@
                         CornerRadius="20"
                         Padding="32"
                         Cursor="Hand"
-                        Effect="{StaticResource CardShadow}"
                         MouseLeftButtonUp="OnFlashcardClick">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -235,6 +233,7 @@
                                 <TextBlock x:Name="FcTypeBadge" Text="Từ vựng" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftFg}" />
                             </Border>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="FcImageBtn" Content="🖼 Ảnh" Style="{StaticResource MiniActionButtonStyle}" Margin="0,0,6,0" Click="OnPickFlashcardImageClick" ToolTip="Đính kèm / tìm ảnh minh hoạ bằng AI" />
                                 <Button x:Name="FcReadingToggleBtn" Content="あ Cách đọc (R)" Style="{StaticResource MiniActionButtonStyle}" Margin="0,0,6,0" Click="OnToggleFlashcardReadingClick" ToolTip="Ẩn/hiện cách đọc Hiragana (Phím R)" />
                                 <Button Content="🔊 Phát âm" Style="{StaticResource MiniActionButtonStyle}" Click="OnSpeakCurrentClick" />
                             </StackPanel>
@@ -261,6 +260,23 @@
 
                             <StackPanel x:Name="FcBackDetails" Visibility="Collapsed" Margin="0,22,0,0">
                                 <Border Height="1" Background="{DynamicResource BorderDivider}" Margin="0,0,0,18" />
+                                <Border x:Name="FcImageBorder"
+                                        Visibility="Collapsed"
+                                        MaxWidth="260"
+                                        MaxHeight="155"
+                                        CornerRadius="12"
+                                        ClipToBounds="True"
+                                        Background="{DynamicResource BgInput}"
+                                        BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="0.75"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,0,0,14">
+                                    <Image x:Name="FcImage"
+                                           MaxWidth="260"
+                                           MaxHeight="155"
+                                           Stretch="Uniform"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Border>
                                 <TextBlock x:Name="FcMeaningText"
                                            Text="ghi nhớ, nhớ"
                                            FontSize="30" FontWeight="SemiBold"
@@ -376,8 +392,7 @@
                         BorderBrush="{DynamicResource BorderDivider}"
                         BorderThickness="0.75"
                         CornerRadius="18"
-                        Padding="26"
-                        Effect="{StaticResource CardShadow}">
+                        Padding="26">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />

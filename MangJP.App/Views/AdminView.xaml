@@ -11,8 +11,7 @@
                     BorderBrush="{DynamicResource BorderDivider}"
                     BorderThickness="0.75"
                     CornerRadius="18"
-                    Padding="28"
-                    Effect="{StaticResource CardShadow}">
+                    Padding="28">
                 <StackPanel>
                     <Border Background="{DynamicResource AccentSoftBg}"
                             Width="54" Height="54"

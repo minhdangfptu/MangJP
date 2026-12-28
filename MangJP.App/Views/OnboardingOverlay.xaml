@@ -10,8 +10,7 @@
             BorderBrush="{DynamicResource BorderSubtle}"
             BorderThickness="0.75"
             CornerRadius="20"
-            Padding="32"
-            Effect="{StaticResource CardShadow}">
+            Padding="32">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

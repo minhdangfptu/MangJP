@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.6";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.7";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -72,6 +72,9 @@ public partial class MainWindow : Window
 
         _pomodoroTimer.Tick += OnPomodoroTick;
 
+        ArenaView.GetSettings = () => _settings;
+        ArenaView.OnAiUsageRecorded = HandleAiUsageRecorded;
+        ArenaView.OnItemUpdated = HandleItemUpdated;
         ArenaView.ShowToast = ShowToast;
         ArenaView.OnItemReviewed = HandleItemReviewed;
         ArenaView.OnMatchBestTime = HandleMatchBestTime;
@@ -286,17 +289,24 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => ((App)System.Windows.Application.Current).CleanupAndShutdown());
     }
 
-    private void OnWindowStateChanged(object? sender, EventArgs e)
+    private void OnWindowLoaded(object sender, RoutedEventArgs e) => UpdateChromeForWindowState();
+
+    private void OnWindowStateChanged(object? sender, EventArgs e) => UpdateChromeForWindowState();
+
+    private void UpdateChromeForWindowState()
     {
+        bool isMax = WindowState == WindowState.Maximized;
         if (RootChromeGrid != null)
         {
-            RootChromeGrid.Margin = WindowState == WindowState.Maximized
-                ? new Thickness(7)
+            // Compensate for Windows borderless maximized invisible resize frame (7-8px on all sides)
+            var t = isMax ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
+            RootChromeGrid.Margin = isMax
+                ? new Thickness(Math.Max(7, t.Left + 3), Math.Max(7, t.Top + 3), Math.Max(7, t.Right + 3), Math.Max(7, t.Bottom + 3))
                 : new Thickness(0);
         }
         if (MaximizeRestoreBtn != null)
         {
-            MaximizeRestoreBtn.Content = WindowState == WindowState.Maximized
+            MaximizeRestoreBtn.Content = isMax
                 ? "\uE923" // Restore glyph
                 : "\uE922"; // Maximize glyph
         }
@@ -356,6 +366,43 @@ public partial class MainWindow : Window
             };
             menu.Items.Add(mi);
         }
+        menu.IsOpen = true;
+    }
+
+    private void OnTitleMenuDataClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        var menu = new ContextMenu { PlacementTarget = btn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var syncItem = new MenuItem { Header = "☁ Đồng bộ dữ liệu ngay" };
+        syncItem.Click += async (_, _) => await SyncNowAsync();
+        var importAiItem = new MenuItem { Header = "✨ Nhập AI (Ảnh / Chữ)" };
+        importAiItem.Click += (_, _) => SwitchTab("Import");
+        var solverItem = new MenuItem { Header = "🧠 Giải bài tập AI" };
+        solverItem.Click += (_, _) => SwitchTab("Solver");
+        var exportItem = new MenuItem { Header = "⇄ Nhập / Xuất dữ liệu" };
+        exportItem.Click += (_, _) => SwitchTab("DataTransfer");
+        menu.Items.Add(syncItem);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(importAiItem);
+        menu.Items.Add(solverItem);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(exportItem);
+        menu.IsOpen = true;
+    }
+
+    private void OnTitleMenuHelpClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        var menu = new ContextMenu { PlacementTarget = btn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var guideItem = new MenuItem { Header = "📖 Hướng dẫn sử dụng" };
+        guideItem.Click += (_, _) => SwitchTab("Guide");
+        var settingsItem = new MenuItem { Header = "⚙ Cài đặt & Server" };
+        settingsItem.Click += (_, _) => SwitchTab("Settings");
+        var verItem = new MenuItem { Header = $"ℹ Phiên bản {CurrentAppVersion}", IsEnabled = false };
+        menu.Items.Add(guideItem);
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(verItem);
         menu.IsOpen = true;
     }
 
@@ -677,6 +724,7 @@ public partial class MainWindow : Window
             actions.Children.Add(CreateDeckActionBtn("✍ Điền từ", () => StartDeckStudy(deck, StudyMode.Written)));
             actions.Children.Add(CreateDeckActionBtn("⚡ Kết hợp", () => StartDeckStudy(deck, StudyMode.Combined)));
             actions.Children.Add(CreateDeckActionBtn("🎮 Ghép thẻ", () => StartDeckStudy(deck, StudyMode.Match)));
+            actions.Children.Add(CreateDeckActionBtn("👁 Xem chi tiết", () => ShowDeckDetail(deck)));
             actions.Children.Add(CreateDeckActionBtn("🔀 Gộp", () => MergeDeck(deck)));
             actions.Children.Add(CreateDeckActionBtn("✏ Sửa", () => EditDeck(deck)));
             actions.Children.Add(CreateDeckActionBtn("🗑", () => DeleteDeck(deck)));
@@ -1155,15 +1203,17 @@ public partial class MainWindow : Window
         SpacedRepetitionEngine.ApplyReview(item, rating, now);
         SpacedRepetitionEngine.RecordStudyActivity(_db, now, rating != ReviewRating.Again);
 
-        // Lightweight O(1) sidebar & Pomodoro update so clicking an answer is instant (<1ms)
+        // Lightweight O(1) sidebar update so clicking an answer is instant (<1ms)
         int reviewsToday = _db.ReviewsTodayDate?.Date == now.Date ? _db.TotalReviewsToday : 0;
         HeaderStreakText.Text = $"{_db.DailyStreak} ngày";
         SidebarTodayText.Text = $"Hôm nay: {reviewsToday} lượt ôn";
-        RefreshPomodoroUi();
         _dashboardDirty = true;
         _hasPendingSave = true;
 
-        // Debounced background save (local + MongoDB) so UI thread never blocks
+        // Defer Pomodoro UI refresh to low-priority background pass
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, RefreshPomodoroUi);
+
+        // Debounced background save (2s idle) so rapid answering never triggers mid-session disk/Mongo GC hitch
         _cloudSaveCts?.Cancel();
         _cloudSaveCts = new CancellationTokenSource();
         var token = _cloudSaveCts.Token;
@@ -1171,7 +1221,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                await Task.Delay(400, token);
+                await Task.Delay(2000, token);
                 if (!token.IsCancellationRequested)
                 {
                     _hasPendingSave = false;
@@ -1262,6 +1312,27 @@ public partial class MainWindow : Window
     }
 
     private void OnCreateDeckClick(object sender, RoutedEventArgs e) => ShowDeckDialog(null);
+
+    private void ShowDeckDetail(StudyDeck deck)
+    {
+        var dlg = new DeckDetailDialog(
+            this,
+            deck,
+            () => _db.Items.Where(i => i.DeckId == deck.Id).ToList(),
+            () => _settings,
+            () =>
+            {
+                _selectedDeckId = deck.Id;
+                ShowItemDialog(null);
+            },
+            item => EditItem(item),
+            item => DeleteItem(item),
+            HandleItemUpdated,
+            HandleAiUsageRecorded,
+            ShowToast);
+        dlg.ShowDialog();
+        RefreshDashboard();
+    }
 
     private void EditDeck(StudyDeck deck) => ShowDeckDialog(deck);
 
@@ -1404,6 +1475,12 @@ public partial class MainWindow : Window
         ShowItemDialog(null);
     }
 
+    private void HandleItemUpdated(StudyItem item)
+    {
+        _ = _store.SaveDatabaseAsync(_db);
+        RefreshDashboard();
+    }
+
     private void EditItem(StudyItem item) => ShowItemDialog(item);
 
     private void ShowItemDialog(StudyItem? existingItem)
@@ -1449,6 +1526,41 @@ public partial class MainWindow : Window
         var exViBox = AddField("Ví dụ (VI)", existingItem?.ExampleVi ?? string.Empty);
         var noteBox = AddField("Ghi chú", existingItem?.Note ?? string.Empty, 56);
 
+        // Image URL + AI Web Image Picker
+        panel.Children.Add(new TextBlock { Text = "Hình minh hoạ (URL / ảnh máy tính)", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = (Brush)FindResource("TextSecondary") });
+        var imgRow = new Grid { Margin = new Thickness(0, 5, 0, 10) };
+        imgRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        imgRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var imageUrlBox = new System.Windows.Controls.TextBox
+        {
+            Text = existingItem?.ImageUrl ?? string.Empty,
+            Style = (Style)FindResource("ModernTextBoxStyle"),
+            Height = 36,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        Grid.SetColumn(imageUrlBox, 0);
+        imgRow.Children.Add(imageUrlBox);
+        var pickImgBtn = new Button
+        {
+            Content = "✨ Tìm ảnh AI",
+            Style = (Style)FindResource("MiniActionButtonStyle"),
+            Height = 36,
+            Padding = new Thickness(11, 0, 11, 0)
+        };
+        pickImgBtn.Click += (_, _) =>
+        {
+            var tempItem = existingItem != null
+                ? new StudyItem { Id = existingItem.Id, Term = termBox.Text.Trim(), Reading = readingBox.Text.Trim(), Meaning = meaningBox.Text.Trim(), ImageUrl = imageUrlBox.Text.Trim() }
+                : new StudyItem { Term = termBox.Text.Trim(), Reading = readingBox.Text.Trim(), Meaning = meaningBox.Text.Trim(), ImageUrl = imageUrlBox.Text.Trim() };
+            var picker = new WordImagePickerDialog(dlg, _settings, tempItem, HandleAiUsageRecorded);
+            if (picker.ShowDialog() == true && picker.DidChange)
+                imageUrlBox.Text = picker.SelectedImageUrl;
+        };
+        Grid.SetColumn(pickImgBtn, 1);
+        imgRow.Children.Add(pickImgBtn);
+        panel.Children.Add(imgRow);
+
         var btns = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
         var cancel = new Button { Content = "Hủy", Style = (Style)FindResource("GhostButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
         cancel.Click += (_, _) => dlg.Close();
@@ -1480,6 +1592,8 @@ public partial class MainWindow : Window
             exJpBox.IsEnabled = false;
             exViBox.IsEnabled = false;
             noteBox.IsEnabled = false;
+            imageUrlBox.IsEnabled = false;
+            pickImgBtn.IsEnabled = false;
             savingBox.Visibility = Visibility.Visible;
 
             try
@@ -1500,6 +1614,7 @@ public partial class MainWindow : Window
                         ExampleJp = exJpBox.Text.Trim(),
                         ExampleVi = exViBox.Text.Trim(),
                         Note = noteBox.Text.Trim(),
+                        ImageUrl = imageUrlBox.Text.Trim(),
                         CreatedAt = DateTime.Now
                     };
                     _db.Items.Add(fresh);
@@ -1513,6 +1628,7 @@ public partial class MainWindow : Window
                     existingItem.ExampleJp = exJpBox.Text.Trim();
                     existingItem.ExampleVi = exViBox.Text.Trim();
                     existingItem.Note = noteBox.Text.Trim();
+                    existingItem.ImageUrl = imageUrlBox.Text.Trim();
                 }
 
                 await _store.SaveDatabaseAsync(_db);
@@ -1534,6 +1650,8 @@ public partial class MainWindow : Window
                 exJpBox.IsEnabled = true;
                 exViBox.IsEnabled = true;
                 noteBox.IsEnabled = true;
+                imageUrlBox.IsEnabled = true;
+                pickImgBtn.IsEnabled = true;
                 ShowToast($"Lỗi lưu thẻ: {ex.Message}", false);
             }
         };

@@ -408,8 +408,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="12"
-                                Padding="8"
-                                Effect="{StaticResource CardShadow}">
+                                Padding="8">
                             <CalendarItem x:Name="PART_CalendarItem"
                                           Background="Transparent"
                                           Foreground="{TemplateBinding Foreground}"

@@ -405,6 +405,7 @@ class DatabaseStore(private val context: Context) {
                 exampleJp = doc.getString("ExampleJp") ?: doc.getString("exampleJp") ?: "",
                 exampleVi = doc.getString("ExampleVi") ?: doc.getString("exampleVi") ?: "",
                 note = doc.getString("Note") ?: doc.getString("note") ?: "",
+                imageUrl = doc.getString("ImageUrl") ?: doc.getString("imageUrl") ?: "",
                 createdAtMillis = doc.getDate("CreatedAt")?.time ?: System.currentTimeMillis(),
                 status = parseEnum(doc.get("Status") ?: doc.get("status"), MasteryStatus.New),
                 repetitions = (doc.get("Repetitions") as? Number)?.toInt() ?: 0,
@@ -560,6 +561,7 @@ class DatabaseStore(private val context: Context) {
                     .append("ExampleJp", i.exampleJp)
                     .append("ExampleVi", i.exampleVi)
                     .append("Note", i.note)
+                    .append("ImageUrl", i.imageUrl)
                     .append("CreatedAt", Date(i.createdAtMillis))
                     .append("Status", i.status.ordinal)
                     .append("Repetitions", i.repetitions)

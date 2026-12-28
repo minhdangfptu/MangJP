@@ -14,8 +14,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="16"
-                Padding="0,16,0,14"
-                Effect="{StaticResource CardShadow}">
+                Padding="0,16,0,14">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -81,8 +80,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="16"
-                Padding="22"
-                Effect="{StaticResource CardShadow}">
+                Padding="22">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

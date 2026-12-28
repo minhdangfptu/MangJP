@@ -16,8 +16,7 @@
         <Border Background="{DynamicResource BgCard}"
                 BorderBrush="{DynamicResource BorderSubtle}"
                 BorderThickness="0.75"
-                CornerRadius="16"
-                Effect="{StaticResource CardShadow}" />
+                CornerRadius="16" />
         <Border Background="{DynamicResource BgCard}"
                 BorderBrush="{DynamicResource BorderSubtle}"
                 BorderThickness="0.75"

@@ -15,7 +15,8 @@
         Background="{DynamicResource BgPrimary}"
         Foreground="{DynamicResource TextPrimary}"
         Closing="OnWindowClosing"
-        StateChanged="OnWindowStateChanged">
+        StateChanged="OnWindowStateChanged"
+        Loaded="OnWindowLoaded">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="34"
@@ -142,14 +143,22 @@
                             Foreground="{DynamicResource TextPrimary}"
                             Click="OnTitleMenuWorkspaceClick"
                             ToolTip="Mở nhanh màn hình học tập" />
+                    <Button Content="Dữ liệu"
+                            Style="{StaticResource TitleBarMenuBtnStyle}"
+                            Click="OnTitleMenuDataClick"
+                            ToolTip="Đồng bộ, Nhập/Xuất và công cụ AI" />
                     <Button Content="Hiển thị"
                             Style="{StaticResource TitleBarMenuBtnStyle}"
                             Click="OnTitleMenuViewClick"
-                            ToolTip="Giao diện &amp; thanh bên" />
+                            ToolTip="Giao diện, thanh bên &amp; Pomodoro" />
                     <Button Content="Cửa sổ"
                             Style="{StaticResource TitleBarMenuBtnStyle}"
                             Click="OnTitleMenuWindowClick"
                             ToolTip="Điều khiển cửa sổ &amp; thoát" />
+                    <Button Content="Trợ giúp"
+                            Style="{StaticResource TitleBarMenuBtnStyle}"
+                            Click="OnTitleMenuHelpClick"
+                            ToolTip="Hướng dẫn sử dụng &amp; thông tin ứng dụng" />
                 </StackPanel>
 
                 <!-- Right: Crisp flat caption buttons -->
@@ -184,8 +193,7 @@
                 Background="{DynamicResource BgHeader}"
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0,0,0.75,0"
-                Padding="0,16"
-                Effect="{StaticResource CardShadow}">
+                Padding="0,16">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -209,7 +217,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.12.6"
+                                <TextBlock Text="MDJP_Ver_1.12.7"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -405,8 +413,7 @@
                             BorderThickness="0.75"
                             CornerRadius="12"
                             Padding="8,6"
-                            Margin="0,0,0,8"
-                            Effect="{StaticResource CardShadow}">
+                            Margin="0,0,0,8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -462,8 +469,7 @@
                                 BorderBrush="{DynamicResource BorderDivider}"
                                 BorderThickness="0.75"
                                 CornerRadius="16"
-                                Padding="16"
-                                Effect="{StaticResource CardShadow}">
+                                Padding="16">
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
                                     <TextBlock Text="⏱ Pomodoro &amp; Mục tiêu"
@@ -548,8 +554,7 @@
                             BorderBrush="{DynamicResource BorderDivider}"
                             BorderThickness="0.75"
                             CornerRadius="12"
-                            Padding="12"
-                            Effect="{StaticResource CardShadow}">
+                            Padding="12">
                         <StackPanel>
                             <Grid>
                                 <TextBlock Text="🔥 Chuỗi học tập" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
@@ -566,7 +571,6 @@
                             CornerRadius="12"
                             Padding="12"
                             Margin="0,8,0,0"
-                            Effect="{StaticResource CardShadow}"
                             ToolTip="Thống kê mức sử dụng trợ lý AI thực tế trong ngày">
                         <StackPanel>
                             <Grid>
@@ -616,8 +620,7 @@
                         BorderThickness="0.75"
                         CornerRadius="16"
                         Padding="20,16"
-                        Margin="0,0,0,16"
-                        Effect="{StaticResource CardShadow}">
+                        Margin="0,0,0,16">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -654,7 +657,7 @@
 
                 <!-- 4 Sharp Metric Cards -->
                 <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
-                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0">
                         <Grid>
                             <StackPanel>
                                 <TextBlock Text="CHƯA HỌC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
@@ -667,7 +670,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0">
                         <Grid>
                             <StackPanel>
                                 <TextBlock Text="ĐANG HỌC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
@@ -680,7 +683,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0" Effect="{StaticResource CardShadow}">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Margin="0,0,12,0">
                         <Grid>
                             <StackPanel>
                                 <TextBlock Text="CẦN ÔN LẠI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
@@ -693,7 +696,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12" Effect="{StaticResource CardShadow}">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="14" Padding="16,12">
                         <Grid>
                             <StackPanel>
                                 <TextBlock Text="ĐÃ THUỘC" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
@@ -778,8 +781,7 @@
                             BorderBrush="{DynamicResource BorderDivider}"
                             BorderThickness="0.75"
                             CornerRadius="16"
-                            Padding="16"
-                            Effect="{StaticResource CardShadow}">
+                            Padding="16">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -878,7 +880,7 @@
 
                     <!-- SUB-TAB 1: AI -->
                     <StackPanel x:Name="SettingsPanelAi">
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="✨ Gemini Free API (Cấu hình bởi Admin)" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
                                 <TextBlock Text="Gemini API Key được Quản trị viên (Admin) cấu hình tập trung trong CSDL và tự động đồng bộ cho mọi tài khoản." FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
@@ -908,7 +910,7 @@
 
                     <!-- SUB-TAB 2: CLOUD & GOOGLE CALENDAR -->
                     <StackPanel x:Name="SettingsPanelCloud" Visibility="Collapsed">
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="☁ Server Cơ sở dữ liệu" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
                                 <TextBlock Text="Đồng bộ bộ từ, ghi chép bài học, tiến độ SRS và lịch học lên đám mây." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
@@ -933,7 +935,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22">
                             <StackPanel>
                                 <Grid Margin="0,0,0,4">
                                     <TextBlock Text="📅 Kết nối Google Calendar" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
@@ -981,7 +983,7 @@
                     <!-- SUB-TAB 3: NOTIFICATIONS & STUDY TIME REMINDER -->
                     <StackPanel x:Name="SettingsPanelNotify" Visibility="Collapsed">
                         <!-- Card A: Study Time Reminder -->
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="⏰ Thông báo đến giờ học tiếng Nhật" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
                                 <TextBlock Text="Tự động gửi thông báo Windows khi sắp đến khung giờ học đã đặt trong Lịch / Ghi chép." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
@@ -1012,7 +1014,7 @@
                         </Border>
 
                         <!-- Card B: SRS Due Reminder -->
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="🔁 Nhắc ôn tập từ vựng (Spaced Repetition)" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
                                 <TextBlock Text="Gửi thông báo Windows khi có từ chưa nhớ hoặc từ đã nhớ đến hạn ôn." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,14" />
@@ -1035,7 +1037,7 @@
 
                     <!-- SUB-TAB 4: APPEARANCE & SYSTEM -->
                     <StackPanel x:Name="SettingsPanelSystem" Visibility="Collapsed">
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                             <Grid>
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                     <TextBlock x:Name="AccountCardTitle" Text="👤 Chưa đăng nhập" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
@@ -1045,7 +1047,7 @@
                             </Grid>
                         </Border>
 
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16" Effect="{StaticResource CardShadow}">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0.75" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="🎨 Giao diện &amp; Cửa sổ" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4" />
                                 <TextBlock Text="Tùy chỉnh chế độ Sáng/Tối và hành vi khay hệ thống." FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,16" />
@@ -1098,8 +1100,7 @@
                     Margin="24"
                     CornerRadius="12"
                     Padding="16,10"
-                    Background="{DynamicResource ToastSuccessBg}"
-                    Effect="{StaticResource CardShadow}">
+                    Background="{DynamicResource ToastSuccessBg}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock x:Name="ToastText"
                                VerticalAlignment="Center"
@@ -1137,8 +1138,7 @@
                     BorderBrush="{DynamicResource BorderDivider}"
                     BorderThickness="0.75"
                     CornerRadius="16"
-                    Padding="22,18"
-                    Effect="{StaticResource CardShadow}">
+                    Padding="22,18">
                 <StackPanel>
                     <TextBlock x:Name="ActionLoadingText"
                                Text="⏳ Đang lưu &amp; đồng bộ dữ liệu..."
@@ -1171,8 +1171,7 @@
                     BorderBrush="{DynamicResource BorderDivider}"
                     BorderThickness="0.75"
                     CornerRadius="18"
-                    Padding="24"
-                    Effect="{StaticResource CardShadow}">
+                    Padding="24">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                     <Image Source="pack://application:,,,/Assets/MangJP.png"

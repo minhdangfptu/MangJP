@@ -239,8 +239,9 @@ public partial class UserGuideView : UserControl
                     "Nhãn trạng thái dưới logo cho biết đang lưu trên máy hay Đã lưu trực tuyến (có thể bấm trực tiếp để đồng bộ ngay).",
                     "Thanh '⏱ Pomodoro & Mục tiêu ngày': bấm ▶ để bắt đầu ngay hoặc bấm vào đồng hồ để mở popup chọn 25p / 50p / Nghỉ 5p / Nghỉ 15p và đặt mục tiêu số phiên Pomodoro, số lượt ôn tập mỗi ngày.",
                     "Thẻ '🔥 Chuỗi học tập': đếm số ngày học liên tục và số lượt ôn hôm nay.",
-                    "Thẻ '✨ Mức dùng AI': thống kê số lượt gọi AI và mức dùng thực tế trong ngày và tổng cộng."
-                ], "App chạy ngầm dưới khay hệ thống khi bấm đóng cửa sổ (X); nhấp đúp biểu tượng MăngJP ở khay để mở lại hoặc chuột phải chọn 'Thoát hẳn'.")
+                    "Thẻ '✨ Mức dùng AI': thống kê số lượt gọi AI và mức dùng thực tế trong ngày và tổng cộng.",
+                    "Thanh tiêu đề phẳng phía trên (kiểu hiện đại, tự đổi màu Sáng/Tối) gồm 5 menu nhanh: 'MăngJP' (mở nhanh các màn hình học), 'Dữ liệu' (đồng bộ, nhập AI, giải bài AI, nhập/xuất), 'Hiển thị' (thu gọn sidebar, Sáng/Tối/Hệ thống), 'Cửa sổ' (thu nhỏ, phóng to, thoát), 'Trợ giúp' (hướng dẫn, cài đặt, phiên bản)."
+                ], "Bấm nút đóng cửa sổ (X) sẽ lưu toàn bộ dữ liệu chờ và thoát hẳn ứng dụng (không còn chạy ngầm dưới khay hệ thống).")
             ]),
 
         new(
@@ -282,8 +283,9 @@ public partial class UserGuideView : UserControl
                     "Hỗ trợ đổi Font chữ, Cỡ chữ, In đậm/Nghiêng/Gạch chân, Tô màu, Canh lề, Danh sách chấm/số, Chèn bảng.",
                     "Dùng phím Tab / Shift+Tab để thụt lề hoặc giảm thụt lề nhanh; Ctrl+Z / Ctrl+Y để hoàn tác/làm lại.",
                     "Bấm nút ảnh hoặc nhấn Ctrl+Shift+V khi đang copy ảnh chụp slide/vở viết: AI tự đọc và chèn thẳng nội dung vào vị trí con trỏ, giữ nguyên thụt dòng và gạch đầu dòng.",
-                    "Bôi đen bất kỳ từ tiếng Nhật nào trong ghi chép rồi chuột phải chọn '📖 Tra từ đang chọn trong Từ điển' hoặc '✨ Gửi đoạn đang chọn sang Nhập AI'."
-                ], "Khi lưu/xóa bài học, màn hình hiển thị thanh tiến trình đồng bộ để tránh bấm trùng thao tác.")
+                    "Bôi đen bất kỳ từ tiếng Nhật nào trong ghi chép rồi chuột phải chọn '📖 Tra từ đang chọn trong Từ điển' hoặc '✨ Gửi đoạn đang chọn sang Nhập AI'.",
+                    "Chữ mặc định trong ghi chép tự động đổi màu theo chế độ Sáng ↔ Tối (không bị kẹt chữ trắng trên nền sáng hay chữ đen trên nền tối), vẫn giữ nguyên các màu nhấn (đỏ, cam, xanh dương, xanh lá) và nền highlight bạn chọn."
+                ], "Khi lưu/xóa bài học, màn hình hiển thị thanh tiến trình đồng bộ để tránh bấm trùng thao tác; định dạng chữ (ContentXaml) được bảo vệ an toàn khi đồng bộ giữa Windows & Android.")
             ]),
 
         new(
@@ -298,12 +300,12 @@ public partial class UserGuideView : UserControl
                     "4 thẻ trạng thái rõ ràng ngay đầu trang: 🆕 Chưa học (thẻ mới), 📖 Đang học (đã đúng 1–2 lần, < 7 ngày), ⏰ Cần ôn lại (trả lời sai hoặc tới lịch ôn), 🏆 Đã thuộc (chu kỳ nhớ >= 7 ngày).",
                     "Mỗi bộ thẻ hiển thị ngày tạo, số thẻ, số thẻ đã thuộc và dòng '🕒 Lần ôn gần nhất' để biết bộ nào cần ưu tiên ôn.",
                     "Ô tìm từ vựng phía trên hỗ trợ tiếng Nhật, Kana và tiếng Việt không dấu (VD: gõ 'loi hua' sẽ ra 'lời hứa').",
-                    "Bấm '+ Bộ mới' để tạo bộ thẻ mới kèm chọn loại bộ thẻ (Từ vựng / Ngữ pháp / Kanji / Khác); bấm '✏ Sửa', '🗑 Xóa' hoặc '🔀 Gộp' ngay trên từng bộ thẻ."
+                    "Bấm '+ Bộ mới' để tạo bộ thẻ mới kèm chọn loại bộ thẻ (Từ vựng / Ngữ pháp / Kanji / Khác); bấm '👁 Xem chi tiết' để mở danh sách toàn bộ thẻ trong bộ (kèm tìm kiếm không dấu, lọc trạng thái, xem ảnh thumbnail, nghe phát âm, gắn ảnh AI, sửa/xóa nhanh), hoặc bấm '✏ Sửa', '🗑 Xóa', '🔀 Gộp'."
                 ]),
-                new("Quản lý thẻ & Phân tích Kanji", [
-                    "Bấm '+ Thêm thẻ' ở góc trên bảng chi tiết bên phải để thêm thủ công từng thẻ mới vào bộ đang chọn.",
-                    "Trên từng thẻ có các nút nhanh: 🔊 Phát âm, 漢 Phân tích Kanji (bộ thủ, âm On/Kun, Hán Việt, mẹo nhớ, từ ghép + lưu cache DB), ✏ Sửa thẻ, ✕ Xóa thẻ (hoặc chuột phải vào dòng thẻ để tra từ điển / di chuyển / sao chép).",
-                    "Các thao tác tạo mới/chỉnh sửa trong modal đều có thanh progress bar chạy ngay trong modal tới khi lưu & đồng bộ xong."
+                new("Quản lý thẻ, Hình minh hoạ AI & Phân tích Kanji", [
+                    "Bấm '+ Thêm thẻ' ở góc trên bảng chi tiết (hoặc trong màn '👁 Xem chi tiết') để thêm thủ công thẻ mới vào bộ đang chọn.",
+                    "Mỗi thẻ hỗ trợ đính kèm hình minh hoạ: bấm '🖼 Ảnh' / '✨ Tìm ảnh AI' để Gemini gợi ý từ khóa tiếng Anh ngắn và tìm ảnh miễn phí từ Wikipedia EN / Wikimedia Commons / Wikipedia JP, dán link URL hoặc chọn ảnh từ máy tính.",
+                    "Trên từng thẻ có các nút nhanh: 🔊 Phát âm, 漢 Phân tích Kanji (bộ thủ, âm On/Kun, Hán Việt, mẹo nhớ, từ ghép + lưu cache DB), ✏ Sửa thẻ, ✕ Xóa thẻ (hoặc chuột phải vào dòng thẻ để tra từ điển / di chuyển / sao chép)."
                 ])
             ]),
 
@@ -322,8 +324,8 @@ public partial class UserGuideView : UserControl
                 ]),
                 new("6 chế độ học, Lưu phiên & Ý nghĩa màu ô vuông", [
                     "Hệ thống tự lưu phiên làm bài riêng cho từng chế độ: chuyển qua lại giữa Trắc nghiệm ↔ Nghe hiểu ↔ Điền từ ↔ Kết hợp ↔ Flashcard hoặc sang Tổng quan vẫn giữ nguyên kết quả và vị trí đang làm.",
-                    "🃏 Flashcard: bấm thẻ hoặc Space để lật, phím R để ẩn/hiện cách đọc Kana, phím ← / → để chuyển thẻ không cần chấm, phím 1–4 để chấm điểm SRS.",
-                    "🔘 Trắc nghiệm: chọn 1 trong 4 nghĩa bằng chuột hoặc phím 1–4 (câu hỏi giữa card, 4 ô đáp án dàn ngang phía dưới); trả lời đúng tự chuyển câu sau 1 giây.",
+                    "🃏 Flashcard: bấm thẻ hoặc Space để lật, phím R để ẩn/hiện cách đọc Kana, phím ← / → để chuyển thẻ không cần chấm, phím 1–4 để chấm điểm SRS, nút '🖼 Ảnh' ở góc trên phải để gắn/đổi hình minh hoạ (ảnh hiển thị ở mặt sau khi lật thẻ).",
+                    "🔘 Trắc nghiệm: chọn 1 trong 4 nghĩa bằng chuột hoặc phím 1–4 (các ô đáp án gọn gàng không đánh số tiền tố); trả lời đúng tự chuyển câu sau 1 giây.",
                     "🎧 Nghe hiểu: tự động phát âm tiếng Nhật chuẩn qua bộ phát Windows mượt mà (ưu tiên Kana thật), bấm Space để nghe lại hoặc bấm '👁 Hiện chữ gợi ý'.",
                     "✍ Điền từ: gõ đáp án bằng Kanji hoặc Hiragana/Katakana, hỗ trợ nút Gợi ý chữ đầu.",
                     "⚡ Kết hợp: yêu cầu vượt qua Bước 1 (Trắc nghiệm) rồi tới Bước 2 (Điền từ) để ghi nhớ sâu.",
@@ -367,7 +369,7 @@ public partial class UserGuideView : UserControl
                     "Check '⚡ Chế độ tiết kiệm' (khuyên dùng cho bản miễn phí): AI chỉ trích Từ + Cách đọc + Nghĩa gọn nhẹ, không tự tạo thêm ví dụ thừa; bỏ check nếu muốn AI tạo thêm câu ví dụ & ghi chú."
                 ]),
                 new("Kiểm tra trùng, Trích xuất Kanji đơn & Lưu bộ", [
-                    "Khi quét bài học Kanji, AI tự động trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH (kèm đầy đủ âm On/Kun và âm Hán Việt) cùng tất cả các từ ghép đi kèm.",
+                    "Khi quét bài học Kanji, AI tự động trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH (kèm đầy đủ âm On/Kun, âm Hán Việt, đồng thời chép nguyên câu chuyện/mẹo nhớ 'MẸO:' và bộ thủ 'BỘ:' từ slide vào cột Ghi chú) cùng tất cả các từ ghép đi kèm.",
                     "Sau khi AI trả về kết quả, thanh trạng thái hiển thị số mục mới, mức điểm AI đã dùng và tự động tô vàng các từ đã tồn tại trong thư viện (ghi rõ tên bộ chứa từ trùng).",
                     "Hỗ trợ tách nhanh (Không cần AI) theo định dạng 'Từ - Cách đọc - Nghĩa', và bộ nút chuyển đổi nhanh sang Hiragana / Katakana / Kanji.",
                     "Chọn '➕ Tạo bộ từ mới' (kèm phân loại Từ vựng / Ngữ pháp / Kanji / Khác) hoặc chọn bộ thẻ có sẵn để thêm tiếp."

@@ -150,14 +150,55 @@ public sealed class GeminiParserService
                 return new GeminiParseResult { Usage = usage, ErrorMessage = "Phản hồi từ Gemini không chứa nội dung." };
             }
 
-            string? rawModelText = parts[0].GetProperty("text").GetString();
+            string? rawModelText = null;
+            foreach (var part in parts.EnumerateArray())
+            {
+                if (part.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True)
+                    continue;
+                if (part.TryGetProperty("text", out var t))
+                {
+                    rawModelText = t.GetString();
+                    break;
+                }
+            }
+            rawModelText ??= parts[0].GetProperty("text").GetString();
             if (string.IsNullOrWhiteSpace(rawModelText))
             {
                 return new GeminiParseResult { Usage = usage, ErrorMessage = "Nội dung JSON từ Gemini bị trống." };
             }
 
-            string cleaned = StripCodeFences(rawModelText);
-            var dto = JsonSerializer.Deserialize<GeminiStructuredDto>(cleaned, JsonOptions);
+            string cleaned = StripCodeFences(rawModelText).Trim();
+            GeminiStructuredDto? dto;
+            if (cleaned.StartsWith('['))
+            {
+                var bareItems = JsonSerializer.Deserialize<List<GeminiItemDto>>(cleaned, JsonOptions);
+                dto = new GeminiStructuredDto { Items = bareItems };
+            }
+            else
+            {
+                int firstBrace = cleaned.IndexOf('{');
+                int firstBracket = cleaned.IndexOf('[');
+                if (firstBracket >= 0 && (firstBrace < 0 || firstBracket < firstBrace))
+                {
+                    int lastBracket = cleaned.LastIndexOf(']');
+                    if (lastBracket > firstBracket)
+                    {
+                        var bareItems = JsonSerializer.Deserialize<List<GeminiItemDto>>(cleaned[firstBracket..(lastBracket + 1)], JsonOptions);
+                        dto = new GeminiStructuredDto { Items = bareItems };
+                    }
+                    else
+                    {
+                        dto = JsonSerializer.Deserialize<GeminiStructuredDto>(cleaned, JsonOptions);
+                    }
+                }
+                else
+                {
+                    int lastBrace = cleaned.LastIndexOf('}');
+                    if (firstBrace >= 0 && lastBrace > firstBrace)
+                        cleaned = cleaned[firstBrace..(lastBrace + 1)];
+                    dto = JsonSerializer.Deserialize<GeminiStructuredDto>(cleaned, JsonOptions);
+                }
+            }
             if (dto?.Items == null || dto.Items.Count == 0)
             {
                 return new GeminiParseResult { Usage = usage, ErrorMessage = "Không trích xuất được từ vựng hoặc ngữ pháp nào." };
@@ -659,7 +700,7 @@ public sealed class GeminiParserService
         return JsonSerializer.Serialize(payload);
     }
 
-    private static AiTokenUsage? ExtractUsageMetadata(JsonDocument doc)
+    public static AiTokenUsage? ExtractUsageMetadata(JsonDocument doc)
     {
         if (!doc.RootElement.TryGetProperty("usageMetadata", out var meta))
             return null;

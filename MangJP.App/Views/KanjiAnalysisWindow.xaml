@@ -57,8 +57,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="16"
-                Padding="20"
-                Effect="{StaticResource CardShadow}">
+                Padding="20">
             <Grid>
                 <!-- Loading State -->
                 <StackPanel x:Name="LoadingPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">

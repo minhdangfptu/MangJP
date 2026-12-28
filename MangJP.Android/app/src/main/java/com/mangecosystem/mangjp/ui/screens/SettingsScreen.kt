@@ -420,7 +420,7 @@ fun SettingsScreen(
                     MangCard {
                         MangSectionHeader(
                             title = "Giao diện & Hệ thống",
-                            subtitle = "MDJP_Ver_1.12.6 · Phát triển bởi Minh Đặng",
+                            subtitle = "MDJP_Ver_1.12.7 · Phát triển bởi Minh Đặng",
                             icon = Icons.Rounded.Palette
                         )
                         Text(

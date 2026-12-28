@@ -14,8 +14,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="16"
-                Padding="22"
-                Effect="{StaticResource CardShadow}">
+                Padding="22">
             <StackPanel>
                 <TextBlock Text="📤 Xuất dữ liệu"
                            FontSize="17" FontWeight="Bold"
@@ -74,8 +73,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="16"
-                Padding="22"
-                Effect="{StaticResource CardShadow}">
+                Padding="22">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

@@ -16,8 +16,7 @@
                 BorderBrush="{DynamicResource BorderDivider}"
                 BorderThickness="0.75"
                 CornerRadius="14"
-                Padding="16"
-                Effect="{StaticResource CardShadow}">
+                Padding="16">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.45*" />
@@ -260,8 +259,7 @@
                                             CornerRadius="12"
                                             Padding="8"
                                             Width="280"
-                                            MaxHeight="320"
-                                            Effect="{StaticResource CardShadow}">
+                                            MaxHeight="320">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -346,8 +344,7 @@
                     BorderBrush="{DynamicResource BorderDivider}"
                     BorderThickness="0.75"
                     CornerRadius="12"
-                    Padding="12"
-                    Effect="{StaticResource CardShadow}">
+                    Padding="12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

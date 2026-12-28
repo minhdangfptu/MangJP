@@ -67,6 +67,7 @@ data class StudyItem(
     val exampleJp: String = "",
     val exampleVi: String = "",
     val note: String = "",
+    val imageUrl: String = "",
     val createdAtMillis: Long = System.currentTimeMillis(),
     val status: MasteryStatus = MasteryStatus.New,
     val repetitions: Int = 0,

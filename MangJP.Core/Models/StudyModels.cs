@@ -65,6 +65,7 @@ public sealed class StudyItem
     public string ExampleJp { get; set; } = string.Empty;
     public string ExampleVi { get; set; } = string.Empty;
     public string Note { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 
     // Spaced Repetition (SRS) state
