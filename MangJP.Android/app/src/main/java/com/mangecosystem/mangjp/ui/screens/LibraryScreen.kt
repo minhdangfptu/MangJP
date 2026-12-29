@@ -218,12 +218,8 @@ fun LibraryScreen(
                     val expanded = expandedDeckId == deck.id
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            if (deck.id == selectedDeckId) 1.25.dp else 0.75.dp,
-                            if (deck.id == selectedDeckId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSelectDeck(deck.id) }
@@ -376,9 +372,8 @@ fun LibraryScreen(
             } else {
                 items(filteredItems, key = { it.id }) { item ->
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline)
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface
                     ) {
                         Row(
                             modifier = Modifier

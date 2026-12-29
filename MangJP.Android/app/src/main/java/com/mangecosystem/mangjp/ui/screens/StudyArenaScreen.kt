@@ -413,16 +413,32 @@ fun StudyArenaScreen(
         when (activeMode) {
             StudyMode.Flashcard -> {
                 var flipped by remember(currentItem.id, currentIndex) { mutableStateOf(false) }
-                val scaleX by animateFloatAsState(targetValue = if (flipped) 1f else 0.996f, label = "flip")
+                val rotation by animateFloatAsState(
+                    targetValue = if (flipped) 180f else 0f,
+                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 360),
+                    label = "cardFlip3D"
+                )
+                val showBack = rotation > 90f
 
                 MangCard(
                     contentPadding = 20.dp,
-                    cornerRadius = 18.dp,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 250.dp)
-                        .graphicsLayer { this.scaleX = scaleX }
+                        .defaultMinSize(minHeight = 260.dp)
+                        .graphicsLayer {
+                            rotationY = rotation
+                            cameraDistance = 14f * density
+                        }
                         .clickable { flipped = !flipped }
                 ) {
+                  Column(
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .graphicsLayer {
+                              // Keep back face text readable (not horizontally mirrored)
+                              rotationY = if (showBack) 180f else 0f
+                          }
+                  ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -433,7 +449,11 @@ fun StudyArenaScreen(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                text = currentItem.type.name,
+                                text = when (currentItem.type.name) {
+                                    "Grammar" -> "Ngữ pháp"
+                                    "Note" -> "Ghi chú"
+                                    else -> "Từ vựng"
+                                },
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
@@ -504,7 +524,7 @@ fun StudyArenaScreen(
                         )
                     }
 
-                    if (flipped) {
+                    if (showBack) {
                         Spacer(Modifier.height(12.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         Spacer(Modifier.height(12.dp))
@@ -560,6 +580,7 @@ fun StudyArenaScreen(
                             )
                         }
                     }
+                  }
                 }
 
                 // 4 SRS Rating Buttons

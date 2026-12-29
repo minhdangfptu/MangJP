@@ -237,12 +237,12 @@ class DatabaseStore(private val context: Context) {
                     saveToMongo(localOrSeeded, settings.mongoConnectionString, settings.mongoDatabaseName, userId)
                     saveLocal(localOrSeeded, settings)
                     isCloudConnected = true
-                    lastSyncMessage = "☁ MongoDB Atlas"
+                    lastSyncMessage = "☁ Đã lưu trực tuyến"
                     return localOrSeeded
                 }
                 saveLocal(cloudDb, settings)
                 isCloudConnected = true
-                lastSyncMessage = "☁ MongoDB Atlas"
+                lastSyncMessage = "☁ Đã lưu trực tuyến"
                 return cloudDb
             } catch (e: Throwable) {
                 Log.e("MangJP", "loadFromMongo failed", e)
@@ -271,7 +271,7 @@ class DatabaseStore(private val context: Context) {
         try {
             saveToMongo(db, settings.mongoConnectionString, settings.mongoDatabaseName, userId)
             isCloudConnected = true
-            lastSyncMessage = "☁ MongoDB Atlas"
+            lastSyncMessage = "☁ Đã lưu trực tuyến"
         } catch (e: Throwable) {
             Log.e("MangJP", "saveToMongo failed", e)
             isCloudConnected = false
@@ -287,7 +287,7 @@ class DatabaseStore(private val context: Context) {
             val client = getOrCreateMongoClient(connectionString)
             val db = client.getDatabase(databaseName.ifBlank { "HocNhatCungMangJP" }.trim())
             db.runCommand(Document("ping", 1))
-            true to "Kết nối MongoDB Atlas thành công!"
+            true to "Kết nối Server thành công!"
         } catch (e: Throwable) {
             Log.e("MangJP", "testMongoConnection failed", e)
             false to "Kết nối thất bại (${e.javaClass.simpleName}): ${e.message}"
@@ -364,7 +364,7 @@ class DatabaseStore(private val context: Context) {
             val parts = data.trim().split(" ")
             if (parts.size >= 4) "${parts[3].trimEnd('.')}:${parts[2]}" else null
         }
-        if (seeds.isEmpty()) throw IllegalStateException("Không tìm thấy host MongoDB Atlas")
+        if (seeds.isEmpty()) throw IllegalStateException("Không thể kết nối đến server, vui lòng kiểm tra lại.")
 
         val txtOptions = try {
             val txtJson = resolveDoh(host, "TXT")

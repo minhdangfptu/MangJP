@@ -50,53 +50,40 @@ fun SplashScreen() {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.mangjp_logo),
-                    contentDescription = "MăngJP Logo",
-                    modifier = Modifier.size(72.dp)
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "MăngJP",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.12.12",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(18.dp))
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth(0.75f)
-                        .height(4.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Đang tải...",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            Image(
+                painter = painterResource(R.drawable.mangjp_logo),
+                contentDescription = "MăngJP Logo",
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(22.dp))
+            )
+            Text(
+                text = "MăngJP",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .size(26.dp),
+                strokeWidth = 3.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
+        Text(
+            text = "MDJP_Ver_1.12.13",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 36.dp)
+        )
     }
 }
 
@@ -136,29 +123,28 @@ fun OnboardingDialog(
 ) {
     val slides = listOf(
         Triple("🌸", "Chào mừng đến với MăngJP", listOf(
-            "• Học tiếng Nhật phong cách Quizlet Premium thuộc Măng Ecosystem.",
-            "• Đồng bộ dữ liệu hai chiều với bản Windows qua MongoDB Atlas.",
+            "• Học tiếng Nhật thông minh với Flashcard, Trắc nghiệm, Nghe hiểu & Luyện viết.",
+            "• Tự động đồng bộ bộ thẻ, ghi chép và tiến độ học giữa điện thoại và máy tính.",
             "• Tìm kiếm tiếng Việt không dấu cực nhanh."
         )),
-        Triple("✨", "Nhập bài học bằng Gemini AI & Thủ công", listOf(
-            "• Dán văn bản thô hoặc chọn ảnh chụp sách/màn hình.",
-            "• Gemini AI tự động tách Từ vựng, Kanji, Ngữ pháp & Ví dụ.",
-            "• Hỗ trợ chuyển Romaji ↔ Hiragana / Katakana / Kanji."
+        Triple("✨", "Trợ lý AI tích hợp sẵn", listOf(
+            "• Chụp ảnh hoặc chọn ảnh sách/slide để AI tự tạo bộ thẻ từ vựng, Kanji & ngữ pháp.",
+            "• Từ có Kanji luôn ưu tiên cách đọc Hiragana/Katakana chuẩn.",
+            "• Giải bài tập tiếng Nhật ngắn gọn, đánh dấu rõ đáp án đúng."
         )),
-        Triple("🎯", "Đấu trường Học 5 chế độ", listOf(
-            "• 🃏 Flashcard: Chạm lật thẻ, phát âm tiếng Nhật, tự chấm SRS.",
-            "• 🔘 Trắc nghiệm & ✍ Điền từ: Phản xạ nhanh, chấm đáp án tức thì.",
-            "• ⚡ Kết hợp (Learn Mode) & 🎮 Ghép thẻ tốc độ."
+        Triple("🎯", "Ôn tập thông minh 6 chế độ", listOf(
+            "• Flashcard lật 3D mượt mà, phát âm tiếng Nhật, tự chấm mức nhớ SRS.",
+            "• Trắc nghiệm, Nghe hiểu, Điền từ, Kết hợp và Ghép thẻ tốc độ.",
+            "• Bấm 'Ôn tập' ở thanh dưới cùng để học ngay từ đến hạn & từ yếu."
         )),
-        Triple("🔔", "Ghi chép, Lịch học & Spaced Repetition", listOf(
-            "• Ghi chép bài học kèm link hỗ trợ, tài liệu chuẩn bị, BTVN.",
-            "• Quản lý lịch học theo ngày và nhận thông báo nhắc ôn từ vựng.",
-            "• Bấm '⚡ Ôn tập thông minh' để giải quyết từ chưa nhớ & đến hạn."
+        Triple("🧭", "Điều hướng gọn gàng trên điện thoại", listOf(
+            "• 5 tab dưới cùng: Hôm nay · Thư viện · Ôn tập · Từ điển · Thêm.",
+            "• Vào 'Thêm' để mở Luyện viết, Giải bài AI, Nhập AI, Ghi chép, Lịch học & Cài đặt.",
+            "• Không cần cấu hình kỹ thuật — đăng nhập và học ngay!"
         ))
     )
 
     var step by remember { mutableIntStateOf(0) }
-    var apiKey by remember { mutableStateOf(initialApiKey) }
     val (icon, title, bullets) = slides[step]
 
     Dialog(onDismissRequest = { onComplete(null) }) {
@@ -185,7 +171,7 @@ fun OnboardingDialog(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
-                    TextButton(onClick = { onComplete(apiKey.takeIf { it.isNotBlank() }) }) {
+                    TextButton(onClick = { onComplete(null) }) {
                         Text("Bỏ qua")
                     }
                 }
@@ -206,17 +192,6 @@ fun OnboardingDialog(
                             Text(b, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
-                }
-
-                if (step == 1) {
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = apiKey,
-                        onValueChange = { apiKey = it },
-                        label = { Text("Gemini API Key (tuỳ chọn)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -248,7 +223,7 @@ fun OnboardingDialog(
                         }
                         Button(onClick = {
                             if (step < slides.size - 1) step++
-                            else onComplete(apiKey.takeIf { it.isNotBlank() })
+                            else onComplete(null)
                         }) {
                             Text(if (step == slides.size - 1) "Bắt đầu!" else "Tiếp theo")
                         }

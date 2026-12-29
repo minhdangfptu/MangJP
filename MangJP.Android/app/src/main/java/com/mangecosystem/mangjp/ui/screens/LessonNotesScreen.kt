@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
@@ -84,6 +86,7 @@ fun LessonNotesScreen(
     val context = LocalContext.current
     val dateFmt = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
 
+    var isEditing by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     val filteredNotes = remember(notes, searchQuery) {
         notes.filter {
@@ -110,34 +113,41 @@ fun LessonNotesScreen(
     var showSaveConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Header Card with Search & Horizontal Note Pills
-        MangCard {
-            MangSectionHeader(
-                title = "Nhật ký bài học (${notes.size})",
-                subtitle = "Ghi chú ngữ pháp, link bài giảng & BTVN",
-                icon = Icons.AutoMirrored.Rounded.MenuBook,
-                trailing = {
-                    MangPrimaryButton(
-                        text = "Bài mới",
-                        icon = Icons.Rounded.Add,
-                        onClick = {
-                            val fresh = LessonNote(
-                                studyDateMillis = System.currentTimeMillis(),
-                                studyTime = "19:30 - 21:00",
-                                title = "Bài học ${dateFmt.format(Date())}"
-                            )
-                            onSaveNote(fresh)
-                        }
-                    )
-                }
-            )
+    // STEP 1: MASTER NOTES LIST SCREEN (choose a lesson note before editing!)
+    if (!isEditing) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Chọn buổi học để xem / sửa (${notes.size})",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                MangPrimaryButton(
+                    text = "Bài mới",
+                    icon = Icons.Rounded.Add,
+                    onClick = {
+                        val fresh = LessonNote(
+                            studyDateMillis = System.currentTimeMillis(),
+                            studyTime = "19:30 - 21:00",
+                            title = "Bài học ${dateFmt.format(Date())}"
+                        )
+                        onSaveNote(fresh)
+                        onSelectNote(fresh.id)
+                        isEditing = true
+                    }
+                )
+            }
 
             MangTextField(
                 value = searchQuery,
@@ -146,41 +156,102 @@ fun LessonNotesScreen(
                 leadingIcon = Icons.Rounded.Search
             )
 
-            if (filteredNotes.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(filteredNotes, key = { it.id }) { note ->
-                        val selected = note.id == currentNote?.id
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            ),
-                            modifier = Modifier
-                                .width(190.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onSelectNote(note.id) }
+            if (filteredNotes.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Chưa có ghi chép nào. Bấm \"Bài mới\" để bắt đầu!",
+                        modifier = Modifier.padding(20.dp),
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                filteredNotes.forEach { note ->
+                    Surface(
+                        onClick = {
+                            onSelectNote(note.id)
+                            isEditing = true
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
-                                    text = dateFmt.format(Date(note.studyDateMillis)),
-                                    fontSize = 11.sp,
+                                    text = SimpleDateFormat("dd/MM", Locale.getDefault()).format(Date(note.studyDateMillis)),
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.primary
                                 )
-                                Spacer(Modifier.height(2.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = note.title.ifBlank { "(Chưa đặt tên)" },
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val preview = note.contentPlainText.trim().lineSequence().firstOrNull()?.take(60)
+                                    ?: note.studyTime.ifBlank { "Chưa có nội dung" }
+                                Text(
+                                    text = preview,
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
                         }
                     }
                 }
+            }
+        }
+        return
+    }
+
+    // STEP 2: FOCUSED NOTE EDITOR SCREEN
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Back to list pill
+        Surface(
+            onClick = { isEditing = false },
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Danh sách", modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Danh sách ghi chép", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

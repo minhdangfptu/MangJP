@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -137,6 +138,26 @@ fun ImportAiScreen(
         }
     }
 
+    val takePhotoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bmp: Bitmap? ->
+        if (bmp != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    val out = ByteArrayOutputStream()
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 86, out)
+                    out.toByteArray()
+                }
+                if (selectedImages.size < 8) {
+                    selectedImages.add(ImageAttachment(bytes = bytes, mimeType = "image/jpeg"))
+                    onShowToast("Đã chụp và đính kèm ảnh #${selectedImages.size} cho AI!", true)
+                } else {
+                    onShowToast("Đã đạt tối đa 8 ảnh đính kèm.", false)
+                }
+            }
+        }
+    }
+
     fun launchImagePicker() {
         pickImagesLauncher.launch(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -195,7 +216,14 @@ fun ImportAiScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (selectedImages.size < 8) {
                                     Text(
-                                        text = "+ Thêm ảnh",
+                                        text = "📷 Chụp thêm",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.clickable { takePhotoLauncher.launch(null) }
+                                    )
+                                    Text(
+                                        text = "+ Chọn ảnh",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -267,12 +295,23 @@ fun ImportAiScreen(
                     }
                 }
             } else {
-                MangSecondaryButton(
-                    text = "Chọn 1 hoặc nhiều ảnh (tối đa 8 ảnh)",
-                    icon = Icons.Rounded.Image,
-                    onClick = { launchImagePicker() },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MangSecondaryButton(
+                        text = "Chụp ảnh",
+                        icon = Icons.Rounded.CameraAlt,
+                        onClick = { takePhotoLauncher.launch(null) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MangSecondaryButton(
+                        text = "Chọn ảnh",
+                        icon = Icons.Rounded.Image,
+                        onClick = { launchImagePicker() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             if (isBusy) {

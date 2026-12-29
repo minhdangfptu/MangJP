@@ -248,4 +248,12 @@ Assert(parsedUpdate != null && parsedUpdate.LatestVersion == "1.12.10" && parsed
 Assert(AppUpdateService.ParseLatestReleaseJson(fakeReleaseJson, "MDJP_Ver_1.12.10") == null,
     "Returns null when current version matches latest release");
 
+// 16. Reading normalization: Kanji terms must use Hiragana/Katakana, Kana terms keep Romaji
+Assert(GeminiParserService.NormalizeReadingForTerm("生意気な", "namaikina") == "なまいきな",
+    "Kanji term converts ASCII Romaji reading to Hiragana");
+Assert(GeminiParserService.NormalizeReadingForTerm("食べる", "たべる") == "たべる",
+    "Kanji term keeps existing Hiragana reading unchanged");
+Assert(GeminiParserService.NormalizeReadingForTerm("かわいらしい", "kawairashii") == "kawairashii",
+    "Pure Hiragana term preserves Romaji reading");
+
 Console.WriteLine($"\nAll {passed} tests passed!");

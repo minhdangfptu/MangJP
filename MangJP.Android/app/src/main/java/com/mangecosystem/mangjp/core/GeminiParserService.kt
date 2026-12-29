@@ -59,7 +59,7 @@ object GeminiParserService {
         images: List<ImageAttachment>
     ): GeminiParseResult = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
-            return@withContext GeminiParseResult(errorMessage = "Chưa cấu hình Gemini API Key trong Cài đặt.")
+            return@withContext GeminiParseResult(errorMessage = "Tính năng AI chưa sẵn sàng. Vui lòng kiểm tra mạng hoặc liên hệ Admin.")
         }
         val validImages = images.filter { it.bytes.isNotEmpty() }
         if (rawText.isNullOrBlank() && validImages.isEmpty()) {
@@ -118,7 +118,7 @@ object GeminiParserService {
     }
 
     suspend fun convertToKanji(apiKey: String, model: String, items: List<StudyItem>): GeminiParseResult {
-        if (apiKey.isBlank()) return GeminiParseResult(errorMessage = "Chưa cấu hình Gemini API Key trong Cài đặt.")
+        if (apiKey.isBlank()) return GeminiParseResult(errorMessage = "Tính năng AI chưa sẵn sàng. Vui lòng kiểm tra mạng hoặc liên hệ Admin.")
         if (items.isEmpty()) return GeminiParseResult(errorMessage = "Chưa có thẻ nào để chuyển sang Kanji.")
         val sb = StringBuilder("Hãy chuyển các từ/câu tiếng Nhật sau sang dạng Kanji chuẩn, giữ cách đọc Hiragana và nghĩa tiếng Việt:\n")
         items.forEach { sb.append("- term: \"${it.term}\", reading: \"${it.reading}\", meaning: \"${it.meaning}\"\n") }
@@ -146,10 +146,12 @@ object GeminiParserService {
         val parsedItems = (dto.items ?: emptyList())
             .filter { !it.term.isNullOrBlank() || !it.meaning.isNullOrBlank() }
             .map {
+                val cleanTerm = it.term?.trim().orEmpty()
+                val cleanReading = normalizeReadingForTerm(cleanTerm, it.reading?.trim().orEmpty())
                 StudyItem(
                     type = parseType(it.type),
-                    term = it.term?.trim().orEmpty(),
-                    reading = it.reading?.trim().orEmpty(),
+                    term = cleanTerm,
+                    reading = cleanReading,
                     meaning = it.meaning?.trim().orEmpty(),
                     exampleJp = it.exampleJp?.trim().orEmpty(),
                     exampleVi = it.exampleVi?.trim().orEmpty(),
@@ -190,10 +192,23 @@ object GeminiParserService {
         appendLine("Bạn là trợ lý học tiếng Nhật thông minh cho người Việt.")
         appendLine("Hãy phân tích văn bản/ảnh và trả về DUY NHẤT JSON hợp lệ:")
         appendLine("""{"deckTitle":"Tên bộ bài học","items":[{"type":"Vocabulary | Grammar | Note","term":"Từ/Kanji","reading":"Hiragana/Katakana","meaning":"Nghĩa tiếng Việt","exampleJp":"Câu ví dụ JP","exampleVi":"Nghĩa ví dụ","note":"Ghi chú"}]}""")
+        appendLine("Quy tắc CÁCH ĐỌC (reading): Nếu term có chứa chữ Kanji, BẮT BUỘC ghi reading bằng Hiragana/Katakana (VD: 生意気な → なまいきな, 食べる → たべる), TUYỆT ĐỐI KHÔNG dùng Romaji hay tiếng Việt. Chỉ khi term thuần Hiragana/Katakana (không có Kanji) mới được phép giữ cách đọc Romaji/như nguồn.")
         appendLine("Quy tắc KANJI: Nếu nguồn là bài học Kanji, BẮT BUỘC trích xuất cả chữ Kanji ĐỨNG MỘT MÌNH thành 1 mục riêng (term=chữ Kanji đơn, reading=âm On/Kun VD 'チュウ / と.める', meaning=âm Hán Việt + nghĩa chính, note=BẮT BUỘC chép đầy đủ câu chuyện/mẹo nhớ 'MẸO:' và bộ thủ 'BỘ:' từ slide/ảnh nếu có — VD: 'Bộ: 廿 NHẬP, 巾 CÂN, 广 NGHIỄM. Mẹo: dưới mái nhà 广 có 20 廿 cái ghế ngồi 席 bằng vải 巾'; chỉ ghi 'Kanji đơn' nếu nguồn không có mẹo/bộ thủ), VÀ trích xuất tất cả từ ghép đi kèm.")
         if (!rawText.isNullOrBlank()) {
             appendLine("\nNội dung người dùng nhập:\n$rawText")
         }
+    }
+
+    fun normalizeReadingForTerm(term: String?, reading: String?): String {
+        val r = reading?.trim().orEmpty()
+        if (term.isNullOrBlank() || r.isBlank()) return r
+        val hasKanji = term.any { it in '\u4E00'..'\u9FFF' }
+        if (!hasKanji) return r
+        val hasKana = r.any { it in '\u3040'..'\u30FF' }
+        if (hasKana) return r
+        val isPureAscii = r.all { it in 'a'..'z' || it in 'A'..'Z' || it in " -'." }
+        if (!isPureAscii) return r
+        return JapaneseKanaConverter.toHiragana(r.lowercase()).trim().ifBlank { r }
     }
 
     private fun parseType(type: String?): StudyItemType = when (type?.trim()?.lowercase()) {

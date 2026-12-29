@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.12";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.13";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -189,7 +189,7 @@ public partial class MainWindow : Window
 
         WireSettingsDirtyTracking();
         ReloadAll(preloadedDb);
-        SwitchTab("Notes");
+        SwitchTab("Dashboard");
         SwitchSettingsSubTab(IsAdminSession() ? "Ai" : "Cloud");
 
         if (!_settings.HasCompletedOnboarding)
@@ -596,7 +596,7 @@ public partial class MainWindow : Window
         RefreshAiUsageCard();
         RefreshPomodoroUi();
         if (!isAdmin && AdminView.Visibility == Visibility.Visible)
-            SwitchTab("Notes");
+            SwitchTab("Dashboard");
     }
 
     private bool IsAdminSession() =>

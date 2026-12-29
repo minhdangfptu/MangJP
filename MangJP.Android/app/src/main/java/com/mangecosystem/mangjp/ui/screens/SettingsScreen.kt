@@ -52,7 +52,7 @@ import com.mangecosystem.mangjp.ui.components.MangTextField
 
 private enum class SettingsSubTab(val label: String) {
     Ai("Gemini AI"),
-    Cloud("Cloud & Google"),
+    Cloud("Đồng bộ"),
     Notifications("Thông báo"),
     System("Hệ thống")
 }
@@ -180,13 +180,18 @@ fun SettingsScreen(
             SettingsSubTab.Cloud -> {
                 item {
                     MangCard {
+                        val friendlySync = when {
+                            uiState.syncStatus.contains("Atlas", ignoreCase = true) || uiState.syncStatus.contains("Đã đồng bộ", ignoreCase = true) -> "Đã đồng bộ Cloud"
+                            uiState.syncStatus.contains("lỗi", ignoreCase = true) -> "Chưa kết nối được Server"
+                            else -> uiState.syncStatus
+                        }
                         MangSectionHeader(
                             title = "Server Cơ sở dữ liệu",
-                            subtitle = uiState.syncStatus,
+                            subtitle = friendlySync,
                             icon = Icons.Rounded.CloudQueue
                         )
                         Text(
-                            "Đồng bộ bộ từ, ghi chép, lịch học và tiến độ học tập giữa Windows & Android.",
+                            "Đồng bộ bộ từ, ghi chép, lịch học và tiến độ học tập trực tuyến trên mọi thiết bị.",
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -238,70 +243,17 @@ fun SettingsScreen(
                 }
 
                 item {
-                    val gConnected = GoogleCalendarService.isConnected(uiState.settings)
                     MangCard {
                         MangSectionHeader(
-                            title = "Kết nối Google Calendar",
-                            subtitle = if (gConnected) "Đã kết nối" else "Chưa kết nối",
+                            title = "Lịch học & Nhắc nhở",
+                            subtitle = "Nhắc tự động ngay trên điện thoại",
                             icon = Icons.Rounded.CalendarMonth
                         )
                         Text(
-                            "Tự động đẩy buổi học mới lên Google Calendar và nhắc trước 2 tiếng (120 phút).",
+                            "Các buổi học trong Lịch học sẽ đồng bộ trực tuyến cùng tài khoản của bạn. Cấu hình Google Calendar nâng cao được quản lý trên ứng dụng máy tính.",
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        MangTextField(
-                            value = googleClientId,
-                            onValueChange = { googleClientId = it },
-                            label = "Google OAuth Client ID (Desktop App)",
-                            placeholder = "xxx.apps.googleusercontent.com"
-                        )
-                        MangTextField(
-                            value = googleClientSecret,
-                            onValueChange = { googleClientSecret = it },
-                            label = "Google OAuth Client Secret (nếu có)",
-                            placeholder = "GOCSPX-..."
-                        )
-                        MangTextField(
-                            value = googleCalendarId,
-                            onValueChange = { googleCalendarId = it },
-                            label = "Calendar ID (mặc định: primary)",
-                            placeholder = "primary"
-                        )
-                        MangTextField(
-                            value = googleReminderMinutes,
-                            onValueChange = { googleReminderMinutes = it.filter { ch -> ch.isDigit() } },
-                            label = "Nhắc trước giờ học (phút · mặc định 120 = 2 tiếng)",
-                            placeholder = "120"
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Tự động đồng bộ khi lưu buổi học mới", fontSize = 13.5.sp, modifier = Modifier.weight(1f))
-                            Switch(checked = googleAutoSync, onCheckedChange = { googleAutoSync = it })
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            MangPrimaryButton(
-                                text = if (gConnected) "Kết nối lại" else "Kết nối Google",
-                                icon = Icons.Rounded.Link,
-                                onClick = {
-                                    onSaveSettings(buildCurrentSettings())
-                                    onConnectGoogleCalendar(googleClientId, googleClientSecret)
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                            MangSecondaryButton(
-                                text = "Ngắt kết nối",
-                                icon = Icons.Rounded.LinkOff,
-                                onClick = onDisconnectGoogleCalendar,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
                     }
                 }
             }
@@ -420,7 +372,7 @@ fun SettingsScreen(
                     MangCard {
                         MangSectionHeader(
                             title = "Giao diện & Hệ thống",
-                            subtitle = "MDJP_Ver_1.12.12 · Phát triển bởi Minh Đặng",
+                            subtitle = "MDJP_Ver_1.12.13 · Phát triển bởi Minh Đặng",
                             icon = Icons.Rounded.Palette
                         )
                         Text(

@@ -22,7 +22,7 @@ public sealed class WordImageService
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MangJP/1.12.12 (Japanese Learning Desktop App; https://github.com/minhdangfptu/MangJP)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MangJP/1.12.13 (Japanese Learning Desktop App; https://github.com/minhdangfptu/MangJP)");
         return client;
     }
 

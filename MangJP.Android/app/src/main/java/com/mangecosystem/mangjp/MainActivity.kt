@@ -36,39 +36,42 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -164,8 +167,7 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
             )
         }
 
-        val drawerState = rememberDrawerState(DrawerValue.Closed)
-        val scope = rememberCoroutineScope()
+        var showMoreSheet by remember { mutableStateOf(false) }
 
         val dueSummary = remember(uiState.db.items) {
             SpacedRepetitionEngine.getDueSummary(uiState.db.items)
@@ -173,102 +175,90 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
 
         val allTabs = remember {
             listOf(
-                NavMeta(MainTab.Dashboard, "Tổng quan", "Tổng quan", Icons.Rounded.Dashboard),
-                NavMeta(MainTab.Library, "Thư viện bộ từ", "Thư viện", Icons.AutoMirrored.Rounded.LibraryBooks),
-                NavMeta(MainTab.SmartReview, "Ôn tập thông minh", "Ôn tập", Icons.Rounded.Bolt),
-                NavMeta(MainTab.Writing, "Luyện viết Kana/Kanji", "Luyện viết", Icons.Rounded.Draw),
-                NavMeta(MainTab.Solver, "Giải bài tập AI", "Giải bài", Icons.Rounded.Psychology),
-                NavMeta(MainTab.Import, "Nhập từ bằng AI", "Nhập AI", Icons.Rounded.AutoAwesome),
-                NavMeta(MainTab.Dictionary, "Từ điển Nhật - Việt", "Từ điển", Icons.Rounded.Search),
-                NavMeta(MainTab.Notes, "Ghi chép bài học", "Ghi chép", Icons.AutoMirrored.Rounded.MenuBook),
+                NavMeta(MainTab.Dashboard, "Hôm nay", "Hôm nay", Icons.Rounded.Dashboard),
+                NavMeta(MainTab.Library, "Thư viện", "Thư viện", Icons.AutoMirrored.Rounded.LibraryBooks),
+                NavMeta(MainTab.SmartReview, "Ôn tập", "Ôn", Icons.Rounded.Bolt),
+                NavMeta(MainTab.Writing, "Luyện viết", "Viết", Icons.Rounded.Draw),
+                NavMeta(MainTab.Solver, "Giải bài AI", "Giải bài", Icons.Rounded.Psychology),
+                NavMeta(MainTab.Import, "Nhập AI", "Nhập AI", Icons.Rounded.AutoAwesome),
+                NavMeta(MainTab.Dictionary, "Từ điển", "Từ điển", Icons.Rounded.Search),
+                NavMeta(MainTab.Notes, "Ghi chép", "Ghi chép", Icons.AutoMirrored.Rounded.MenuBook),
                 NavMeta(MainTab.Calendar, "Lịch học", "Lịch học", Icons.Rounded.CalendarMonth),
-                NavMeta(MainTab.Guide, "Hướng dẫn sử dụng", "Hướng dẫn", Icons.Rounded.HelpOutline),
+                NavMeta(MainTab.Guide, "Hướng dẫn", "Hướng dẫn", Icons.AutoMirrored.Rounded.HelpOutline),
                 NavMeta(MainTab.Settings, "Cài đặt", "Cài đặt", Icons.Rounded.Settings)
             )
         }
 
-        val bottomTabs = remember(allTabs) {
-            listOf(
-                allTabs.first { it.tab == MainTab.Dashboard },
-                allTabs.first { it.tab == MainTab.Library },
-                allTabs.first { it.tab == MainTab.SmartReview },
-                allTabs.first { it.tab == MainTab.Solver },
-                allTabs.first { it.tab == MainTab.Notes }
-            )
+        val secondaryTabs = remember {
+            listOf(MainTab.Writing, MainTab.Solver, MainTab.Import, MainTab.Notes, MainTab.Calendar, MainTab.Guide, MainTab.Settings)
         }
 
         val pomoMins = uiState.pomodoroRemainingSeconds / 60
         val pomoSecs = uiState.pomodoroRemainingSeconds % 60
         val pomoTimeText = "%02d:%02d".format(pomoMins, pomoSecs)
 
-        val currentTitle = allTabs.firstOrNull { it.tab == uiState.currentTab }?.label ?: "MăngJP"
+        val greeting = remember {
+            val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            when (h) {
+                in 5..11 -> "Chào buổi sáng"
+                in 12..17 -> "Chào buổi chiều"
+                else -> "Chào buổi tối"
+            }
+        }
+        val currentTitle = when {
+            showMoreSheet -> "Thêm"
+            uiState.currentTab == MainTab.Dashboard -> "MăngJP"
+            uiState.currentTab == MainTab.Arena -> "Phòng ôn tập"
+            else -> allTabs.firstOrNull { it.tab == uiState.currentTab }?.label ?: "MăngJP"
+        }
+        val currentSubtitle = when {
+            showMoreSheet -> null
+            uiState.currentTab == MainTab.Dashboard -> if (dueSummary.totalDueCount > 0) "$greeting · ${dueSummary.totalDueCount} từ cần ôn" else "$greeting · Đã xong mục tiêu!"
+            uiState.currentTab == MainTab.Library -> "${uiState.db.decks.size} bộ thẻ · ${uiState.db.items.size} thẻ"
+            uiState.currentTab == MainTab.Dictionary -> "Tra nhanh Nhật – Việt & lưu thẻ"
+            else -> null
+        }
 
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet(
-                    modifier = Modifier
-                        .fillMaxWidth(0.78f)
-                        .widthIn(max = 290.dp),
-                    drawerShape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp),
-                    drawerContainerColor = MaterialTheme.colorScheme.surface
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 1.dp,
+                    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .statusBarsPadding()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .height(62.dp)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Brand header + close button
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = painterResource(R.drawable.mangjp_logo),
-                                    contentDescription = "MăngJP Logo",
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text("MăngJP", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "MDJP_Ver_1.12.12",
-                                        fontSize = 10.5.sp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = { scope.launch { drawerState.close() } },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = "Đóng menu",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                        if (uiState.currentTab == MainTab.Dashboard) {
+                            Image(
+                                painter = painterResource(R.drawable.mangjp_logo),
+                                contentDescription = "MăngJP",
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                            Spacer(Modifier.width(11.dp))
                         }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        // Compact Sync Status Pill
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = currentTitle,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(7.dp))
                                 Box(
                                     modifier = Modifier
                                         .size(7.dp)
@@ -276,12 +266,13 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                                         .background(
                                             if (uiState.syncStatus.contains("Atlas", ignoreCase = true) ||
                                                 uiState.syncStatus.contains("Đã đồng bộ", ignoreCase = true)
-                                            ) MangColors.SuccessGreen else MaterialTheme.colorScheme.primary
+                                            ) MangColors.SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                         )
                                 )
-                                Spacer(Modifier.width(8.dp))
+                            }
+                            if (!currentSubtitle.isNullOrBlank()) {
                                 Text(
-                                    text = uiState.syncStatus,
+                                    text = currentSubtitle,
                                     fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -289,280 +280,123 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                                 )
                             }
                         }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            color = MaterialTheme.colorScheme.outline
-                        )
-
-                        // Scrollable Navigation Items (3 clean groups)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            val learningTabs = listOf(MainTab.Dashboard, MainTab.Library, MainTab.SmartReview, MainTab.Writing)
-                            val toolTabs = listOf(MainTab.Solver, MainTab.Import, MainTab.Dictionary, MainTab.Notes, MainTab.Calendar)
-                            val systemTabs = listOf(MainTab.Guide, MainTab.Settings)
-
-                            Text(
-                                "HỌC TẬP",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.7.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                            allTabs.filter { it.tab in learningTabs }.forEach { meta ->
-                                val selected = uiState.currentTab == meta.tab ||
-                                    (meta.tab == MainTab.SmartReview && uiState.currentTab == MainTab.Arena)
-                                val badgeCount = when (meta.tab) {
-                                    MainTab.Library -> uiState.db.decks.size
-                                    MainTab.SmartReview -> dueSummary.totalDueCount
-                                    else -> 0
-                                }
-                                DrawerMenuRow(
-                                    label = meta.label,
-                                    icon = meta.icon,
-                                    selected = selected,
-                                    badgeCount = badgeCount,
-                                    onClick = {
-                                        vm.switchTab(meta.tab)
-                                        scope.launch { drawerState.close() }
-                                    }
-                                )
-                            }
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                "CÔNG CỤ AI & TIỆN ÍCH",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.7.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                            allTabs.filter { it.tab in toolTabs }.forEach { meta ->
-                                val selected = uiState.currentTab == meta.tab
-                                val badgeCount = if (meta.tab == MainTab.Notes) uiState.db.lessonNotes.size else 0
-                                DrawerMenuRow(
-                                    label = meta.label,
-                                    icon = meta.icon,
-                                    selected = selected,
-                                    badgeCount = badgeCount,
-                                    onClick = {
-                                        vm.switchTab(meta.tab)
-                                        scope.launch { drawerState.close() }
-                                    }
-                                )
-                            }
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                "HỆ THỐNG",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.7.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                            allTabs.filter { it.tab in systemTabs }.forEach { meta ->
-                                DrawerMenuRow(
-                                    label = meta.label,
-                                    icon = meta.icon,
-                                    selected = uiState.currentTab == meta.tab,
-                                    badgeCount = 0,
-                                    onClick = {
-                                        vm.switchTab(meta.tab)
-                                        scope.launch { drawerState.close() }
-                                    }
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        // Pinned Streak Footer
+                        Spacer(Modifier.width(8.dp))
+                        // Compact Pomodoro Pill
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth()
+                            onClick = { vm.togglePomodoroSheet(true) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (uiState.pomodoroRunning) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.LocalFireDepartment,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column {
-                                        Text("Chuỗi học tập", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                                        Text(
-                                            "Hôm nay: ${uiState.db.totalReviewsToday} lượt",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    Icons.Rounded.Timer,
+                                    contentDescription = "Pomodoro",
+                                    tint = if (uiState.pomodoroRunning) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
                                 Text(
-                                    "${uiState.db.dailyStreak} ngày",
+                                    text = pomoTimeText,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = if (uiState.pomodoroRunning) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
+                    }
+                }
+            },
+            bottomBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 6.dp,
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(68.dp)
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BottomDockItem(
+                            label = "Hôm nay",
+                            icon = Icons.Rounded.Home,
+                            selected = !showMoreSheet && uiState.currentTab == MainTab.Dashboard,
+                            onClick = { showMoreSheet = false; vm.switchTab(MainTab.Dashboard) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        BottomDockItem(
+                            label = "Thư viện",
+                            icon = Icons.AutoMirrored.Rounded.LibraryBooks,
+                            selected = !showMoreSheet && uiState.currentTab == MainTab.Library,
+                            onClick = { showMoreSheet = false; vm.switchTab(MainTab.Library) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        // Clean flat center tab (AMIS rhythm: all 5 icons share exact same size & baseline!)
+                        BottomDockItem(
+                            label = "Ôn tập",
+                            icon = Icons.Rounded.Bolt,
+                            selected = !showMoreSheet && (uiState.currentTab == MainTab.SmartReview || uiState.currentTab == MainTab.Arena),
+                            onClick = { showMoreSheet = false; vm.switchTab(MainTab.SmartReview) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        BottomDockItem(
+                            label = "Từ điển",
+                            icon = Icons.Rounded.Search,
+                            selected = !showMoreSheet && uiState.currentTab == MainTab.Dictionary,
+                            onClick = { showMoreSheet = false; vm.switchTab(MainTab.Dictionary) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        BottomDockItem(
+                            label = "Thêm",
+                            icon = Icons.Rounded.GridView,
+                            selected = showMoreSheet || uiState.currentTab in secondaryTabs,
+                            onClick = { showMoreSheet = true },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
-        ) {
-            Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding(),
-                containerColor = MaterialTheme.colorScheme.background,
-                topBar = {
-                    Surface(color = MaterialTheme.colorScheme.surface) {
-                        Column(modifier = Modifier.statusBarsPadding()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Rounded.Menu, contentDescription = "Menu")
-                                }
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = currentTitle,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (dueSummary.totalDueCount > 0) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .clickable { vm.switchTab(MainTab.SmartReview) },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Bolt,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(3.dp))
-                                            Text(
-                                                "${dueSummary.totalDueCount}",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outline)
-                        }
-                    }
-                },
-                bottomBar = {
-                    Surface(color = MaterialTheme.colorScheme.surface) {
-                        Column(modifier = Modifier.navigationBarsPadding()) {
-                            HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outline)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(60.dp)
-                                    .padding(horizontal = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceAround,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                bottomTabs.forEach { meta ->
-                                    val selected = uiState.currentTab == meta.tab ||
-                                        (meta.tab == MainTab.Arena && uiState.currentTab == MainTab.SmartReview)
-                                    val fg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { vm.switchTab(meta.tab) }
-                                            .padding(vertical = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(
-                                                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                                                    else MaterialTheme.colorScheme.surface
-                                                )
-                                                .padding(horizontal = 12.dp, vertical = 3.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                meta.icon,
-                                                contentDescription = meta.shortLabel,
-                                                tint = fg,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = meta.shortLabel,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = fg,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            ) { innerPadding ->
+        ) { innerPadding ->
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    when (uiState.currentTab) {
+                if (showMoreSheet) {
+                    AmisMoreHubScreen(
+                        userName = uiState.settings.currentFullName.ifBlank { uiState.settings.currentUsername.ifBlank { "Khách" } },
+                        syncStatus = uiState.syncStatus,
+                        streakDays = uiState.db.dailyStreak,
+                        deckCount = uiState.db.decks.size,
+                        noteCount = uiState.db.lessonNotes.size,
+                        onSelectTab = { tab ->
+                            showMoreSheet = false
+                            vm.switchTab(tab)
+                        },
+                        onOpenPomodoro = {
+                            showMoreSheet = false
+                            vm.togglePomodoroSheet(true)
+                        },
+                        onReloadData = {
+                            showMoreSheet = false
+                            vm.reloadFromMongo()
+                        },
+                        onLogout = {
+                            showMoreSheet = false
+                            vm.logout()
+                        }
+                    )
+                } else when (uiState.currentTab) {
                         MainTab.Dashboard -> DashboardScreen(
                             db = uiState.db,
                             settings = uiState.settings,
@@ -700,7 +534,6 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
                         }
                     }
                 }
-            }
         }
 
         KanjiAnalysisSheet(
@@ -741,56 +574,350 @@ fun MangJpRootApp(vm: MangJpViewModel = viewModel()) {
 }
 
 @Composable
-private fun DrawerMenuRow(
+private fun BottomDockItem(
     label: String,
     icon: ImageVector,
     selected: Boolean,
-    badgeCount: Int,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-    val fg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    val iconColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(bg)
+    val fg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             icon,
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier.size(19.dp)
+            contentDescription = label,
+            tint = fg,
+            modifier = Modifier.size(22.dp)
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             text = label,
-            fontSize = 13.5.sp,
+            fontSize = 10.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = fg,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            overflow = TextOverflow.Ellipsis
         )
-        if (badgeCount > 0) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    }
+}
+
+@Composable
+private fun AmisMoreHubScreen(
+    userName: String,
+    syncStatus: String,
+    streakDays: Int,
+    deckCount: Int,
+    noteCount: Int,
+    onSelectTab: (MainTab) -> Unit,
+    onOpenPomodoro: () -> Unit,
+    onReloadData: () -> Unit,
+    onLogout: () -> Unit
+) {
+    val initial = userName.trim().firstOrNull()?.uppercase() ?: "M"
+    val friendlySync = when {
+        syncStatus.contains("Atlas", ignoreCase = true) || syncStatus.contains("Đã đồng bộ", ignoreCase = true) -> "Đã đồng bộ Cloud"
+        syncStatus.contains("lỗi", ignoreCase = true) -> "Mất kết nối Cloud"
+        else -> syncStatus
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // 1. MISA AMIS-style Profile Header Card (solid clean surface, circular avatar, chevron)
+        Surface(
+            onClick = { onSelectTab(MainTab.Settings) },
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = badgeCount.toString(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initial,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = userName,
+                        fontSize = 16.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "$friendlySync · $streakDays ngày streak",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
+
+        // 2. Section "Tính năng" (soft solid pastel icons in 4-col grid — exact AMIS style, zero gradient!)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Tính năng",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        AmisPastelGridItem("Ôn tập", Icons.Rounded.Bolt, MaterialTheme.colorScheme.primary, { onSelectTab(MainTab.SmartReview) }, Modifier.weight(1f))
+                        AmisPastelGridItem("Luyện viết", Icons.Rounded.Draw, MangColors.BlueInfoLight, { onSelectTab(MainTab.Writing) }, Modifier.weight(1f))
+                        AmisPastelGridItem("Giải bài AI", Icons.Rounded.Psychology, androidx.compose.ui.graphics.Color(0xFF9333EA), { onSelectTab(MainTab.Solver) }, Modifier.weight(1f))
+                        AmisPastelGridItem("Nhập AI", Icons.Rounded.AutoAwesome, MangColors.WarningAmberLight, { onSelectTab(MainTab.Import) }, Modifier.weight(1f))
+                    }
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        AmisPastelGridItem("Pomodoro", Icons.Rounded.Timer, MangColors.SuccessGreen, onOpenPomodoro, Modifier.weight(1f))
+                        AmisPastelGridItem("Ghi chép", Icons.AutoMirrored.Rounded.MenuBook, MangColors.BlueInfoLight, { onSelectTab(MainTab.Notes) }, Modifier.weight(1f))
+                        AmisPastelGridItem("Lịch học", Icons.Rounded.CalendarMonth, MangColors.SuccessGreen, { onSelectTab(MainTab.Calendar) }, Modifier.weight(1f))
+                        AmisPastelGridItem("Từ điển", Icons.Rounded.Search, MaterialTheme.colorScheme.primary, { onSelectTab(MainTab.Dictionary) }, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // 3. Section "Ứng dụng" / Hệ thống (bold solid-color squircles with crisp white icons — exact AMIS style!)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Hệ thống",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 16.dp)
+                ) {
+                    AmisSolidGridItem("Thư viện", Icons.AutoMirrored.Rounded.LibraryBooks, androidx.compose.ui.graphics.Color(0xFFF97316), { onSelectTab(MainTab.Library) }, Modifier.weight(1f))
+                    AmisSolidGridItem("Ghi chép", Icons.AutoMirrored.Rounded.MenuBook, androidx.compose.ui.graphics.Color(0xFF10B981), { onSelectTab(MainTab.Notes) }, Modifier.weight(1f))
+                    AmisSolidGridItem("Hướng dẫn", Icons.AutoMirrored.Rounded.HelpOutline, androidx.compose.ui.graphics.Color(0xFF3B82F6), { onSelectTab(MainTab.Guide) }, Modifier.weight(1f))
+                    AmisSolidGridItem("Cài đặt", Icons.Rounded.Settings, androidx.compose.ui.graphics.Color(0xFF6366F1), { onSelectTab(MainTab.Settings) }, Modifier.weight(1f))
+                }
+            }
+        }
+
+        // 4. Section "Khác" (clean single-surface list rows with chevrons — exact AMIS pattern!)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Khác",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    AmisMoreListRow(
+                        label = "Đồng bộ dữ liệu ngay",
+                        icon = Icons.Rounded.Sync,
+                        tint = MangColors.SuccessGreen,
+                        onClick = onReloadData
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 58.dp, end = 16.dp),
+                        thickness = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    )
+                    AmisMoreListRow(
+                        label = "Giao diện & Cài đặt",
+                        icon = Icons.Rounded.Palette,
+                        tint = MangColors.BlueInfoLight,
+                        onClick = { onSelectTab(MainTab.Settings) }
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 58.dp, end = 16.dp),
+                        thickness = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    )
+                    AmisMoreListRow(
+                        label = "Hướng dẫn sử dụng",
+                        icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { onSelectTab(MainTab.Guide) }
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 58.dp, end = 16.dp),
+                        thickness = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    )
+                    AmisMoreListRow(
+                        label = "Đăng xuất",
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        tint = MaterialTheme.colorScheme.primary,
+                        isDestructive = true,
+                        onClick = onLogout
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "$deckCount bộ thẻ · $noteCount ghi chép · MDJP_Ver_1.12.13",
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 4.dp, bottom = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun AmisMoreListRow(
+    label: String,
+    icon: ImageVector,
+    tint: androidx.compose.ui.graphics.Color,
+    isDestructive: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = label,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isDestructive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            Icons.AutoMirrored.Rounded.ArrowForwardIos,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.size(14.dp)
+        )
+    }
+}
+
+@Composable
+private fun AmisPastelGridItem(
+    label: String,
+    icon: ImageVector,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(tint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun AmisSolidGridItem(
+    label: String,
+    icon: ImageVector,
+    bgColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(bgColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

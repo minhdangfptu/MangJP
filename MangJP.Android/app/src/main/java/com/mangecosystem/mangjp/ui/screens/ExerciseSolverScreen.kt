@@ -113,7 +113,6 @@ fun ExerciseSolverScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("🧠 Giải bài tập AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
                 "Chọn ảnh đề bài hoặc dán câu hỏi tiếng Nhật để AI giải ngắn gọn và đánh dấu rõ đáp án.",
                 style = MaterialTheme.typography.bodySmall,

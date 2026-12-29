@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +28,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -84,6 +88,7 @@ fun WritingPracticeScreen(
     onSpeak: (String, String?) -> Unit,
     onAnalyzeKanji: (String) -> Unit
 ) {
+    var inPracticeMode by remember { mutableStateOf(false) }
     var selectedDeckId by remember { mutableStateOf<String?>(null) }
     var customInput by remember { mutableStateOf("") }
     var activeIndex by remember { mutableIntStateOf(0) }
@@ -112,66 +117,221 @@ fun WritingPracticeScreen(
         }
     }
 
+    val activeSourceTitle = when {
+        customInput.isNotBlank() -> "Chữ tự nhập"
+        selectedDeckId != null -> decks.firstOrNull { it.id == selectedDeckId }?.title ?: "Bộ thẻ"
+        else -> "Bảng chữ cái Hiragana"
+    }
+
     val currentChar = charList.getOrElse(activeIndex.coerceIn(0, (charList.size - 1).coerceAtLeast(0))) { "あ" }
     val strokeColor = MaterialTheme.colorScheme.onSurface
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Text("✍ Luyện viết Kana & Kanji", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
+    // STEP 1: MASTER PICKER SCREEN (choose Hiragana / Custom / Deck before entering canvas)
+    if (!inPracticeMode) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Text(
+                    "Chọn nội dung muốn luyện viết",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-        // Deck chips
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = selectedDeckId == null && customInput.isBlank(),
+            // Custom text card
+            item {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Nhập chữ bất kỳ để luyện", fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = customInput,
+                                onValueChange = { customInput = it },
+                                placeholder = { Text("VD: 駐車, 愛, あ...") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    if (customInput.isNotBlank()) {
+                                        selectedDeckId = null
+                                        activeIndex = 0
+                                        strokes.clear()
+                                        lastScore = null
+                                        inPracticeMode = true
+                                    }
+                                },
+                                enabled = customInput.isNotBlank(),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.height(54.dp)
+                            ) {
+                                Text("Vào", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Hiragana alphabet row
+            item {
+                Surface(
                     onClick = {
                         selectedDeckId = null
                         customInput = ""
                         activeIndex = 0
                         strokes.clear()
                         lastScore = null
+                        inPracticeMode = true
                     },
-                    label = { Text("Hiragana") }
-                )
-                decks.forEach { d ->
-                    FilterChip(
-                        selected = selectedDeckId == d.id && customInput.isBlank(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("あ", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Bảng chữ cái Hiragana", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("46 ký tự cơ bản · Luyện tô nét", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            if (decks.isNotEmpty()) {
+                item {
+                    Text(
+                        "Chọn từ bộ thẻ của bạn (${decks.size})",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+
+                items(decks.size) { i ->
+                    val d = decks[i]
+                    val uniqueChars = allItems.filter { it.deckId == d.id }
+                        .flatMap { it.term.filter { c -> c in '\u3040'..'\u9FFF' }.toList() }
+                        .distinct()
+                    val previewGlyph = uniqueChars.firstOrNull()?.toString() ?: "漢"
+                    Surface(
                         onClick = {
                             selectedDeckId = d.id
                             customInput = ""
                             activeIndex = 0
                             strokes.clear()
                             lastScore = null
+                            inPracticeMode = true
                         },
-                        label = { Text(d.title, maxLines = 1) }
-                    )
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(previewGlyph, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(d.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, maxLines = 1)
+                                Text(
+                                    "${uniqueChars.size} ký tự Kana / Kanji",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
+        return
+    }
 
-        // Custom chars input
+    // STEP 2: FOCUSED WRITING CANVAS SCREEN
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Back to picker chip
         item {
-            OutlinedTextField(
-                value = customInput,
-                onValueChange = {
-                    customInput = it
-                    activeIndex = 0
-                    strokes.clear()
-                    lastScore = null
-                },
-                label = { Text("Hoặc nhập chữ bất kỳ (VD: 駐車)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = { inPracticeMode = false },
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Chọn bộ khác", modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Chọn bộ khác", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Text(
+                    text = "$activeSourceTitle · ${activeIndex + 1}/${charList.size}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
 
         // Character selector strip
@@ -243,7 +403,7 @@ fun WritingPracticeScreen(
                                 }
                             }
                             IconButton(onClick = { onSpeak(currentChar, null) }) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = "Phát âm", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = "Phát âm", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -320,36 +480,55 @@ fun WritingPracticeScreen(
                         }
                     }
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Hiện chữ mờ", style = MaterialTheme.typography.bodySmall)
-                            Spacer(Modifier.width(6.dp))
-                            Switch(checked = showGuide, onCheckedChange = { showGuide = it })
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Hiện mẫu mờ", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Spacer(Modifier.width(8.dp))
+                                Switch(checked = showGuide, onCheckedChange = { showGuide = it })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(
+                                    onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Hoàn tác", modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Hoàn tác", fontSize = 12.5.sp)
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        strokes.clear()
+                                        lastScore = null
+                                    },
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Xóa", modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilledTonalButton(onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }) {
-                                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Hoàn tác", modifier = Modifier.size(18.dp))
-                            }
-                            FilledTonalButton(onClick = {
-                                strokes.clear()
-                                lastScore = null
-                            }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Xóa", modifier = Modifier.size(18.dp))
-                            }
-                            Button(onClick = {
+                        Button(
+                            onClick = {
                                 val score = gradeStrokes(currentChar, strokes.toList(), canvasSize)
                                 lastScore = score
                                 val prev = bestScores[currentChar] ?: 0
                                 if (score > prev) bestScores[currentChar] = score
-                            }) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Chấm")
-                            }
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Chấm điểm nét viết", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
                 }

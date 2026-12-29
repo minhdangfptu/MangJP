@@ -410,9 +410,9 @@ public partial class WritingPracticeView : UserControl
         bool[,] refMask = ExtractMask(refVisual, size);
         bool[,] userMask = ExtractMask(userVisual, size);
 
-        // Tighter tolerance so sloppy/over-filled strokes cannot game the score
-        bool[,] refDilated = Dilate(refMask, size, 3);
-        bool[,] userDilated = Dilate(userMask, size, 2);
+        // Strict tolerance so sloppy, zig-zag, or over-filled strokes cannot game the score
+        bool[,] refDilated = Dilate(refMask, size, 2);
+        bool[,] userDilated = Dilate(userMask, size, 1);
 
         int refTotal = 0, refCovered = 0;
         int userTotal = 0, userInBounds = 0;
@@ -443,17 +443,41 @@ public partial class WritingPracticeView : UserControl
         double precision = (double)userInBounds / userTotal;
         double f1 = (recall + precision) > 0 ? (2 * recall * precision) / (recall + precision) : 0;
 
-        // Penalize heavily when user scribbles / fills the entire square or draws way too little ink
+        // Compute total pen travel distance in 128x128 space to catch back-and-forth scribbles
+        double totalLength = 0;
+        double strokeScale = (double)size / 340.0;
+        foreach (var s in strokes)
+        {
+            var pts = s.StylusPoints;
+            for (int i = 1; i < pts.Count; i++)
+            {
+                double dx = (pts[i].X - pts[i - 1].X) * strokeScale;
+                double dy = (pts[i].Y - pts[i - 1].Y) * strokeScale;
+                totalLength += Math.Sqrt(dx * dx + dy * dy);
+            }
+        }
+
+        // Penalize heavily when user scribbles / fills too much area / goes out of glyph bounds / draws too little
         double inkRatio = (double)userTotal / refTotal;
         double fillFraction = (double)userTotal / canvasArea;
         double rawScore = f1;
 
-        if (fillFraction > 0.45 || inkRatio > 3.5)
-            rawScore *= 0.12;
-        else if (inkRatio > 2.2)
-            rawScore *= Math.Max(0.25, 1.0 - (inkRatio - 2.2) * 0.55);
-        else if (inkRatio < 0.25)
-            rawScore *= Math.Max(0.2, inkRatio / 0.25);
+        if (precision < 0.72)
+            rawScore *= Math.Pow(Math.Max(0.1, precision / 0.72), 1.8);
+        if (recall < 0.55)
+            rawScore *= Math.Max(0.15, recall / 0.55);
+
+        if (fillFraction > 0.30 || inkRatio > 2.6)
+            rawScore *= 0.14;
+        else if (inkRatio > 1.7)
+            rawScore *= Math.Max(0.22, 1.0 - (inkRatio - 1.7) * 0.75);
+        else if (inkRatio < 0.30)
+            rawScore *= Math.Max(0.20, inkRatio / 0.30);
+
+        // Excess overlapping pen travel (typical of frantic zig-zag scribbling)
+        double travelRatio = totalLength / Math.Max(1.0, refTotal);
+        if (travelRatio > 0.85)
+            rawScore *= Math.Max(0.20, 1.0 - (travelRatio - 0.85) * 0.65);
 
         return Math.Clamp((int)Math.Round(rawScore * 100), 1, 99);
     }
