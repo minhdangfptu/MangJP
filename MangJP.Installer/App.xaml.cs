@@ -55,6 +55,38 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        bool isAutoUpdate = e.Args.Any(a => a.Equals("--auto-update", StringComparison.OrdinalIgnoreCase));
+        if (isAutoUpdate)
+        {
+            string targetDir = InstallEngine.DefaultInstallDir;
+            for (int i = 0; i < e.Args.Length - 1; i++)
+            {
+                if (e.Args[i].Equals("--dir", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(e.Args[i + 1]))
+                {
+                    targetDir = e.Args[i + 1].Trim().Trim('"');
+                    break;
+                }
+            }
+
+            try
+            {
+                // Give the previous MangJP process a moment to release file handles.
+                Thread.Sleep(700);
+                var opts = new InstallOptions(targetDir, false, false, false, true);
+                InstallEngine.Install(opts, _ => { });
+                Shutdown(0);
+                return;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Cập nhật tự động gặp lỗi: {ex.Message}\nBạn có thể nhấn Cài đặt để cập nhật thủ công.",
+                    "Cập nhật MăngJP",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
         var win = new MainWindow();
         MainWindow = win;
         win.Show();

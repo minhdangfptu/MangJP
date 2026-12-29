@@ -233,8 +233,13 @@ public sealed class UpdateDialog : Window
 
             await AppUpdateService.DownloadInstallerAsync(_update.InstallerDownloadUrl, destPath, progress, _downloadCts.Token);
 
-            _statusText.Text = "✅ Tải xong! Đang mở trình cài đặt và thoát ứng dụng...";
-            Process.Start(new ProcessStartInfo(destPath) { UseShellExecute = true });
+            _statusText.Text = "✅ Tải xong! Đang tự động cập nhật và khởi động lại...";
+            string installDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            Process.Start(new ProcessStartInfo(destPath)
+            {
+                Arguments = $"--auto-update --dir \"{installDir}\"",
+                UseShellExecute = true
+            });
             _onLaunchAndExit();
         }
         catch (OperationCanceledException)
