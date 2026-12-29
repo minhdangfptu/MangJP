@@ -110,17 +110,11 @@ public sealed class UpdateDialog : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = 170
         };
-        string cleanNotes = string.Join("\n",
-            (update.ReleaseNotes ?? string.Empty)
-                .Split('\n')
-                .Where(l => !l.TrimStart().StartsWith("**Full Changelog**:", StringComparison.OrdinalIgnoreCase))
-                .Select(l => l.TrimEnd())).Trim();
-
         notesScroll.Content = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(cleanNotes)
+            Text = string.IsNullOrWhiteSpace(update.ReleaseNotes)
                 ? "Bản cập nhật cải thiện hiệu năng, độ ổn định và bổ sung tính năng mới."
-                : cleanNotes,
+                : update.ReleaseNotes,
             FontSize = 12.5,
             LineHeight = 19,
             Foreground = (Brush)FindResource("TextPrimary"),
