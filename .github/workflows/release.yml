@@ -114,6 +114,51 @@ jobs:
           Copy-Item "$pub\MangJP-Setup.exe" "MangJP-Installer.exe" -Force
           Get-Item "MangJP-Installer.exe" | Select-Object Name, Length
 
+      - name: Check SignPath configuration
+        id: check-signpath
+        if: env.SHOULD_RELEASE == 'true'
+        env:
+          SP_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SP_ORG: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          SP_PROJ: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:SP_TOKEN) -and -not [string]::IsNullOrWhiteSpace($env:SP_ORG) -and -not [string]::IsNullOrWhiteSpace($env:SP_PROJ)) {
+            Write-Host "SignPath configured — se ky so MangJP-Installer.exe qua SignPath.io"
+            "SIGNPATH_ENABLED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            Write-Host "Chua cau hinh SignPath secrets/vars — bo qua buoc ky so (dung file unsigned)."
+            "SIGNPATH_ENABLED=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+
+      - name: Upload unsigned installer artifact for SignPath
+        id: upload-unsigned
+        if: env.SHOULD_RELEASE == 'true' && env.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: MangJP-Installer.exe
+          if-no-files-found: error
+
+      - name: Sign installer via SignPath.io
+        if: env.SHOULD_RELEASE == 'true' && env.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-output
+
+      - name: Replace installer with signed binary
+        if: env.SHOULD_RELEASE == 'true' && env.SIGNPATH_ENABLED == 'true'
+        run: |
+          $signed = Get-ChildItem -Path "signed-output" -Filter "*.exe" -Recurse | Select-Object -First 1
+          if (-not $signed) { throw "Khong tim thay file .exe da ky trong signed-output/" }
+          Copy-Item $signed.FullName "MangJP-Installer.exe" -Force
+          Get-AuthenticodeSignature "MangJP-Installer.exe" | Format-List Status, SignerCertificate
+
       - name: Auto-Create Tag, GitHub Release & Upload Installer
         if: env.SHOULD_RELEASE == 'true'
         uses: softprops/action-gh-release@v2

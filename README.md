@@ -23,3 +23,7 @@ dotnet build -c Release
 dotnet run --project MangJP.Tests\MangJP.Tests.csproj -c Release
 dotnet run --project MangJP.App\MangJP.App.csproj -c Release
 ```
+
+## License & Code Signing
+- Distributed under the [MIT License](LICENSE).
+- Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See our [Code Signing Policy](CODE_SIGNING_POLICY.md).
