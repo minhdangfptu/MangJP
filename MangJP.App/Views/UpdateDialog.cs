@@ -127,6 +127,7 @@ public sealed class UpdateDialog : Window
         // Progress bar (hidden until downloading)
         _progressBar = new ProgressBar
         {
+            Style = (Style)FindResource("ModernProgressBarStyle"),
             Height = 8,
             Minimum = 0,
             Maximum = 100,
