@@ -48,17 +48,18 @@ public sealed class UpdateDialog : Window
         // Header badge + title
         var badge = new Border
         {
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(10, 4, 10, 4),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(12, 5, 12, 5),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 10)
         };
         badge.SetResourceReference(Border.BackgroundProperty, "SuccessBg");
         var badgeText = new TextBlock
         {
-            Text = "🎉 Đã có phiên bản mới trên GitHub",
-            FontSize = 11.5,
-            FontWeight = FontWeights.Bold
+            Text = "🎉 Đã có phiên bản mới",
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            VerticalAlignment = VerticalAlignment.Center
         };
         badgeText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessFg");
         badge.Child = badgeText;
@@ -109,11 +110,17 @@ public sealed class UpdateDialog : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = 170
         };
+        string cleanNotes = string.Join("\n",
+            (update.ReleaseNotes ?? string.Empty)
+                .Split('\n')
+                .Where(l => !l.TrimStart().StartsWith("**Full Changelog**:", StringComparison.OrdinalIgnoreCase))
+                .Select(l => l.TrimEnd())).Trim();
+
         notesScroll.Content = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(update.ReleaseNotes)
+            Text = string.IsNullOrWhiteSpace(cleanNotes)
                 ? "Bản cập nhật cải thiện hiệu năng, độ ổn định và bổ sung tính năng mới."
-                : update.ReleaseNotes,
+                : cleanNotes,
             FontSize = 12.5,
             LineHeight = 19,
             Foreground = (Brush)FindResource("TextPrimary"),
@@ -152,16 +159,6 @@ public sealed class UpdateDialog : Window
             Margin = new Thickness(0, 4, 0, 0)
         };
 
-        var browserBtn = new Button
-        {
-            Content = "🌐 Xem trên GitHub",
-            Style = (Style)FindResource("GhostButtonStyle"),
-            Height = 36,
-            Padding = new Thickness(14, 0, 14, 0),
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        browserBtn.Click += (_, _) => OpenUrl(update.HtmlUrl);
-
         _laterBtn = new Button
         {
             Content = "Để sau",
@@ -187,7 +184,6 @@ public sealed class UpdateDialog : Window
         };
         _updateBtn.Click += OnUpdateClick;
 
-        btnRow.Children.Add(browserBtn);
         btnRow.Children.Add(_laterBtn);
         btnRow.Children.Add(_updateBtn);
         root.Children.Add(btnRow);
