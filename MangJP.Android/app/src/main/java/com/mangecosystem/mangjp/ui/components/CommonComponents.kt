@@ -75,7 +75,7 @@ fun SplashScreen() {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.12.10",
+                    text = "Phát triển bởi Minh Đặng - Phiên bản MDJP_Ver_1.12.11",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

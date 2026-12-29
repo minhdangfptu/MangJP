@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.10";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.11";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
