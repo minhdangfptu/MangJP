@@ -84,9 +84,9 @@ public sealed class WordImagePickerDialog : Window
         _searchBtn = new Button
         {
             Content = "🔍 Tìm ảnh",
-            Style = (Style)FindResource("GhostButtonStyle"),
+            Style = (Style)FindResource("PrimaryButtonStyle"),
             Height = 36,
-            Padding = new Thickness(12, 0, 12, 0),
+            Padding = new Thickness(14, 0, 14, 0),
             Margin = new Thickness(0, 0, 8, 0)
         };
         _searchBtn.Click += async (_, _) => await RunSearchAsync(useAi: false);
@@ -95,10 +95,11 @@ public sealed class WordImagePickerDialog : Window
 
         _aiSearchBtn = new Button
         {
-            Content = "✨ AI gợi ý ảnh",
-            Style = (Style)FindResource("PrimaryButtonStyle"),
+            Content = "✨ AI gợi ý",
+            Style = (Style)FindResource("GhostButtonStyle"),
             Height = 36,
-            Padding = new Thickness(14, 0, 14, 0)
+            Padding = new Thickness(12, 0, 12, 0),
+            ToolTip = "Chỉ bấm khi muốn AI gợi ý từ khóa tiếng Anh (tốn ít token)"
         };
         _aiSearchBtn.Click += async (_, _) => await RunSearchAsync(useAi: true);
         Grid.SetColumn(_aiSearchBtn, 2);
@@ -185,14 +186,55 @@ public sealed class WordImagePickerDialog : Window
 
         var pickLocalBtn = new Button
         {
-            Content = "📁 Chọn ảnh máy tính",
+            Content = "📁 Chọn máy",
             Style = (Style)FindResource("GhostButtonStyle"),
             Height = 34,
-            Padding = new Thickness(12, 0, 12, 0)
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 0, 6, 0)
         };
         pickLocalBtn.Click += (_, _) => PickLocalFile();
         Grid.SetColumn(pickLocalBtn, 1);
         manualGrid.Children.Add(pickLocalBtn);
+
+        manualGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var pasteBtn = new Button
+        {
+            Content = "📋 Dán ảnh",
+            Style = (Style)FindResource("GhostButtonStyle"),
+            Height = 34,
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "Dán ảnh vừa copy từ Google Images (Ctrl+V)"
+        };
+        pasteBtn.Click += (_, _) => PasteClipboardImage();
+        Grid.SetColumn(pasteBtn, 2);
+        manualGrid.Children.Add(pasteBtn);
+
+        manualGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var googleBtn = new Button
+        {
+            Content = "🌐 Tìm kiểu Soumatome",
+            Style = (Style)FindResource("MiniActionButtonStyle"),
+            Height = 34,
+            Padding = new Thickness(10, 0, 10, 0),
+            ToolTip = "Mở Google Images tìm tranh minh hoạ kiểu Irasutoya / Soumatome rồi chuột phải Copy ảnh → dán vào đây"
+        };
+        googleBtn.Click += (_, _) =>
+        {
+            string url = WordImageService.BuildGoogleSoumatomeSearchUrl(_item.Term, _queryBox.Text.Trim());
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        };
+        Grid.SetColumn(googleBtn, 3);
+        manualGrid.Children.Add(googleBtn);
+
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.V && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && System.Windows.Clipboard.ContainsImage())
+            {
+                PasteClipboardImage();
+                e.Handled = true;
+            }
+        };
 
         Grid.SetRow(manualGrid, 3);
         root.Children.Add(manualGrid);
@@ -254,8 +296,8 @@ public sealed class WordImagePickerDialog : Window
         Content = root;
         UpdatePreview();
 
-        // Automatically run AI-assisted image search when opening the dialog!
-        Loaded += async (_, _) => await RunSearchAsync(useAi: !string.IsNullOrWhiteSpace(_settings.GeminiApiKey));
+        // Search immediately with the Soumatome search bar query (no automatic AI token call!)
+        Loaded += async (_, _) => await RunSearchAsync(useAi: false);
     }
 
     private void UpdatePreview()
@@ -270,6 +312,36 @@ public sealed class WordImagePickerDialog : Window
         {
             _previewImg.Source = null;
             _previewBorder.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void PasteClipboardImage()
+    {
+        if (!System.Windows.Clipboard.ContainsImage())
+        {
+            _statusText.Text = "Chưa có ảnh trong clipboard. Hãy chuột phải vào ảnh trên trình duyệt → Copy image rồi bấm Dán ảnh (Ctrl+V).";
+            return;
+        }
+        try
+        {
+            var imgSrc = System.Windows.Clipboard.GetImage();
+            if (imgSrc == null) return;
+            string destPath = System.IO.Path.Combine(
+                WordImageService.GetImagesDirectory(),
+                $"{(string.IsNullOrWhiteSpace(_item.Id) ? Guid.NewGuid().ToString("N") : _item.Id)}_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}.png");
+            using (var fs = new System.IO.FileStream(destPath, System.IO.FileMode.Create))
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(imgSrc));
+                encoder.Save(fs);
+            }
+            _urlBox.Text = destPath;
+            SelectedImageUrl = destPath;
+            _statusText.Text = "✅ Đã dán ảnh từ clipboard! Bấm \"Dùng ảnh này\" để gắn vào thẻ.";
+        }
+        catch (Exception ex)
+        {
+            _statusText.Text = $"❌ Lỗi dán ảnh: {ex.Message}";
         }
     }
 
@@ -318,11 +390,17 @@ public sealed class WordImagePickerDialog : Window
             }
 
             _statusText.Text = $"🔍 Đang tìm ảnh trên mạng cho \"{query}\"...";
-            var candidates = await _imageService.SearchWebImagesAsync(query, _item.Term, limit: 8);
+            var candidates = await _imageService.SearchWebImagesAsync(
+                query,
+                _item.Term,
+                limit: 8,
+                googleApiKey: _settings.GoogleSearchApiKey,
+                googleSearchEngineId: _settings.GoogleSearchEngineId,
+                pixabayApiKey: _settings.PixabayApiKey);
 
             if (candidates.Count == 0)
             {
-                _statusText.Text = $"Không tìm thấy ảnh phù hợp cho \"{query}\". Bạn có thể gõ từ khóa tiếng Anh khác, dán URL hoặc chọn ảnh máy tính.";
+                _statusText.Text = $"Không có ảnh phù hợp cho \"{query}\" trên kho miễn phí. Bấm \"🌐 Tìm kiểu Soumatome\" để lấy ảnh trên Google Images rồi dán (Ctrl+V) vào đây!";
                 return;
             }
 

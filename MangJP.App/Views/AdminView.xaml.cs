@@ -105,6 +105,9 @@ public partial class AdminView : UserControl
                 AdminGeminiModelComboBox.Text = string.IsNullOrWhiteSpace(sysCfg.GeminiModel)
                     ? "gemini-3-flash-preview"
                     : sysCfg.GeminiModel;
+                AdminGoogleSearchKeyBox.Text = sysCfg.GoogleSearchApiKey;
+                AdminGoogleSearchCxBox.Text = sysCfg.GoogleSearchEngineId;
+                AdminPixabayKeyBox.Text = sysCfg.PixabayApiKey;
                 AdminGeminiStatusText.Text = string.IsNullOrWhiteSpace(sysCfg.GeminiApiKey)
                     ? "⚠ Chưa nhập Gemini API Key trên DB."
                     : $"✅ Đã lưu trên DB · Cập nhật {sysCfg.UpdatedAtUtc.ToLocalTime():dd/MM HH:mm}";
@@ -115,6 +118,9 @@ public partial class AdminView : UserControl
                 AdminGeminiModelComboBox.Text = string.IsNullOrWhiteSpace(_settings.GeminiModel)
                     ? "gemini-3-flash-preview"
                     : _settings.GeminiModel;
+                AdminGoogleSearchKeyBox.Text = _settings.GoogleSearchApiKey;
+                AdminGoogleSearchCxBox.Text = _settings.GoogleSearchEngineId;
+                AdminPixabayKeyBox.Text = _settings.PixabayApiKey;
                 AdminGeminiStatusText.Text = "⚠ Chưa có cấu hình Gemini API trên DB.";
             }
             RenderOverview();
@@ -442,11 +448,15 @@ public partial class AdminView : UserControl
             ? "gemini-3-flash-preview"
             : AdminGeminiModelComboBox.Text.Trim();
 
+        string gKey = AdminGoogleSearchKeyBox.Text.Trim();
+        string gCx = AdminGoogleSearchCxBox.Text.Trim();
+        string pKey = AdminPixabayKeyBox.Text.Trim();
+
         AdminSaveGeminiBtn.IsEnabled = false;
         AdminProgressBar.Visibility = Visibility.Visible;
         try
         {
-            var (ok, msg) = await _store.SaveSystemAppConfigAsync(_settings, apiKey, model, AuthService.BuiltInAdminUsername);
+            var (ok, msg) = await _store.SaveSystemAppConfigAsync(_settings, apiKey, model, AuthService.BuiltInAdminUsername, gKey, gCx, pKey);
             AdminGeminiStatusText.Text = msg;
             ShowToast?.Invoke(msg, ok);
             if (ok)

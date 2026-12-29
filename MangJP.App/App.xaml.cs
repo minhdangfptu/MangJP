@@ -13,6 +13,7 @@ public partial class App : System.Windows.Application
     private DispatcherTimer? _reminderTimer;
     private DispatcherTimer? _lessonTimer;
     private readonly HashSet<string> _notifiedLessonKeys = [];
+    private DateTime? _lastSrsNotifiedAt;
     private MainWindow? _mainWindow;
     private DatabaseStore? _store;
 
@@ -133,7 +134,7 @@ public partial class App : System.Windows.Application
         _reminderTimer?.Stop();
         if (settings.NotificationsEnabled)
         {
-            int minutes = Math.Clamp(settings.ReminderIntervalMinutes, 5, 240);
+            int minutes = Math.Clamp(settings.ReminderIntervalMinutes, 30, 720);
             _reminderTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMinutes(minutes)
@@ -210,20 +211,38 @@ public partial class App : System.Windows.Application
             .Replace("{prep}", string.IsNullOrWhiteSpace(note.PreparationMaterials) ? "Không có" : note.PreparationMaterials);
     }
 
-    public void TriggerDueNotificationIfNeeded()
+    public void TriggerDueNotificationIfNeeded(bool isTest = false)
     {
         if (_store == null || _trayIcon == null)
             return;
 
         var settings = _store.LoadSettings();
-        if (!settings.NotificationsEnabled)
+        if (!isTest && !settings.NotificationsEnabled)
             return;
 
+        var now = DateTime.Now;
+        if (!isTest)
+        {
+            // Quiet hours: 23:00 - 07:30 (avoid late-night nagging)
+            var tod = now.TimeOfDay;
+            if (tod >= TimeSpan.FromHours(23) || tod < TimeSpan.FromMinutes(7 * 60 + 30))
+                return;
+
+            int minGap = Math.Clamp(settings.ReminderIntervalMinutes, 30, 720);
+            if (_lastSrsNotifiedAt.HasValue && (now - _lastSrsNotifiedAt.Value).TotalMinutes < minGap)
+                return;
+        }
+
         var db = _store.LoadDatabase();
-        var summary = SpacedRepetitionEngine.GetDueSummary(db.Items, DateTime.Now);
+        var summary = SpacedRepetitionEngine.GetDueSummary(db.Items, now);
         if (summary.TotalDueCount > 0)
         {
+            if (!isTest) _lastSrsNotifiedAt = now;
             _trayIcon.ShowReviewNotification(summary.ForgottenCount, summary.MemorizedDueCount);
+        }
+        else if (isTest)
+        {
+            _trayIcon.ShowCustomNotification("MăngJP — Thông báo thử (SRS)", "Hiện chưa có từ nào đến hạn ôn. Thông báo Windows đang hoạt động bình thường!");
         }
     }
 

@@ -654,6 +654,13 @@ public partial class StudyArenaView : UserControl
             FcReadingText.Visibility = hasReading && _showFlashcardReading ? Visibility.Visible : Visibility.Collapsed;
             FcReadingToggleBtn.Content = _showFlashcardReading ? "あ Ẩn đọc (R)" : "あ Hiện đọc (R)";
         }
+        if (_currentMc != null && (_mode == StudyMode.MultipleChoice || _mode == StudyMode.Combined || _mode == StudyMode.Listening))
+        {
+            bool hasSub = !string.IsNullOrWhiteSpace(_currentMc.SubPrompt);
+            bool promptVisible = McPromptText.Visibility == Visibility.Visible;
+            McSubPromptText.Visibility = hasSub && promptVisible && _showFlashcardReading ? Visibility.Visible : Visibility.Collapsed;
+            McReadingToggleBtn.Content = _showFlashcardReading ? "あ Ẩn đọc (R)" : "あ Hiện đọc (R)";
+        }
     }
 
     private void OnFlashcardClick(object sender, MouseButtonEventArgs e) => FlipFlashcard();
@@ -715,14 +722,18 @@ public partial class StudyArenaView : UserControl
             McSubPromptText.Visibility = Visibility.Collapsed;
             McBigListenBtn.Visibility = Visibility.Visible;
             McListeningHintBtn.Visibility = Visibility.Visible;
+            McReadingToggleBtn.Visibility = Visibility.Collapsed;
             JapaneseTtsService.SpeakAsync(JapaneseTtsService.GetSpeakableText(item.Term, item.Reading));
         }
         else
         {
+            bool hasSub = !string.IsNullOrWhiteSpace(_currentMc.SubPrompt);
             McPromptText.Visibility = Visibility.Visible;
-            McSubPromptText.Visibility = string.IsNullOrWhiteSpace(_currentMc.SubPrompt) ? Visibility.Collapsed : Visibility.Visible;
+            McSubPromptText.Visibility = hasSub && _showFlashcardReading ? Visibility.Visible : Visibility.Collapsed;
             McBigListenBtn.Visibility = Visibility.Collapsed;
             McListeningHintBtn.Visibility = Visibility.Collapsed;
+            McReadingToggleBtn.Visibility = hasSub ? Visibility.Visible : Visibility.Collapsed;
+            McReadingToggleBtn.Content = _showFlashcardReading ? "あ Ẩn đọc (R)" : "あ Hiện đọc (R)";
         }
 
         Button[] opts = [McOpt0, McOpt1, McOpt2, McOpt3];

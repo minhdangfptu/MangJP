@@ -246,11 +246,6 @@ public sealed class DatabaseStore
             string json = File.ReadAllText(_settingsPath);
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
             bool needsSave = false;
-            if (string.IsNullOrWhiteSpace(loaded.MongoConnectionString))
-            {
-                loaded.MongoConnectionString = AppSettings.DefaultMongoConnectionString;
-                needsSave = true;
-            }
             if (string.IsNullOrWhiteSpace(loaded.GeminiApiKey))
             {
                 loaded.GeminiApiKey = new AppSettings().GeminiApiKey;
@@ -357,6 +352,21 @@ public sealed class DatabaseStore
                 settings.GeminiModel = cfg.GeminiModel.Trim();
                 changed = true;
             }
+            if (!string.IsNullOrWhiteSpace(cfg.GoogleSearchApiKey) && settings.GoogleSearchApiKey != cfg.GoogleSearchApiKey.Trim())
+            {
+                settings.GoogleSearchApiKey = cfg.GoogleSearchApiKey.Trim();
+                changed = true;
+            }
+            if (!string.IsNullOrWhiteSpace(cfg.GoogleSearchEngineId) && settings.GoogleSearchEngineId != cfg.GoogleSearchEngineId.Trim())
+            {
+                settings.GoogleSearchEngineId = cfg.GoogleSearchEngineId.Trim();
+                changed = true;
+            }
+            if (!string.IsNullOrWhiteSpace(cfg.PixabayApiKey) && settings.PixabayApiKey != cfg.PixabayApiKey.Trim())
+            {
+                settings.PixabayApiKey = cfg.PixabayApiKey.Trim();
+                changed = true;
+            }
             if (changed)
                 SaveSettings(settings);
 
@@ -372,16 +382,22 @@ public sealed class DatabaseStore
         AppSettings settings,
         string geminiApiKey,
         string geminiModel,
-        string updatedBy = "admin")
+        string updatedBy = "admin",
+        string? googleSearchApiKey = null,
+        string? googleSearchEngineId = null,
+        string? pixabayApiKey = null)
     {
         string cleanKey = geminiApiKey.Trim();
         string cleanModel = string.IsNullOrWhiteSpace(geminiModel) ? "gemini-3-flash-preview" : geminiModel.Trim();
+        string cleanGKey = (googleSearchApiKey ?? settings.GoogleSearchApiKey ?? string.Empty).Trim();
+        string cleanGCx = (googleSearchEngineId ?? settings.GoogleSearchEngineId ?? string.Empty).Trim();
+        string cleanPixabay = (pixabayApiKey ?? settings.PixabayApiKey ?? string.Empty).Trim();
 
         try
         {
             var db = TryGetMongoDatabase(settings);
             if (db == null)
-                return (false, "Chưa kết nối được MongoDB để lưu cấu hình Gemini API.");
+                return (false, "Chưa kết nối được MongoDB để lưu cấu hình hệ thống.");
 
             var col = db.GetCollection<SystemAppConfig>("app_config");
             var cfg = new SystemAppConfig
@@ -389,6 +405,9 @@ public sealed class DatabaseStore
                 Id = "global",
                 GeminiApiKey = cleanKey,
                 GeminiModel = cleanModel,
+                GoogleSearchApiKey = cleanGKey,
+                GoogleSearchEngineId = cleanGCx,
+                PixabayApiKey = cleanPixabay,
                 UpdatedAtUtc = DateTime.UtcNow,
                 UpdatedBy = updatedBy
             };
@@ -396,13 +415,16 @@ public sealed class DatabaseStore
 
             settings.GeminiApiKey = cleanKey;
             settings.GeminiModel = cleanModel;
+            settings.GoogleSearchApiKey = cleanGKey;
+            settings.GoogleSearchEngineId = cleanGCx;
+            settings.PixabayApiKey = cleanPixabay;
             SaveSettings(settings);
 
-            return (true, "✅ Đã lưu Gemini API lên DB và áp dụng cho toàn hệ thống!");
+            return (true, "✅ Đã lưu cấu hình API lên DB và áp dụng cho toàn hệ thống!");
         }
         catch (Exception ex)
         {
-            return (false, $"❌ Lỗi lưu Gemini API lên DB: {ex.Message}");
+            return (false, $"❌ Lỗi lưu cấu hình lên DB: {ex.Message}");
         }
     }
 

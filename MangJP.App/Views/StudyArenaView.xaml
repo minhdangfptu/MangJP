@@ -404,6 +404,7 @@
                         <Grid Grid.Row="0">
                             <TextBlock x:Name="McStageLabel" Text="Chọn nghĩa đúng" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftFg}" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="McReadingToggleBtn" Content="あ Ẩn đọc (R)" Style="{StaticResource MiniActionButtonStyle}" Visibility="Collapsed" Margin="0,0,6,0" Click="OnToggleFlashcardReadingClick" ToolTip="Ẩn/hiện cách đọc (Phím R)" />
                                 <Button x:Name="McListeningHintBtn" Content="👁 Hiện chữ gợi ý" Style="{StaticResource MiniActionButtonStyle}" Visibility="Collapsed" Margin="0,0,6,0" Click="OnListeningHintClick" />
                                 <Button Content="🔊 Nghe" Style="{StaticResource MiniActionButtonStyle}" Click="OnSpeakCurrentClick" />
                             </StackPanel>

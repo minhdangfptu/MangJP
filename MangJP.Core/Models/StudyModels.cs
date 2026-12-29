@@ -135,20 +135,26 @@ public sealed class SystemAppConfig
     public string Id { get; set; } = "global";
     public string GeminiApiKey { get; set; } = string.Empty;
     public string GeminiModel { get; set; } = "gemini-3-flash-preview";
+    public string GoogleSearchApiKey { get; set; } = string.Empty;
+    public string GoogleSearchEngineId { get; set; } = string.Empty;
+    public string PixabayApiKey { get; set; } = string.Empty;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
     public string UpdatedBy { get; set; } = "admin";
 }
 
 public sealed class AppSettings
 {
-    public const string DefaultMongoConnectionString = "mongodb+srv://minhdangdinh261004_db_user:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/";
+    public const string DefaultMongoConnectionString = "";
 
     public string GeminiApiKey { get; set; } = string.Empty;
     public string GeminiModel { get; set; } = "gemini-3-flash-preview";
+    public string GoogleSearchApiKey { get; set; } = string.Empty;
+    public string GoogleSearchEngineId { get; set; } = string.Empty;
+    public string PixabayApiKey { get; set; } = string.Empty;
     public string MongoConnectionString { get; set; } = DefaultMongoConnectionString;
     public string MongoDatabaseName { get; set; } = "HocNhatCungMangJP";
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
-    public int ReminderIntervalMinutes { get; set; } = 30;
+    public int ReminderIntervalMinutes { get; set; } = 180;
     public bool NotificationsEnabled { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
     public bool HasCompletedOnboarding { get; set; } = false;

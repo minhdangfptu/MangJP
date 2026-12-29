@@ -158,7 +158,7 @@ data class AppSettings(
     val pomodoroTotalSessionsAllTime: Int = 0
 ) {
     companion object {
-        const val DEFAULT_MONGO_URI = "mongodb+srv://minhdangdinh261004_db_user:mefeU4nc48fNAkU8@mangjp.ctmojcq.mongodb.net/"
+        const val DEFAULT_MONGO_URI = ""
         const val ADMIN_USERNAME = "admin"
         const val ADMIN_PASSWORD = "Support@jpmd"
         const val ADMIN_DISPLAY_NAME = "Minh Đặng VNR"

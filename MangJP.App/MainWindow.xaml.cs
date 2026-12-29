@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.7";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.8";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -195,10 +195,16 @@ public partial class MainWindow : Window
     {
         if (!DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString))
         {
-            _settings.MongoConnectionString = AppSettings.DefaultMongoConnectionString;
-            _store.SaveSettings(_settings);
-            MongoUriBox.Text = _settings.MongoConnectionString;
+            if (AuthMongoPanel.Visibility == Visibility.Visible)
+            {
+                AuthMongoHeaderText.Text = "☁ Chưa cấu hình Server Cơ sở dữ liệu";
+                AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+                AuthMongoStatusText.Text = "Vui lòng cấu hình đường dẫn kết nối để đồng bộ Cloud.";
+                AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+                AuthMongoStatusText.Visibility = Visibility.Visible;
+            }
             RefreshAuthMongoUi();
+            return;
         }
 
         var (ok, msg) = await _store.TestMongoConnectionAsync(_settings.MongoConnectionString, _settings.MongoDatabaseName);
@@ -904,13 +910,17 @@ public partial class MainWindow : Window
         {
             Background = (Brush)FindResource(bgKey),
             CornerRadius = new CornerRadius(7),
-            Padding = new Thickness(7, 2, 7, 2),
+            Padding = new Thickness(9, 4, 9, 4),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Child = new TextBlock
             {
                 Text = text,
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource(fgKey)
+                Foreground = (Brush)FindResource(fgKey),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center
             }
         };
     }
@@ -2344,8 +2354,8 @@ public partial class MainWindow : Window
 
     private void OnTestNotificationClick(object sender, RoutedEventArgs e)
     {
-        ((App)System.Windows.Application.Current).TriggerDueNotificationIfNeeded();
-        ShowToast("Đã kiểm tra & gửi thông báo nếu có từ đến hạn.", true);
+        ((App)System.Windows.Application.Current).TriggerDueNotificationIfNeeded(isTest: true);
+        ShowToast("Đã gửi thông báo thử (bỏ qua giờ yên lặng).", true);
     }
 
     private void OnSettingsTabClick(object sender, RoutedEventArgs e)
@@ -2487,7 +2497,7 @@ public partial class MainWindow : Window
         _settings.MongoConnectionString = MongoUriBox.Text.Trim();
         _settings.MongoDatabaseName = string.IsNullOrWhiteSpace(MongoDbNameBox.Text) ? "HocNhatCungMangJP" : MongoDbNameBox.Text.Trim();
         _settings.NotificationsEnabled = NotificationsCheckBox.IsChecked == true;
-        _settings.ReminderIntervalMinutes = int.TryParse(ReminderIntervalBox.Text, out int mins) ? Math.Clamp(mins, 5, 240) : 30;
+        _settings.ReminderIntervalMinutes = int.TryParse(ReminderIntervalBox.Text, out int mins) ? Math.Clamp(mins, 30, 720) : 180;
         _settings.StartWithWindows = StartupCheckBox.IsChecked == true;
         _settings.GoogleClientId = GoogleClientIdBox.Text.Trim();
         _settings.GoogleClientSecret = GoogleClientSecretBox.Text.Trim();

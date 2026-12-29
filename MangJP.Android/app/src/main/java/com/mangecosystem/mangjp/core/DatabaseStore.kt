@@ -60,9 +60,6 @@ class DatabaseStore(private val context: Context) {
         return try {
             val loaded = json.decodeFromString<AppSettings>(settingsFile.readText())
             var updated = loaded
-            if (updated.mongoConnectionString.isBlank()) {
-                updated = updated.copy(mongoConnectionString = AppSettings.DEFAULT_MONGO_URI)
-            }
             if (updated.geminiModel.isBlank() || updated.geminiModel == "gemini-2.5-flash" || updated.geminiModel == "gemini-3.8-flash") {
                 updated = updated.copy(geminiModel = "gemini-3-flash-preview")
             }

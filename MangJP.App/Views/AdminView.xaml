@@ -246,6 +246,35 @@
                                         </ComboBox>
                                     </StackPanel>
                                 </UniformGrid>
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Google Custom Search API Key (Ảnh Flashcard · 100/ngày miễn phí)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="AdminGoogleSearchKeyBox"
+                                                 Style="{StaticResource ModernTextBoxStyle}"
+                                                 Height="36"
+                                                 VerticalContentAlignment="Center"
+                                                 Tag="Dán Google Cloud API Key (AIza...)..."
+                                                 Margin="0,5,0,0" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="Search Engine ID (cx · Programmable Search Engine)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox x:Name="AdminGoogleSearchCxBox"
+                                                 Style="{StaticResource ModernTextBoxStyle}"
+                                                 Height="36"
+                                                 VerticalContentAlignment="Center"
+                                                 Tag="Dán mã cx..."
+                                                 Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Pixabay API Key (Ảnh minh hoạ illustration miễn phí · ưu tiên cho Flashcard)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox x:Name="AdminPixabayKeyBox"
+                                             Style="{StaticResource ModernTextBoxStyle}"
+                                             Height="36"
+                                             VerticalContentAlignment="Center"
+                                             Tag="Dán Pixabay API Key..."
+                                             Margin="0,5,0,0" />
+                                </StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
