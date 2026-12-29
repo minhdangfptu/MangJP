@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.9";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.10";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -206,8 +206,62 @@ public partial class MainWindow : Window
                 {
                     await PromptMongoSyncAfterInstallIfNeededAsync();
                 }
+                await CheckForAppUpdateAsync(silent: true);
             });
         };
+    }
+
+    private bool _isCheckingUpdate;
+
+    private async void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    {
+        SettingsCheckUpdateBtn.IsEnabled = false;
+        try
+        {
+            await CheckForAppUpdateAsync(silent: false);
+        }
+        finally
+        {
+            SettingsCheckUpdateBtn.IsEnabled = true;
+        }
+    }
+
+    private async Task CheckForAppUpdateAsync(bool silent)
+    {
+        if (_isCheckingUpdate) return;
+        _isCheckingUpdate = true;
+        try
+        {
+            var (ok, update, err) = await AppUpdateService.CheckForUpdateAsync(CurrentAppVersion);
+            if (!ok)
+            {
+                if (!silent)
+                    ShowToast(err ?? "Không kiểm tra được phiên bản mới.", false);
+                return;
+            }
+
+            if (update == null)
+            {
+                if (!silent)
+                    ShowToast($"✅ Bạn đang dùng phiên bản mới nhất ({CurrentAppVersion})!", true);
+                return;
+            }
+
+            var dlg = new UpdateDialog(this, CurrentAppVersion, update, () =>
+            {
+                Dispatcher.BeginInvoke(() => ((App)System.Windows.Application.Current).CleanupAndShutdown());
+            });
+            dlg.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            if (!silent)
+                ShowToast($"Lỗi kiểm tra cập nhật: {ex.Message}", false);
+        }
+        finally
+        {
+            _isCheckingUpdate = false;
+        }
     }
 
     private async Task AutoConnectDefaultMongoOnStartupAsync()
@@ -419,9 +473,12 @@ public partial class MainWindow : Window
         guideItem.Click += (_, _) => SwitchTab("Guide");
         var settingsItem = new MenuItem { Header = "⚙ Cài đặt & Server" };
         settingsItem.Click += (_, _) => SwitchTab("Settings");
+        var checkUpdateItem = new MenuItem { Header = "🔄 Kiểm tra cập nhật..." };
+        checkUpdateItem.Click += async (_, _) => await CheckForAppUpdateAsync(silent: false);
         var verItem = new MenuItem { Header = $"ℹ Phiên bản {CurrentAppVersion}", IsEnabled = false };
         menu.Items.Add(guideItem);
         menu.Items.Add(settingsItem);
+        menu.Items.Add(checkUpdateItem);
         menu.Items.Add(new Separator());
         menu.Items.Add(verItem);
         menu.IsOpen = true;

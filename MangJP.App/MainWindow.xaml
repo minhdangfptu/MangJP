@@ -217,7 +217,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.12.9"
+                                <TextBlock Text="MDJP_Ver_1.12.10"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -1062,7 +1062,8 @@
                                 <CheckBox x:Name="StartupCheckBox" Content="Khởi động cùng Windows (chạy ẩn ở khay hệ thống)" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14" />
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="📥 Thu gọn xuống khay" Style="{StaticResource GhostButtonStyle}" Click="OnHideToTrayClick" Margin="0,0,8,0" />
-                                    <Button Content="📖 Xem lại hướng dẫn" Style="{StaticResource GhostButtonStyle}" Click="OnReplayOnboardingClick" />
+                                    <Button Content="📖 Xem lại hướng dẫn" Style="{StaticResource GhostButtonStyle}" Margin="0,0,10,0" Click="OnReplayOnboardingClick" />
+                                    <Button x:Name="SettingsCheckUpdateBtn" Content="🔄 Kiểm tra cập nhật" Style="{StaticResource GhostButtonStyle}" Click="OnCheckUpdateClick" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>

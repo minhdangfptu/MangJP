@@ -224,4 +224,28 @@ Assert(xlsxBytes.Length > 2000 && xlsxTplRows.Count == 3 && xlsxTplRows[0].Item.
 Assert(DatabaseStore.IsValidMongoUri(DatabaseStore.GetEmbeddedMongoConnectionString()),
     "Embedded encrypted MongoDB URI decodes to a valid URI");
 
+// 15. GitHub Releases update checker
+Assert(AppUpdateService.IsNewerVersion("MDJP_Ver_1.12.9", "v1.12.10") &&
+       !AppUpdateService.IsNewerVersion("MDJP_Ver_1.12.9", "v1.12.9") &&
+       !AppUpdateService.IsNewerVersion("MDJP_Ver_1.12.9", "v1.12.8"),
+    "Version comparison handles MDJP_Ver_ and v prefixes accurately");
+string fakeReleaseJson = """
+{
+  "tag_name": "v1.12.10",
+  "name": "MăngJP v1.12.10",
+  "body": "Tính năng mới: tự động kiểm tra cập nhật",
+  "html_url": "https://github.com/minhdangfptu/MangJP/releases/tag/v1.12.10",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    { "name": "MangJP-Installer.exe", "browser_download_url": "https://example.com/MangJP-Installer.exe", "size": 3326145 }
+  ]
+}
+""";
+var parsedUpdate = AppUpdateService.ParseLatestReleaseJson(fakeReleaseJson, "MDJP_Ver_1.12.9");
+Assert(parsedUpdate != null && parsedUpdate.LatestVersion == "1.12.10" && parsedUpdate.InstallerDownloadUrl == "https://example.com/MangJP-Installer.exe",
+    "Parses GitHub latest release JSON and detects MangJP-Installer.exe asset");
+Assert(AppUpdateService.ParseLatestReleaseJson(fakeReleaseJson, "MDJP_Ver_1.12.10") == null,
+    "Returns null when current version matches latest release");
+
 Console.WriteLine($"\nAll {passed} tests passed!");
