@@ -18,7 +18,7 @@ namespace MangJP.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "MDJP_Ver_1.12.8";
+    private const string CurrentAppVersion = "MDJP_Ver_1.12.9";
     private bool _dashboardDirty;
     private bool _hasPendingSave;
     private readonly DatabaseStore _store;
@@ -132,6 +132,25 @@ public partial class MainWindow : Window
             }
             UpdateSaveSettingsButtonVisibility();
         };
+        AdminView.OnMongoConfigSaved = async (uri, dbName) =>
+        {
+            _settings.MongoConnectionString = uri;
+            _settings.MongoDatabaseName = dbName;
+            _isLoadingSettings = true;
+            try
+            {
+                MongoUriBox.Text = uri;
+                MongoDbNameBox.Text = dbName;
+            }
+            finally
+            {
+                _isLoadingSettings = false;
+            }
+            UpdateSaveSettingsButtonVisibility();
+            await SyncSystemGeminiFromDbAsync();
+            var synced = await Task.Run(() => _store.LoadDatabase());
+            ReloadAll(synced);
+        };
 
         CalendarView.ShowToast = ShowToast;
         CalendarView.OnAddOrUpdateNoteRequested = HandleCalendarNoteUpsert;
@@ -195,16 +214,18 @@ public partial class MainWindow : Window
     {
         if (!DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString))
         {
-            if (AuthMongoPanel.Visibility == Visibility.Visible)
+            string embedded = DatabaseStore.GetEmbeddedMongoConnectionString();
+            if (DatabaseStore.IsValidMongoUri(embedded))
             {
-                AuthMongoHeaderText.Text = "☁ Chưa cấu hình Server Cơ sở dữ liệu";
-                AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-                AuthMongoStatusText.Text = "Vui lòng cấu hình đường dẫn kết nối để đồng bộ Cloud.";
-                AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-                AuthMongoStatusText.Visibility = Visibility.Visible;
+                _settings.MongoConnectionString = embedded;
+                _store.SaveSettings(_settings);
+                MongoUriBox.Text = embedded;
             }
-            RefreshAuthMongoUi();
-            return;
+            else
+            {
+                RefreshAuthMongoUi();
+                return;
+            }
         }
 
         var (ok, msg) = await _store.TestMongoConnectionAsync(_settings.MongoConnectionString, _settings.MongoDatabaseName);
@@ -225,12 +246,6 @@ public partial class MainWindow : Window
         string err = "❌ Không thể kết nối đến server, vui lòng kiểm tra lại";
         if (AuthOverlay.Visibility == Visibility.Visible)
         {
-            RefreshAuthMongoUi(forceExpand: true);
-            AuthMongoHeaderText.Text = "❌ Không thể kết nối đến server, vui lòng kiểm tra lại";
-            AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, "AccentPrimary");
-            AuthMongoStatusText.Text = msg;
-            AuthMongoStatusText.SetResourceReference(TextBlock.ForegroundProperty, "AccentPrimary");
-            AuthMongoStatusText.Visibility = Visibility.Visible;
             AuthErrorText.Text = err;
             AuthErrorText.Visibility = Visibility.Visible;
         }
@@ -2586,22 +2601,9 @@ public partial class MainWindow : Window
 
     private void RefreshAuthMongoUi(bool forceExpand = false)
     {
-        bool hasValidMongo = DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString);
-        AuthMongoUriBox.Text = _settings.MongoConnectionString ?? string.Empty;
-        if (!hasValidMongo || forceExpand)
-        {
-            AuthMongoPanel.Visibility = Visibility.Visible;
-            AuthMongoToggleBtn.Visibility = Visibility.Collapsed;
-            AuthMongoHeaderText.Text = hasValidMongo
-                ? "☁ CSDL Cloud (MongoDB) đã sẵn sàng"
-                : "☁ Chưa kết nối CSDL Cloud (MongoDB)";
-            AuthMongoHeaderText.SetResourceReference(TextBlock.ForegroundProperty, hasValidMongo ? "SuccessFg" : "AccentPrimary");
-        }
-        else
-        {
-            AuthMongoPanel.Visibility = Visibility.Collapsed;
-            AuthMongoToggleBtn.Visibility = Visibility.Visible;
-        }
+        // MongoDB configuration is managed strictly inside Admin panel, never exposed on Login screen.
+        AuthMongoPanel.Visibility = Visibility.Collapsed;
+        AuthMongoToggleBtn.Visibility = Visibility.Collapsed;
         AuthMongoStatusText.Visibility = Visibility.Collapsed;
     }
 
@@ -2751,20 +2753,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        string typedMongoUri = AuthMongoUriBox.Text.Trim();
-        if (!string.IsNullOrWhiteSpace(typedMongoUri) && typedMongoUri != (_settings.MongoConnectionString ?? string.Empty))
-        {
-            if (!DatabaseStore.IsValidMongoUri(typedMongoUri))
-            {
-                AuthErrorText.Text = "MongoDB Connection String không hợp lệ (cần bắt đầu bằng mongodb:// hoặc mongodb+srv://).";
-                AuthErrorText.Visibility = Visibility.Visible;
-                return;
-            }
-            _settings.MongoConnectionString = typedMongoUri;
-            _store.SaveSettings(_settings);
-            MongoUriBox.Text = typedMongoUri;
-        }
-
         AuthSubmitBtn.IsEnabled = false;
         AuthProgressBar.Visibility = Visibility.Visible;
         try
@@ -2793,8 +2781,7 @@ public partial class MainWindow : Window
             {
                 if (!DatabaseStore.IsValidMongoUri(_settings.MongoConnectionString) && res.Message == "Tài khoản không tồn tại.")
                 {
-                    AuthErrorText.Text = "Tài khoản không tồn tại (chưa kết nối MongoDB Cloud — vui lòng nhập MongoDB URI bên dưới để tra cứu tài khoản trên DB).";
-                    RefreshAuthMongoUi(forceExpand: true);
+                    AuthErrorText.Text = "Tài khoản không tồn tại. Chưa kết nối Server Cơ sở dữ liệu — vui lòng liên hệ Admin để cấu hình.";
                 }
                 else
                 {

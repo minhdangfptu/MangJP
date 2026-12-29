@@ -42,6 +42,28 @@ class DatabaseStore(private val context: Context) {
         private var cachedClient: MongoClient? = null
         private var cachedUri: String? = null
 
+        private const val EMBEDDED_URI_KEY_B64 = "hRbOTQ1ePvmlsg5gCBNLxXQ3lZgYnxd2C1F3b4eFST8="
+        private const val EMBEDDED_URI_IV_B64 = "9rREr6dW5pLOUMzVlkgdIQ=="
+        private const val EMBEDDED_URI_CIPHER_B64 = "XzHAoDurNCcFgTPda9bzqvNhleLmd+v6gngSz6Zl8dT8HDGw1znbfF3EmKQrWE05yHKNBLVgkbGNjqNg7pNxEY2owQMxxdFT+rgn3PYlbCPKeIMsfpHRKFhUrCfBXl5e"
+
+        fun getEmbeddedMongoUri(): String {
+            return try {
+                val key = android.util.Base64.decode(EMBEDDED_URI_KEY_B64, android.util.Base64.DEFAULT)
+                val iv = android.util.Base64.decode(EMBEDDED_URI_IV_B64, android.util.Base64.DEFAULT)
+                val cipherBytes = android.util.Base64.decode(EMBEDDED_URI_CIPHER_B64, android.util.Base64.DEFAULT)
+                val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
+                cipher.init(
+                    javax.crypto.Cipher.DECRYPT_MODE,
+                    javax.crypto.spec.SecretKeySpec(key, "AES"),
+                    javax.crypto.spec.IvParameterSpec(iv)
+                )
+                val uri = String(cipher.doFinal(cipherBytes), Charsets.UTF_8).trim()
+                if (isValidMongoUri(uri)) uri else ""
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
         fun isValidMongoUri(uri: String?): Boolean {
             if (uri.isNullOrBlank()) return false
             val u = uri.trim()
@@ -53,13 +75,19 @@ class DatabaseStore(private val context: Context) {
 
     fun loadSettings(): AppSettings {
         if (!settingsFile.exists()) {
-            val defaults = AppSettings()
+            val defaults = AppSettings(mongoConnectionString = getEmbeddedMongoUri())
             saveSettings(defaults)
             return defaults
         }
         return try {
             val loaded = json.decodeFromString<AppSettings>(settingsFile.readText())
             var updated = loaded
+            if (!isValidMongoUri(updated.mongoConnectionString)) {
+                val embedded = getEmbeddedMongoUri()
+                if (isValidMongoUri(embedded)) {
+                    updated = updated.copy(mongoConnectionString = embedded)
+                }
+            }
             if (updated.geminiModel.isBlank() || updated.geminiModel == "gemini-2.5-flash" || updated.geminiModel == "gemini-3.8-flash") {
                 updated = updated.copy(geminiModel = "gemini-3-flash-preview")
             }

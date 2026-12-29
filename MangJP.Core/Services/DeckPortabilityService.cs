@@ -20,6 +20,32 @@ public static class DeckPortabilityService
         Converters = { new JsonStringEnumConverter() }
     };
 
+    public static string GenerateCsvTemplate()
+    {
+        var sb = new StringBuilder();
+        sb.Append('\uFEFF'); // UTF-8 BOM for clean Excel opening
+        sb.AppendLine(EscapeCsvField("MăngJP — Mẫu nhập dữ liệu Excel (.csv) — Xoá các dòng ví dụ bên dưới trước khi nhập"));
+        sb.AppendLine("Bộ thẻ,Phân loại bộ,Loại thẻ,Từ / Ngữ pháp,Cách đọc (Kana),Nghĩa tiếng Việt,Ví dụ tiếng Nhật,Nghĩa ví dụ,Ghi chú");
+        string[][] samples =
+        [
+            ["Bài 1 - Từ vựng", "Từ vựng", "Từ vựng", "食べる", "たべる", "ăn", "毎日朝ごはんを食べます。", "Tôi ăn sáng mỗi ngày.", "Động từ nhóm 2"],
+            ["Bài 1 - Ngữ pháp", "Ngữ pháp", "Ngữ pháp", "〜てもいい", "てもいい", "được phép làm gì", "写真を撮ってもいいですか。", "Tôi chụp ảnh có được không?", "V-て + もいい"],
+            ["Bài 1 - Kanji", "Kanji", "Từ vựng", "水", "スイ / みず", "THỦY — nước", "冷たい水を飲みます。", "Tôi uống nước lạnh.", "MẸO: Dòng nước chảy"]
+        ];
+        foreach (var row in samples)
+            sb.AppendLine(string.Join(",", row.Select(EscapeCsvField)));
+        return sb.ToString();
+    }
+
+    public static string GenerateAnkiTsvTemplate()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Term\tReading\tMeaning\tExampleJp\tExampleVi\tNote\tDeckTitle");
+        sb.AppendLine("食べる\tたべる\tăn\t毎日朝ごはんを食べます。\tTôi ăn sáng mỗi ngày.\tĐộng từ nhóm 2\tBài 1 - Từ vựng");
+        sb.AppendLine("飲む\tのむ\tuống\t水を飲みます。\tTôi uống nước.\tĐộng từ nhóm 1\tBài 1 - Từ vựng");
+        return sb.ToString();
+    }
+
     public static string ExportCsv(IEnumerable<StudyDeck> decks, IEnumerable<StudyItem> items)
     {
         var deckMap = decks.ToDictionary(d => d.Id, d => d);

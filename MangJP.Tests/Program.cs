@@ -210,4 +210,18 @@ pomoSettings.EnsurePomodoroDate(day1.AddDays(1));
 Assert(pomoSettings.PomodoroSessionsToday == 0 && pomoSettings.PomodoroTotalSessionsAllTime == 2,
     "Rolls over daily Pomodoro count on new day while keeping lifetime total");
 
+// 14. Import templates round-trip
+var csvTplRows = DeckPortabilityService.ImportCsvOrTsv(DeckPortabilityService.GenerateCsvTemplate());
+Assert(csvTplRows.Count == 3 && csvTplRows[0].Item.Term == "食べる" && csvTplRows[1].Item.Type == StudyItemType.Grammar && csvTplRows[2].Category == DeckCategory.Kanji,
+    "CSV template parses cleanly into 3 sample cards");
+var tsvTplRows = DeckPortabilityService.ImportCsvOrTsv(DeckPortabilityService.GenerateAnkiTsvTemplate());
+Assert(tsvTplRows.Count == 2 && tsvTplRows[0].Item.Term == "食べる" && tsvTplRows[0].DeckTitle == "Bài 1 - Từ vựng",
+    "Anki TSV template parses cleanly into 2 sample cards");
+var xlsxBytes = ExcelTemplateService.GenerateXlsxTemplate();
+var xlsxTplRows = ExcelTemplateService.ImportXlsx(xlsxBytes);
+Assert(xlsxBytes.Length > 2000 && xlsxTplRows.Count == 3 && xlsxTplRows[0].Item.Term == "食べる" && xlsxTplRows[1].Item.Type == StudyItemType.Grammar && xlsxTplRows[2].Category == DeckCategory.Kanji,
+    "XLSX template generates valid workbook and round-trips 3 sample cards");
+Assert(DatabaseStore.IsValidMongoUri(DatabaseStore.GetEmbeddedMongoConnectionString()),
+    "Embedded encrypted MongoDB URI decodes to a valid URI");
+
 Console.WriteLine($"\nAll {passed} tests passed!");

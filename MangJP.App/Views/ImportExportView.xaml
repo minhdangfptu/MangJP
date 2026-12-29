@@ -86,16 +86,45 @@
                     <TextBlock Text="📥 Nhập dữ liệu"
                                FontSize="17" FontWeight="Bold"
                                Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="Hỗ trợ bảng tính Excel (.csv), tệp Anki (.txt/.tsv) và tệp sao lưu MăngJP (.json)."
+                    <TextBlock Text="Hỗ trợ Excel (.xlsx, .csv), tệp Anki (.txt/.tsv) và tệp sao lưu MăngJP (.json)."
                                FontSize="12.5"
                                Foreground="{DynamicResource TextSecondary}"
                                Margin="0,4,0,14" />
 
-                    <Button Content="📂 Chọn tệp để nhập (.csv, .tsv, .txt, .json)..."
+                    <Button Content="📂 Chọn tệp để nhập (.xlsx, .csv, .tsv, .txt, .json)..."
                             Style="{StaticResource GhostButtonStyle}"
                             Height="38"
                             Click="OnPickImportFileClick"
-                            Margin="0,0,0,12" />
+                            Margin="0,0,0,10" />
+
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="📊 Tải mẫu Excel (.xlsx)"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Height="34"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                ToolTip="Tải tệp Excel (.xlsx) có sẵn dropdown chọn loại, định dạng rõ ràng và tab Hướng dẫn chi tiết"
+                                Click="OnDownloadExcelTemplateClick" />
+                        <Button Grid.Column="2"
+                                Content="🗂 Tải mẫu Anki (.tsv)"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Height="34"
+                                FontSize="12"
+                                ToolTip="Tải tệp mẫu TSV phân tách bằng dấu Tab dùng cho Anki"
+                                Click="OnDownloadTsvTemplateClick" />
+                    </Grid>
+
+                    <TextBlock Text="💡 File mẫu Excel (.xlsx) gồm 2 tab: &quot;Nhập dữ liệu&quot; (có dropdown chọn loại) &amp; &quot;Hướng dẫn&quot;."
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMuted}"
+                               TextWrapping="Wrap"
+                               Margin="2,0,0,12" />
                 </StackPanel>
 
                 <!-- Target & Options -->

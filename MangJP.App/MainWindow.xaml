@@ -217,7 +217,7 @@
                                 <TextBlock Text="Măng Ecosystem · JP"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMuted}" />
-                                <TextBlock Text="MDJP_Ver_1.12.8"
+                                <TextBlock Text="MDJP_Ver_1.12.9"
                                            FontSize="10" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentSoftFg}"
                                            Margin="0,1,0,0" />
@@ -1329,8 +1329,9 @@
                         <Button Content="← Quay lại đăng nhập" Style="{StaticResource GhostButtonStyle}" Height="36" BorderThickness="0" Click="OnBackToLoginClick" />
                     </StackPanel>
 
-                    <!-- QUICK MONGODB CLOUD CONFIG ON LOGIN -->
+                    <!-- MONGODB CONFIG HIDDEN ON LOGIN (MANAGED IN ADMIN PANEL) -->
                     <Border x:Name="AuthMongoPanel"
+                            Visibility="Collapsed"
                             Background="{DynamicResource BgSubCard}"
                             BorderBrush="{DynamicResource BorderDivider}"
                             BorderThickness="0.75"

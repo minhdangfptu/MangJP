@@ -120,18 +120,65 @@ public partial class ImportExportView : UserControl
             ShowToast?.Invoke($"✅ Đã xuất {targetItems.Count} thẻ ra file thành công!", true);
     }
 
-    private void OnPickImportFileClick(object sender, RoutedEventArgs e)
+    private void OnDownloadExcelTemplateClick(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog
+        var dlg = new SaveFileDialog
         {
-            Title = "Chọn file CSV, TSV hoặc JSON để nhập",
-            Filter = "Tất cả định dạng hỗ trợ (*.csv;*.tsv;*.txt;*.json)|*.csv;*.tsv;*.txt;*.json|CSV (*.csv)|*.csv|Anki TSV (*.tsv;*.txt)|*.tsv;*.txt|JSON Backup (*.json)|*.json"
+            Title = "Lưu tệp mẫu nhập Excel (.xlsx)",
+            Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+            FileName = "MangJP_Template_NhapDuLieu.xlsx"
         };
         if (dlg.ShowDialog() != true) return;
 
         try
         {
-            string raw = File.ReadAllText(dlg.FileName, Encoding.UTF8);
+            File.WriteAllBytes(dlg.FileName, ExcelTemplateService.GenerateXlsxTemplate());
+            if (ShowExportToast != null)
+                ShowExportToast.Invoke("✅ Đã tải mẫu Excel (.xlsx) có dropdown & tab Hướng dẫn!", dlg.FileName);
+            else
+                ShowToast?.Invoke("✅ Đã lưu tệp mẫu Excel (.xlsx) thành công!", true);
+        }
+        catch (Exception ex)
+        {
+            ShowToast?.Invoke($"Lỗi lưu tệp mẫu: {ex.Message}", false);
+        }
+    }
+
+    private void OnDownloadTsvTemplateClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Lưu tệp mẫu nhập Anki (.tsv)",
+            Filter = "Anki TSV (*.tsv;*.txt)|*.tsv;*.txt",
+            FileName = "MangJP_Template_Anki.tsv"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            File.WriteAllText(dlg.FileName, DeckPortabilityService.GenerateAnkiTsvTemplate(), new UTF8Encoding(false));
+            if (ShowExportToast != null)
+                ShowExportToast.Invoke("✅ Đã tải tệp mẫu Anki (.tsv)!", dlg.FileName);
+            else
+                ShowToast?.Invoke("✅ Đã lưu tệp mẫu Anki (.tsv) thành công!", true);
+        }
+        catch (Exception ex)
+        {
+            ShowToast?.Invoke($"Lỗi lưu tệp mẫu: {ex.Message}", false);
+        }
+    }
+
+    private void OnPickImportFileClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Chọn file Excel, CSV, TSV hoặc JSON để nhập",
+            Filter = "Tất cả định dạng hỗ trợ (*.xlsx;*.csv;*.tsv;*.txt;*.json)|*.xlsx;*.csv;*.tsv;*.txt;*.json|Excel (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv|Anki TSV (*.tsv;*.txt)|*.tsv;*.txt|JSON Backup (*.json)|*.json"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
             string ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
             ImportPreviewListPanel.Children.Clear();
             _pendingRows.Clear();
@@ -139,6 +186,7 @@ public partial class ImportExportView : UserControl
 
             if (ext == ".json")
             {
+                string raw = File.ReadAllText(dlg.FileName, Encoding.UTF8);
                 var backup = DeckPortabilityService.ImportBackupJson(raw);
                 if (backup == null || (backup.Decks.Count == 0 && backup.Items.Count == 0 && backup.LessonNotes.Count == 0))
                 {
@@ -160,7 +208,9 @@ public partial class ImportExportView : UserControl
             }
             else
             {
-                _pendingRows = DeckPortabilityService.ImportCsvOrTsv(raw);
+                _pendingRows = ext == ".xlsx"
+                    ? ExcelTemplateService.ImportXlsx(File.ReadAllBytes(dlg.FileName))
+                    : DeckPortabilityService.ImportCsvOrTsv(File.ReadAllText(dlg.FileName, Encoding.UTF8));
                 if (_pendingRows.Count == 0)
                 {
                     ShowToast?.Invoke("Không đọc được thẻ nào từ file. Kiểm tra lại định dạng cột!", false);

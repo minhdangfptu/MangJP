@@ -231,12 +231,40 @@ public sealed class DatabaseStore
         }
     }
 
+    // AES-256-CBC encrypted default cluster URI (decoded automatically when user settings are blank).
+    private const string EmbeddedUriKeyB64 = "hRbOTQ1ePvmlsg5gCBNLxXQ3lZgYnxd2C1F3b4eFST8=";
+    private const string EmbeddedUriIvB64 = "9rREr6dW5pLOUMzVlkgdIQ==";
+    private const string EmbeddedUriCipherB64 = "XzHAoDurNCcFgTPda9bzqvNhleLmd+v6gngSz6Zl8dT8HDGw1znbfF3EmKQrWE05yHKNBLVgkbGNjqNg7pNxEY2owQMxxdFT+rgn3PYlbCPKeIMsfpHRKFhUrCfBXl5e";
+
+    public static string GetEmbeddedMongoConnectionString()
+    {
+        try
+        {
+            using var aes = System.Security.Cryptography.Aes.Create();
+            aes.Key = Convert.FromBase64String(EmbeddedUriKeyB64);
+            aes.IV = Convert.FromBase64String(EmbeddedUriIvB64);
+            aes.Mode = System.Security.Cryptography.CipherMode.CBC;
+            aes.Padding = System.Security.Cryptography.PaddingMode.PKCS7;
+            byte[] cipher = Convert.FromBase64String(EmbeddedUriCipherB64);
+            byte[] plain = aes.CreateDecryptor().TransformFinalBlock(cipher, 0, cipher.Length);
+            string uri = System.Text.Encoding.UTF8.GetString(plain).Trim();
+            return IsValidMongoUri(uri) ? uri : string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
     public AppSettings LoadSettings()
     {
         Directory.CreateDirectory(_baseDir);
         if (!File.Exists(_settingsPath))
         {
-            var defaults = new AppSettings();
+            var defaults = new AppSettings
+            {
+                MongoConnectionString = GetEmbeddedMongoConnectionString()
+            };
             SaveSettings(defaults);
             return defaults;
         }
@@ -246,6 +274,15 @@ public sealed class DatabaseStore
             string json = File.ReadAllText(_settingsPath);
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
             bool needsSave = false;
+            if (!IsValidMongoUri(loaded.MongoConnectionString))
+            {
+                string embedded = GetEmbeddedMongoConnectionString();
+                if (IsValidMongoUri(embedded))
+                {
+                    loaded.MongoConnectionString = embedded;
+                    needsSave = true;
+                }
+            }
             if (string.IsNullOrWhiteSpace(loaded.GeminiApiKey))
             {
                 loaded.GeminiApiKey = new AppSettings().GeminiApiKey;

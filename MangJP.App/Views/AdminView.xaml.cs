@@ -24,6 +24,7 @@ public partial class AdminView : UserControl
     private AdminSystemOverview? _overview;
 
     public Func<Task<(bool Success, string Message)>>? OnTestMongoRequested { get; set; }
+    public Func<string, string, Task>? OnMongoConfigSaved { get; set; }
     public Action? OnOpenSettingsRequested { get; set; }
     public Action<string, string>? OnSystemGeminiSaved { get; set; }
     public Action<string, bool>? ShowToast { get; set; }
@@ -97,7 +98,15 @@ public partial class AdminView : UserControl
         AdminProgressBar.Visibility = Visibility.Visible;
         try
         {
+            AdminMongoUriBox.Text = _settings.MongoConnectionString ?? string.Empty;
+            AdminMongoDbNameBox.Text = string.IsNullOrWhiteSpace(_settings.MongoDatabaseName)
+                ? "HocNhatCungMangJP"
+                : _settings.MongoDatabaseName;
+
             _overview = await _adminService.LoadOverviewAsync(_settings);
+            AdminMongoStatusText.Text = _overview.IsMongoConnected
+                ? $"✅ Đang kết nối tới {_settings.MongoDatabaseName}"
+                : "⚠ Chưa kết nối Server Cơ sở dữ liệu.";
             SystemAppConfig? sysCfg = _store != null ? await _store.GetSystemAppConfigAsync(_settings) : null;
             if (sysCfg != null)
             {
@@ -438,6 +447,51 @@ public partial class AdminView : UserControl
         var (count, bytes) = _adminService.CleanupBackupsAndLogs();
         ShowToast?.Invoke($"🧹 Đã dọn {count} file ({bytes / 1024.0:0.#} KB).", true);
         await RefreshOverviewAsync();
+    }
+
+    private async void OnAdminSaveMongoClick(object sender, RoutedEventArgs e)
+    {
+        if (_store == null) return;
+        string uri = AdminMongoUriBox.Text.Trim();
+        string dbName = string.IsNullOrWhiteSpace(AdminMongoDbNameBox.Text)
+            ? "HocNhatCungMangJP"
+            : AdminMongoDbNameBox.Text.Trim();
+
+        if (!DatabaseStore.IsValidMongoUri(uri))
+        {
+            AdminMongoStatusText.Text = "❌ Connection String không hợp lệ (cần bắt đầu bằng mongodb:// hoặc mongodb+srv://).";
+            ShowToast?.Invoke("MongoDB Connection String không hợp lệ.", false);
+            return;
+        }
+
+        AdminSaveMongoBtn.IsEnabled = false;
+        AdminProgressBar.Visibility = Visibility.Visible;
+        AdminMongoStatusText.Text = "Đang kiểm tra kết nối...";
+        try
+        {
+            var (ok, msg) = await _store.TestMongoConnectionAsync(uri, dbName);
+            if (ok)
+            {
+                _settings.MongoConnectionString = uri;
+                _settings.MongoDatabaseName = dbName;
+                _store.SaveSettings(_settings);
+                AdminMongoStatusText.Text = $"✅ Đã lưu & kết nối thành công ({dbName})";
+                ShowToast?.Invoke($"✅ Đã lưu cấu hình Server Cơ sở dữ liệu ({dbName})!", true);
+                if (OnMongoConfigSaved != null)
+                    await OnMongoConfigSaved(uri, dbName);
+                await RefreshOverviewAsync();
+            }
+            else
+            {
+                AdminMongoStatusText.Text = $"❌ {msg}";
+                ShowToast?.Invoke("Không thể kết nối đến Server Cơ sở dữ liệu.", false);
+            }
+        }
+        finally
+        {
+            AdminSaveMongoBtn.IsEnabled = true;
+            AdminProgressBar.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async void OnAdminSaveGeminiClick(object sender, RoutedEventArgs e)

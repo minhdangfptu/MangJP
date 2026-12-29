@@ -285,7 +285,7 @@ public partial class UserGuideView : UserControl
                     "Bấm nút ảnh hoặc nhấn Ctrl+Shift+V khi đang copy ảnh chụp slide/vở viết: AI tự đọc và chèn thẳng nội dung vào vị trí con trỏ, giữ nguyên thụt dòng và gạch đầu dòng.",
                     "Bôi đen bất kỳ từ tiếng Nhật nào trong ghi chép rồi chuột phải chọn '📖 Tra từ đang chọn trong Từ điển' hoặc '✨ Gửi đoạn đang chọn sang Nhập AI'.",
                     "Chữ mặc định trong ghi chép tự động đổi màu theo chế độ Sáng ↔ Tối (không bị kẹt chữ trắng trên nền sáng hay chữ đen trên nền tối), vẫn giữ nguyên các màu nhấn (đỏ, cam, xanh dương, xanh lá) và nền highlight bạn chọn."
-                ], "Khi lưu/xóa bài học, màn hình hiển thị thanh tiến trình đồng bộ để tránh bấm trùng thao tác; định dạng chữ (ContentXaml) được bảo vệ an toàn khi đồng bộ giữa Windows & Android.")
+                ], "Khi lưu/xóa bài học, màn hình hiển thị thanh tiến trình đồng bộ để tránh bấm trùng thao tác; định dạng chữ (đậm, gạch chân, màu sắc, gạch đầu dòng) được giữ nguyên khi đồng bộ giữa Windows & Android.")
             ]),
 
         new(
@@ -304,8 +304,8 @@ public partial class UserGuideView : UserControl
                 ]),
                 new("Quản lý thẻ, Hình minh hoạ AI & Phân tích Kanji", [
                     "Bấm '+ Thêm thẻ' ở góc trên bảng chi tiết (hoặc trong màn '👁 Xem chi tiết') để thêm thủ công thẻ mới vào bộ đang chọn.",
-                    "Mỗi thẻ hỗ trợ đính kèm hình minh hoạ: bấm '🖼 Ảnh' / '✨ Tìm ảnh AI' để Gemini gợi ý từ khóa tiếng Anh ngắn và tìm ảnh miễn phí từ Wikipedia EN / Wikimedia Commons / Wikipedia JP, dán link URL hoặc chọn ảnh từ máy tính.",
-                    "Trên từng thẻ có các nút nhanh: 🔊 Phát âm, 漢 Phân tích Kanji (bộ thủ, âm On/Kun, Hán Việt, mẹo nhớ, từ ghép + lưu cache DB), ✏ Sửa thẻ, ✕ Xóa thẻ (hoặc chuột phải vào dòng thẻ để tra từ điển / di chuyển / sao chép)."
+                    "Mỗi thẻ hỗ trợ đính kèm hình minh hoạ: bấm '🖼 Ảnh' để tìm ảnh minh hoạ (ưu tiên Pixabay), bấm 'Tìm kiểu Soumatome' để tìm nhanh không cần AI, dán ảnh trực tiếp bằng Ctrl+V, chọn ảnh từ máy tính hoặc bấm '✨ AI gợi ý' khi cần.",
+                    "Trên từng thẻ có các nút nhanh: 🔊 Phát âm, 漢 Phân tích Kanji (bộ thủ, âm On/Kun, Hán Việt, mẹo nhớ, từ ghép — tự lưu lại để lần sau mở tức thì), ✏ Sửa thẻ, ✕ Xóa thẻ (hoặc chuột phải vào dòng thẻ để tra từ điển / di chuyển / sao chép)."
                 ])
             ]),
 
@@ -325,7 +325,7 @@ public partial class UserGuideView : UserControl
                 new("6 chế độ học, Lưu phiên & Ý nghĩa màu ô vuông", [
                     "Hệ thống tự lưu phiên làm bài riêng cho từng chế độ: chuyển qua lại giữa Trắc nghiệm ↔ Nghe hiểu ↔ Điền từ ↔ Kết hợp ↔ Flashcard hoặc sang Tổng quan vẫn giữ nguyên kết quả và vị trí đang làm.",
                     "🃏 Flashcard: bấm thẻ hoặc Space để lật, phím R để ẩn/hiện cách đọc Kana, phím ← / → để chuyển thẻ không cần chấm, phím 1–4 để chấm điểm SRS, nút '🖼 Ảnh' ở góc trên phải để gắn/đổi hình minh hoạ (ảnh hiển thị ở mặt sau khi lật thẻ).",
-                    "🔘 Trắc nghiệm: chọn 1 trong 4 nghĩa bằng chuột hoặc phím 1–4 (các ô đáp án gọn gàng không đánh số tiền tố); trả lời đúng tự chuyển câu sau 1 giây.",
+                    "🔘 Trắc nghiệm: chọn 1 trong 4 nghĩa bằng chuột hoặc phím 1–4 (các ô đáp án gọn gàng không đánh số tiền tố), bấm 'あ Ẩn/Hiện đọc (R)' hoặc phím R để luyện nhận mặt Kanji; trả lời đúng tự chuyển câu sau 1 giây.",
                     "🎧 Nghe hiểu: tự động phát âm tiếng Nhật chuẩn qua bộ phát Windows mượt mà (ưu tiên Kana thật), bấm Space để nghe lại hoặc bấm '👁 Hiện chữ gợi ý'.",
                     "✍ Điền từ: gõ đáp án bằng Kanji hoặc Hiragana/Katakana, hỗ trợ nút Gợi ý chữ đầu.",
                     "⚡ Kết hợp: yêu cầu vượt qua Bước 1 (Trắc nghiệm) rồi tới Bước 2 (Điền từ) để ghi nhớ sâu.",
@@ -351,7 +351,7 @@ public partial class UserGuideView : UserControl
                     "Chọn cỡ nét (Nhỏ / Vừa / Lớn), dùng '↩ Hoàn tác nét' nếu viết nhầm 1 nét hoặc '🧹 Xóa bảng' để viết lại.",
                     "Bấm '✓ Chấm điểm' để so khớp hình vẽ với chữ mẫu (có phạt điểm mạnh nếu tô kín ô hoặc vẽ quá ít nét).",
                     "Ô chữ đạt >= 70% chuyển sang màu Xanh; dưới 70% chuyển sang màu Đỏ; ô đang chọn luôn có viền dày nổi bật.",
-                    "Với chữ Kanji, bấm nút '🔍 Phân tích' ngay cạnh nút phát âm để xem Hán Việt, âm On/Kun, bộ thủ, mẹo nhớ và từ ghép (được lưu cache trong DB để lần sau mở tức thì)."
+                    "Với chữ Kanji, bấm nút '🔍 Phân tích' ngay cạnh nút phát âm để xem Hán Việt, âm On/Kun, bộ thủ, mẹo nhớ và từ ghép (tự lưu lại để lần sau mở tức thì)."
                 ])
             ]),
 
@@ -418,7 +418,7 @@ public partial class UserGuideView : UserControl
                 new("Lập lịch buổi học & Đồng bộ Google Calendar", [
                     "Chọn ngày trên lịch tháng để xem các buổi học hoặc thêm nhanh buổi học mới (Tiêu đề, Giờ học, Tài liệu chuẩn bị).",
                     "Trong Cài đặt & Cloud → Cloud & Google Calendar: nhập Client ID/Secret và bấm Kết nối Google Calendar để mỗi lần lưu buổi học tự tạo/cập nhật sự kiện và nhắc trước (mặc định 120 phút).",
-                    "Trong tab Thông báo & Giờ học: cấu hình nhắc ôn từ định kỳ và nhắc trước giờ học trên Windows theo mẫu thông báo tùy chỉnh."
+                    "Trong tab Thông báo & Giờ học: cấu hình nhắc ôn từ định kỳ (mặc định 180 phút / 3 tiếng, tự tắt trong giờ yên tĩnh 23:00–07:30) và nhắc trước giờ học trên Windows. Bấm 'Test thông báo ôn từ' để kiểm tra ngay bất cứ lúc nào."
                 ])
             ]),
 
@@ -431,6 +431,8 @@ public partial class UserGuideView : UserControl
             "Mở Nhập / Xuất →",
             [
                 new("Xuất & Nhập dữ liệu (Excel / Anki / Sao lưu)", [
+                    "Bấm '📊 Tải mẫu Excel (.xlsx)' ngay trong màn Nhập dữ liệu để tải tệp mẫu chuẩn gồm 2 tab: 'Nhập dữ liệu' (có sẵn dropdown chọn Phân loại bộ & Loại thẻ) và 'Hướng dẫn' chi tiết từng cột.",
+                    "Hỗ trợ nhập trực tiếp file Excel (.xlsx), file bảng tính (.csv), tệp Anki (.txt/.tsv) và tệp sao lưu MăngJP (.json).",
                     "Xuất bảng tính Excel (.csv): mở trực tiếp bằng Microsoft Excel không bị lỗi font chữ Nhật hay tiếng Việt.",
                     "Xuất tệp Anki (.txt): dùng để nhập trực tiếp sang Anki trên máy tính hoặc điện thoại.",
                     "Xuất / Nhập tệp sao lưu (.json): sao lưu toàn bộ bộ thẻ, thẻ từ và ghi chép bài học; khi nhập tệp sao lưu có thể chọn gộp thêm (tự bỏ qua trùng) hoặc khôi phục thay thế toàn bộ."
@@ -445,7 +447,7 @@ public partial class UserGuideView : UserControl
                     "Ctrl + Shift + V (tại Ghi chép bài học): Dùng AI trích xuất nội dung ảnh và chèn vào vị trí con trỏ.",
                     "Ctrl + S (tại Ghi chép bài học): Lưu ghi chép hiện tại.",
                     "Space (Flashcard / Nghe hiểu): Lật thẻ / Nghe lại phát âm.",
-                    "R (Flashcard): Ẩn hoặc hiện cách đọc Kana.",
+                    "R (Flashcard / Trắc nghiệm): Ẩn hoặc hiện cách đọc Kana.",
                     "Phím 1–4 (Flashcard / Trắc nghiệm / Nghe hiểu): Chấm mức độ nhớ hoặc chọn đáp án.",
                     "Phím ← / → (Ôn tập): Chuyển nhanh sang thẻ trước / thẻ tiếp theo."
                 ])
@@ -460,16 +462,17 @@ public partial class UserGuideView : UserControl
             "Mở Cài đặt →",
             [
                 new("1. Server Cơ sở dữ liệu (Tự động kết nối)", [
-                    "Ứng dụng đã được cấu hình sẵn Server Cơ sở dữ liệu mặc định và tự động kết nối ngay khi mở phần mềm.",
+                    "Ứng dụng tự động kết nối Server Cơ sở dữ liệu ngay khi mở phần mềm (người dùng không cần nhập cấu hình ở màn hình đăng nhập).",
+                    "Cấu hình kết nối Server được ẩn hoàn toàn khỏi người dùng thường; chỉ Admin mới có thể thay đổi trong mục Quản trị (Admin) → Hệ thống & Bảo trì.",
                     "Khi có kết nối internet, tài khoản và dữ liệu học tập của bạn tự động đồng bộ lên Server.",
                     "Nếu muốn kiểm tra lại hoặc kéo dữ liệu mới nhất, vào Cài đặt & Cloud → bấm '🔌 Kiểm tra kết nối' hoặc '🔄 Tải lại từ Server Cơ sở dữ liệu'."
                 ], "Nếu mất mạng hoặc chưa kết nối được server, app vẫn cho phép học trên dữ liệu cục bộ và sẽ báo lỗi kết nối rõ ràng."),
                 new("2. Trợ lý AI Gemini (Tích hợp sẵn · Admin cấu hình)", [
-                    "Gemini API Key được Quản trị viên (Admin) cấu hình tập trung trong Server Cơ sở dữ liệu.",
-                    "Mọi tài khoản khi đăng nhập sẽ tự động nhận cấu hình AI từ Server để dùng Nhập AI (Ảnh / Chữ), Giải bài tập AI, Phân tích Kanji, Từ điển AI và Trích xuất ảnh trong Ghi chép.",
+                    "Tính năng AI Gemini được Quản trị viên (Admin) cấu hình tập trung trên hệ thống.",
+                    "Mọi tài khoản khi đăng nhập sẽ tự động sử dụng AI để dùng Nhập AI (Ảnh / Chữ), Giải bài tập AI, Phân tích Kanji, Từ điển AI và Trích xuất ảnh trong Ghi chép.",
                     "Ngoài ra, bạn vẫn có thể dùng nút '⚡ Tách nhanh (Không cần AI)' cho danh sách dạng 'Từ - Cách đọc - Nghĩa'."
                 ]),
-                new("3. Kết nối Google Calendar (OAuth 2.0 Desktop App)", [
+                new("3. Kết nối Google Calendar (Tuỳ chọn nâng cao)", [
                     "Mở Google Cloud Console (console.cloud.google.com) → tạo project → vào APIs & Services → Library và bật 'Google Calendar API'.",
                     "Vào Credentials → Create Credentials → OAuth client ID → chọn Application type là 'Desktop app'.",
                     "Copy Client ID (và Client Secret nếu có) dán vào Cài đặt & Cloud → Kết nối Google Calendar.",
@@ -477,7 +480,7 @@ public partial class UserGuideView : UserControl
                 ]),
                 new("4. Quên mật khẩu & Cấp lại bởi Quản trị viên", [
                     "Khi quên mật khẩu, bấm 'Quên mật khẩu?' ở màn hình đăng nhập để xem thông tin liên hệ Admin (Minh Đặng VNR · SĐT / Zalo: 0398826650).",
-                    "Nhắn tên đăng nhập hoặc email cho Admin để được đặt lại mật khẩu mới trực tiếp qua module Quản trị."
+                    "Nhắn tên đăng nhập hoặc email cho Admin để được đặt lại mật khẩu mới trực tiếp qua trang Quản trị của Admin."
                 ])
             ])
     ];
